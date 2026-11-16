@@ -25,8 +25,8 @@ Conventional Commits：`feat(api): 增加 listCats 的校区过滤`
 
 ## 验收标准
 
-唯一验收标准是设计文档里的 **8 步演示脚本**（`docs/superpowers/specs/`）。
-能走完 8 步 = 可演示；走不完 = 没做完。
+唯一验收标准是设计文档里的 **9 步演示脚本**（`docs/superpowers/specs/`）。
+能走完 9 步 = 可演示；走不完 = 没做完。
 
 ## 云开发注意事项
 
