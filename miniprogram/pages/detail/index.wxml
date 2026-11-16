@@ -95,14 +95,16 @@
 
     <view class="sheet">
       <view class="section-title">{{txt.comments}}</view>
-      <view
-        class="comment"
-        wx:for="{{comments}}"
-        wx:key="_id"
-        data-id="{{item._id}}"
-        bindlongpress="onLongPressComment"
-      >
-        <view class="comment-nick">{{item.nickname}}</view>
+      <view class="comment" wx:for="{{comments}}" wx:key="_id">
+        <view class="comment-head">
+          <view class="comment-nick">{{item.nickname}}</view>
+          <view
+            class="comment-del"
+            wx:if="{{item.canDelete}}"
+            data-id="{{item._id}}"
+            catchtap="onDeleteCommentTap"
+          >{{txt.deleteComment}}</view>
+        </view>
         <view class="comment-content">{{item.content}}</view>
       </view>
       <view class="empty-comments" wx:if="{{!comments.length && !commentsLoading}}">{{txt.emptyComments}}</view>
