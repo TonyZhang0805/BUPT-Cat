@@ -139,6 +139,7 @@ module.exports = {
   'me.nickname': '昵称',
   'me.nicknamePlaceholder': '设置昵称',
   'me.nicknameHint': '昵称会显示在你上传的封面上',
+  'me.unsavedHint': '有未保存的修改',
   'me.role': '身份',
   'me.role.user': '用户',
   'me.role.admin': '管理员',

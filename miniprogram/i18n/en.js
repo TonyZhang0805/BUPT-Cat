@@ -139,6 +139,7 @@ module.exports = {
   'me.nickname': 'Nickname',
   'me.nicknamePlaceholder': 'Set a nickname',
   'me.nicknameHint': 'Shown on the covers you upload',
+  'me.unsavedHint': 'Unsaved changes',
   'me.role': 'Role',
   'me.role.user': 'User',
   'me.role.admin': 'Admin',
