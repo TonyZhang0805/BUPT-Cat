@@ -161,10 +161,6 @@ Page({
       wx.navigateTo({ url: '/pages/login/index' });
       return;
     }
-    if (cat.isInCatStar) {
-      wx.showToast({ title: t('err.cat.inCatStar'), icon: 'none' });
-      return;
-    }
     try {
       const res = await callApi(action, { catId: cat._id });
       this.setData({

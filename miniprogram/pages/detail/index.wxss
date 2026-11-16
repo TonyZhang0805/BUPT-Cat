@@ -125,9 +125,6 @@
   opacity: 0.38;
 }
 
-.pill-disabled {
-  opacity: 0.45;
-}
 
 .chips {
   display: flex;
