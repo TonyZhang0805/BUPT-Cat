@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { reset } = require('../handlers/seed');
+const { seed, reset } = require('../handlers/seed');
 
 function fakeDb({ failOn }) {
   const calls = [];
@@ -55,4 +55,59 @@ test('reset：cat_likes 清理失败时不整体报错', async () => {
 
 test('reset：非 owner 抛 FORBIDDEN', async () => {
   await assert.rejects(() => reset({ db: fakeDb({}), user: { _id: 'u1', role: 'user' } }), (e) => e.code === 'FORBIDDEN');
+});
+
+// seed() 之前没有单测：一个「变量删了但还在用」的 ReferenceError 只在部署后才被真机发现，
+// 这里用最小 fake db 走一遍完整 seed，保证 handler 至少能跑通不抛异常。
+function fakeSeedDb() {
+  const inserted = [];
+  const updates = [];
+  return {
+    inserted,
+    updates,
+    command: { exists: (v) => ({ __exists: v }) },
+    collection(name) {
+      return {
+        where() {
+          return {
+            async remove() {
+              return { stats: { removed: 0 } };
+            },
+          };
+        },
+        async add({ data }) {
+          inserted.push({ name, data });
+          return { _id: data._id };
+        },
+        doc(id) {
+          return {
+            async update({ data }) {
+              updates.push({ name, id, data });
+              return { stats: { updated: 1 } };
+            },
+          };
+        },
+      };
+    },
+  };
+}
+
+test('seed：完整跑通，重建 10 只猫 + 25 条评论，且不再写 placeholderFileId', async () => {
+  const db = fakeSeedDb();
+  const out = await seed({ db, user: owner });
+  assert.equal(out.cats, 10);
+  assert.equal(out.comments, 25);
+  assert.equal('placeholderFileId' in out, false);
+  const cats = db.inserted.filter((x) => x.name === 'cats').map((x) => x.data);
+  assert.equal(cats.length, 10);
+  assert.equal(cats.every((c) => Array.isArray(c.photos) && c.photos.length === 0), true);
+  assert.equal(cats.every((c) => c.coverPhotoId === null), true);
+  const configUpdate = db.updates.filter((x) => x.name === 'config')[0];
+  assert.ok(configUpdate, '应写 config.seededAt');
+  assert.equal('placeholderFileId' in configUpdate.data, false);
+});
+
+test('seed：非 owner 抛 FORBIDDEN', async () => {
+  const db = fakeSeedDb();
+  await assert.rejects(() => seed({ db, user: { _id: 'u1', role: 'user' } }), /FORBIDDEN|err.owner.only/);
 });
