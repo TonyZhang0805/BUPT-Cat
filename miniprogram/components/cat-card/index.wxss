@@ -15,10 +15,11 @@
   background: var(--color-placeholder, #e9eae6);
 }
 
+/* 卡片封面高度：320rpx → 480rpx（owner 要求放大到 1.5 倍，照片看得更清楚） */
 .cover {
   display: block;
   width: 100%;
-  height: 320rpx;
+  height: 480rpx;
 }
 
 /* 喵星（纪念）照片灰化 */
