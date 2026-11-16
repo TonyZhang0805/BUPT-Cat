@@ -1,0 +1,27 @@
+name: syntax-check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Check JS syntax
+        run: |
+          set -e
+          files=$(find miniprogram cloudfunctions -name '*.js' -not -path '*/node_modules/*')
+          count=0
+          for f in $files; do
+            node --check "$f"
+            count=$((count + 1))
+          done
+          echo "checked $count files"
