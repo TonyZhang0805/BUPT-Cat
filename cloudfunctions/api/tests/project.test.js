@@ -1,0 +1,108 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { projectCat, pickWritable } = require('../lib/project');
+
+const cat = {
+  _id: 'c1',
+  name: '橘座',
+  campus: 'xitucheng',
+  birthYear: 2021,
+  birthMonth: 5,
+  intro: '很胖',
+  photos: [
+    { photoId: 'p1', fileId: 'cloud://x', uploaderId: 'u1', uploaderNickname: null, status: 'approved', createdAt: 1 },
+  ],
+  coverPhotoId: 'p1',
+  isNeutered: true,
+  isAdopted: false,
+  isInCatStar: false,
+  sex: 'male',
+  personalityTags: ['gentle'],
+  location: '3号楼后',
+  likeTotal: 5,
+  status: 'approved',
+  rejectReason: null,
+  pendingEdit: null,
+  deleted: false,
+  submittedBy: 'u2',
+  createdAt: 10,
+  updatedAt: 20,
+  secretField: '不应出现',
+};
+
+test('非管理员看不到 location 与 photos[].uploaderId', () => {
+  const out = projectCat(cat, 'user');
+  assert.equal('location' in out, false);
+  assert.equal('uploaderId' in out.photos[0], false);
+});
+
+test('非管理员看不到 pendingEdit 与 rejectReason', () => {
+  const out = projectCat({ ...cat, pendingEdit: { fields: {} }, rejectReason: '信息不全' }, 'user');
+  assert.equal('pendingEdit' in out, false);
+  assert.equal('rejectReason' in out, false);
+});
+
+test('非管理员看不到未列入白名单的字段', () => {
+  assert.equal('secretField' in projectCat(cat, 'user'), false);
+});
+
+test('非管理员仍能拿到展示所需字段', () => {
+  const out = projectCat(cat, 'user');
+  assert.equal(out.name, '橘座');
+  assert.equal(out.sex, 'male');
+  assert.equal(out.likeTotal, 5);
+  assert.equal(out.photos[0].photoId, 'p1');
+});
+
+test('管理员能看到 location、pendingEdit、rejectReason 与 uploaderId', () => {
+  const adminCat = { ...cat, pendingEdit: { fields: {} }, rejectReason: '信息不全' };
+  const out = projectCat(adminCat, 'admin');
+  assert.equal(out.location, '3号楼后');
+  assert.deepEqual(out.pendingEdit, { fields: {} });
+  assert.equal(out.rejectReason, '信息不全');
+  assert.equal(out.photos[0].uploaderId, 'u1');
+});
+
+test('owner 与 admin 同权', () => {
+  assert.equal(projectCat(cat, 'owner').location, '3号楼后');
+});
+
+test('缺 photos 时不崩，返回空数组', () => {
+  const out = projectCat({ _id: 'c2', name: 'x' }, 'user');
+  assert.deepEqual(out.photos, []);
+});
+
+test('普通用户提交丢弃 location/likeTotal，保留 sex', () => {
+  const out = pickWritable('user', 'submitCat', {
+    name: 'a', location: 'x', likeTotal: 999, sex: 'male', intro: 'i',
+  });
+  assert.deepEqual(out, { name: 'a', intro: 'i', sex: 'male' });
+});
+
+test('普通用户提交丢弃服务端字段（状态/封面/照片/删除标记/提交人）', () => {
+  const out = pickWritable('user', 'submitCat', {
+    name: 'a', status: 'approved', coverPhotoId: 'p1', photos: [], deleted: true, submittedBy: 'u9',
+  });
+  assert.deepEqual(out, { name: 'a' });
+});
+
+test('普通用户编辑丢弃 sex', () => {
+  assert.deepEqual(pickWritable('user', 'updateCat', { name: 'a', sex: 'male', location: 'x' }), { name: 'a' });
+});
+
+test('管理员提交可写 location 与三个布尔', () => {
+  const out = pickWritable('admin', 'submitCat', {
+    name: 'a', location: '草地', isNeutered: true, isAdopted: false, isInCatStar: true, likeTotal: 999,
+  });
+  assert.deepEqual(out, {
+    name: 'a', location: '草地', isNeutered: true, isAdopted: false, isInCatStar: true,
+  });
+});
+
+test('未知 action 不返回任何字段', () => {
+  assert.deepEqual(pickWritable('user', 'nopeAction', { name: 'a' }), {});
+});
+
+test('payload 非对象时不崩', () => {
+  assert.deepEqual(pickWritable('user', 'submitCat', null), {});
+});
