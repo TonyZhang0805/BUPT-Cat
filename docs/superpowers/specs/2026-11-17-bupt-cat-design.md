@@ -73,6 +73,9 @@
 | 移交总管理员 | ❌ | ❌ | ✅ |
 | 设置公示联系方式 | ❌ | ✅ | ✅ |
 | 选封面 / 删图 | ❌ | ✅ | ✅ |
+| 设置 / 修改自己的用户名密码 | ✅ | ✅ | ✅ |
+| 绑定自己的微信（账号密码注册且未绑定） | ✅ | ✅ | ❌（已绑定） |
+| 注销自己的账号 | ✅ | ✅ | ❌（禁止） |
 
 ### 2.3 矩阵之外的五条规则
 
@@ -140,6 +143,20 @@
 - 一个 `openid` 只能属于一个 user；绑定时若已属他人 → `{ code:'CONFLICT', msgKey:'err.auth.wechatBound' }`。
 - **永远只有一个 user 文档**：微信登录写 `openid`，账号密码写 `username + passwordHash`，"绑定"只是补字段，不做账号合并。
 - 新增 action：`logout`；新增页面：`pages/login`。
+
+**账号与密码（v1.7 补充，页面 `pages/credentials`）**
+
+- "我的"里可给当前账号**设账号密码**；微信注册的账号由此获得账号密码登录能力（入口文案：未设过 →「设置用户名密码」，设过 →「用户名与密码」）。
+- 用户名：3–20 位字母/数字/下划线，转小写，**全站唯一**；它是登录名，**设置后不可修改**（已设置再调 `setCredentials` → `CONFLICT err.account.usernameSet`）。
+- 密码：6–64 位；设置/修改页每个密码输入框都有「显示/隐藏」切换（隐藏时显示圆点）。
+- **改密码鉴权规则**：
+  - 绑定了微信的账号：**免原密码**（微信身份已证明本人操作）；
+  - 账号密码注册且**未绑定**微信的账号：**必须先输入原密码**校验（`VALIDATION err.account.oldPasswordWrong`）。
+- **忘记密码**：登录页「忘记密码？」展开说明 + 「改用微信登录」。绑定过微信的账号可改用微信一键登录；未绑定微信的账号无法找回（真正的找回密码仍在 §1.3 非目标内）。
+- **绑定约束**：一个 `openid` 只属于一个 user；账号一旦绑定过微信就不能换绑（`CONFLICT err.auth.wechatAlreadyBound`）；该 `openid` 已被他人绑定 → `CONFLICT err.auth.wechatBound`。
+- **未绑定微信的账号**不能使用微信独有的能力：「我的」头像按钮降级为静态头像（提示「绑定微信后可设置微信头像」），昵称输入不用 `type="nickname"` 的微信快捷填写。
+- **注销账号**：任何账号都可注销，**owner 禁止**（`FORBIDDEN err.account.ownerCannotDelete`）。注销语义：删除 `users` 文档（token 立即失效）+ 删除本人 `cat_likes` 并把对应猫的 `likeTotal` 扣回（不低于 0）+ 本人评论软删（`deleted=true`）+ 本人**待审**投稿撤回（软删）+ 已通过的档案保留但 `submittedBy` 置空。云存储头像文件不删（与删猫一致，v1 接受）。
+- 新增 action：`setCredentials` `changePassword` `deleteAccount`。
 
 ### 3.6 用户管理（owner）
 
@@ -227,7 +244,7 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
 
 ### 4.2 前端
 
-- 页面：`index`（列表/纪念墙）、`detail`、`submit`、`audit`、`me`、`users`、`login`。
+- 页面：`index`（列表/纪念墙）、`detail`、`submit`、`audit`、`me`、`users`、`my`、`login`、`credentials`（账号密码）。
 - 全局组件：`components/nav-bar`（自定义导航栏 + 语言切换）、`components/cat-card`（列表卡片，列表/纪念墙复用）。
 - 不引第三方框架；design tokens（主色/中性色/圆角/间距/字号）落在 `app.wxss` 变量。
 - 统一 `utils/api.js`（拼 action、带 token）+ `utils/errors.js`（code / msgKey → 文案）+ `utils/i18n.js`（语言与 `t()`）。
@@ -243,6 +260,7 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
 | 分组 | action |
 |---|---|
 | 认证 | `login` `logout` `register` `loginByPassword` `bindWechat` `setProfile` `getMe` |
+| 账号 | `setCredentials` `changePassword` `deleteAccount` |
 | 猫 | `listCats` `getCat` `submitCat` `updateCat` `deleteCat` |
 | 互动 | `like` `unlike` `addComment` `deleteComment` |
 | 审批 | `listPending` `approve` `reject` `listMySubmissions` |
@@ -258,6 +276,7 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
 - 密码：`sha256(salt + password)`，salt 随机 16 hex。
 - token：随机 32 hex 存 `users.sessionToken`，前端 storage；**不过期**（作业场景），失效统一返回 `UNAUTHORIZED`。
 - 不用 sessions 表。
+- `user` 返回体新增 `hasWechat` / `hasPassword` / `username`（前端据此决定入口文案与改密码是否需要原密码）；**绝不返回** `openid` / `passwordHash` / `salt` / `sessionToken`。
 
 ### 4.5 数据裁剪（白名单投影）
 

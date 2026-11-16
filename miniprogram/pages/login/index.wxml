@@ -7,7 +7,7 @@
   </view>
 
   <view class="panel">
-    <button class="btn-primary" bindtap="onWechatLogin" loading="{{busy}}" disabled="{{busy}}">
+    <button id="btn-wechat-login" class="btn-primary" bindtap="onWechatLogin" loading="{{busy}}" disabled="{{busy}}">
       {{txt.wechat}}
     </button>
 
@@ -19,18 +19,25 @@
 
     <view class="field">
       <text class="label">{{txt.username}}</text>
-      <input class="input" value="{{username}}" bindinput="onUsername" placeholder="tony_01" maxlength="20" />
+      <input id="login-username" class="input" value="{{username}}" bindinput="onUsername" placeholder="tony_01" maxlength="20" />
     </view>
     <view class="field">
       <text class="label">{{txt.password}}</text>
-      <input class="input" value="{{password}}" bindinput="onPassword" password maxlength="64" />
+      <input id="login-password" class="input" value="{{password}}" bindinput="onPassword" password maxlength="64" />
+    </view>
+
+    <view class="forgot-row" id="btn-forgot" bindtap="onForgot">{{txt.forgot}}</view>
+
+    <view class="forgot-panel" wx:if="{{forgotOpen}}">
+      <view class="forgot-hint">{{txt.forgotHint}}</view>
+      <button id="btn-forgot-wechat" class="btn-ghost" bindtap="onWechatLogin" disabled="{{busy}}">{{txt.forgotWechat}}</button>
     </view>
 
     <view class="error" wx:if="{{errorText}}">{{errorText}}</view>
 
     <view class="row-btns">
-      <button class="btn-ghost" bindtap="onPasswordTap" disabled="{{busy}}">{{txt.login}}</button>
-      <button class="btn-ghost" bindtap="onRegisterTap" disabled="{{busy}}">{{txt.register}}</button>
+      <button id="btn-login" class="btn-ghost" bindtap="onPasswordTap" disabled="{{busy}}">{{txt.login}}</button>
+      <button id="btn-register" class="btn-ghost" bindtap="onRegisterTap" disabled="{{busy}}">{{txt.register}}</button>
     </view>
 
     <view class="hint">{{txt.hint}}</view>

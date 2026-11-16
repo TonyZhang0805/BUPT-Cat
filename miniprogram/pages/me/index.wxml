@@ -9,9 +9,17 @@
 
   <block wx:else>
     <view class="card profile">
-      <button class="avatar-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
+      <button
+        class="avatar-btn"
+        wx:if="{{user.hasWechat}}"
+        open-type="chooseAvatar"
+        bindchooseavatar="onChooseAvatar"
+      >
         <image class="avatar" src="{{avatarPreview || '/images/avatar.png'}}" mode="aspectFill" />
       </button>
+      <view class="avatar-btn" wx:else>
+        <image class="avatar" src="{{avatarPreview || '/images/avatar.png'}}" mode="aspectFill" />
+      </view>
 
       <view class="info">
         <view class="name-row">
@@ -21,8 +29,9 @@
         <view class="sub" wx:if="{{user.username}}">{{user.username}}</view>
         <view class="wechat-row">
           <text class="wechat-status" wx:if="{{user.hasWechat}}">{{txt.boundWechat}}</text>
-          <button class="btn-mini" wx:else bindtap="onBindWechat" disabled="{{busy}}">{{txt.bindWechat}}</button>
+          <button id="btn-bind-wechat" class="btn-mini" wx:else bindtap="onBindWechat" disabled="{{busy}}">{{txt.bindWechat}}</button>
         </view>
+        <view class="hint" wx:if="{{!user.hasWechat}}">{{txt.wechatOnlyAvatar}}</view>
       </view>
     </view>
 
@@ -31,7 +40,7 @@
         <text class="label">{{txt.nickname}}</text>
         <input
           class="input"
-          type="nickname"
+          type="{{user.hasWechat ? 'nickname' : 'text'}}"
           value="{{nicknameDraft}}"
           bindinput="onNicknameInput"
           placeholder="{{txt.nicknamePlaceholder}}"
@@ -40,12 +49,16 @@
         <view class="hint">{{txt.nicknameHint}}</view>
         <view class="dirty-hint" wx:if="{{dirty}}">{{txt.unsavedHint}}</view>
       </view>
-      <button class="btn-primary" bindtap="onSave" disabled="{{busy}}">{{txt.save}}</button>
+      <button id="btn-save-profile" class="btn-primary" bindtap="onSave" disabled="{{busy}}">{{txt.save}}</button>
     </view>
 
     <view class="card entries">
       <view class="entry" data-url="/pages/my/index" bindtap="goPage">
         <text>{{txt.mySubmissions}}</text>
+        <text class="arrow">›</text>
+      </view>
+      <view class="entry" id="entry-credentials" bindtap="goCredentials">
+        <text>{{credentialLabel}}</text>
         <text class="arrow">›</text>
       </view>
       <view class="entry" wx:if="{{user.role === 'owner'}}" data-url="/pages/users/index" bindtap="goPage">
@@ -59,7 +72,21 @@
     </view>
 
     <view class="card">
-      <button class="btn-danger" bindtap="onLogout">{{txt.logout}}</button>
+      <button id="btn-logout" class="btn-danger" bindtap="onLogout">{{txt.logout}}</button>
+    </view>
+
+    <view class="card danger-zone" wx:if="{{user.role !== 'owner'}}">
+      <block wx:if="{{!confirmingDelete}}">
+        <view class="danger-text">{{txt.deleteWarn}}</view>
+        <button id="btn-delete-account" class="btn-danger-ghost" bindtap="onDeleteTap">{{txt.deleteAccount}}</button>
+      </block>
+      <block wx:else>
+        <view class="danger-text">{{txt.deleteWarn}}</view>
+        <view class="danger-actions">
+          <button id="btn-delete-cancel" class="btn-neutral" bindtap="onDeleteCancel" disabled="{{busy}}">{{txt.cancel}}</button>
+          <button id="btn-delete-confirm" class="btn-danger" bindtap="onDeleteConfirm" loading="{{busy}}" disabled="{{busy}}">{{txt.deleteConfirm}}</button>
+        </view>
+      </block>
     </view>
   </block>
 </view>

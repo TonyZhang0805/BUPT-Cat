@@ -7,7 +7,8 @@
     "pages/users/index",
     "pages/submit/index",
     "pages/audit/index",
-    "pages/my/index"
+    "pages/my/index",
+    "pages/credentials/index"
   ],
   "window": {
     "backgroundColor": "#F4F5F3",

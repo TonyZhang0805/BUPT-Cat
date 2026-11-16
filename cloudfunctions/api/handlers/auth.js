@@ -106,11 +106,13 @@ async function loginByPassword({ db, payload }) {
   return { token, user: projectUser(user) };
 }
 
-// 账号密码用户绑定微信：一个 openid 只能对应一个账号
+// 账号密码用户绑定微信：一个 openid 只能对应一个账号，
+// 且一个账号一旦绑定过微信就不再换绑（否则等于换了个身份登录）。
 async function bindWechat({ db, user, cloud }) {
   const { OPENID } = cloud.getWXContext ? cloud.getWXContext() : {};
   if (!OPENID) throw new ApiError('UNAUTHORIZED', 'err.auth.wechatUnavailable');
   if (user.openid === OPENID) return { user: projectUser(user) };
+  if (user.openid) throw new ApiError('CONFLICT', 'err.auth.wechatAlreadyBound');
 
   const existing = await findOne(db, USERS, { openid: OPENID });
   if (existing && existing._id !== user._id) {
