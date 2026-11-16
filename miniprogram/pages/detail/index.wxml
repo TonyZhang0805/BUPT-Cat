@@ -1,0 +1,92 @@
+<view class="page">
+  <nav-bar id="nav" show-back="{{true}}"></nav-bar>
+
+  <view class="error" wx:if="{{loadError}}">{{loadError}}</view>
+
+  <block wx:if="{{cat}}">
+    <view class="hero">
+      <image class="hero-img {{cat.isInCatStar ? 'gray' : ''}}" src="{{coverUrl}}" mode="aspectFill" />
+      <view class="hero-nick" wx:if="{{uploaderNickname}}">{{uploaderNickname}}</view>
+      <view class="hero-badge" wx:if="{{cat.isInCatStar}}">{{labels.inCatStar}}</view>
+    </view>
+
+    <view class="sheet">
+      <view class="title-row">
+        <text class="name">{{cat.name}}</text>
+        <image wx:if="{{sexIcon}}" class="sex" src="{{sexIcon}}" mode="aspectFit" />
+      </view>
+
+      <view class="meta-row">
+        <text class="meta">{{birthLabel}}</text>
+        <text class="likes">{{likeTotal}}</text>
+      </view>
+
+      <view class="chips" wx:if="{{cat.isNeutered || cat.isAdopted}}">
+        <text class="chip" wx:if="{{cat.isNeutered}}">{{labels.neutered}}</text>
+        <text class="chip chip-warn" wx:if="{{cat.isAdopted}}">{{labels.adopted}}</text>
+      </view>
+
+      <view class="section" wx:if="{{cat.intro}}">
+        <view class="section-title">{{txt.intro}}</view>
+        <view class="intro">{{cat.intro}}</view>
+      </view>
+
+      <view class="section" wx:if="{{tags.length}}">
+        <view class="section-title">{{txt.personality}}</view>
+        <view class="chips">
+          <text class="chip" wx:for="{{tags}}" wx:key="*this">{{item}}</text>
+        </view>
+      </view>
+
+      <view class="section" wx:if="{{cat.location}}">
+        <view class="section-title">{{txt.location}}</view>
+        <view class="intro">{{cat.location}}</view>
+      </view>
+
+      <view class="section" wx:if="{{photoUrls.length}}">
+        <view class="section-title">{{txt.photos}}</view>
+        <view class="photo-wall">
+          <image
+            wx:for="{{photoUrls}}"
+            wx:key="photoId"
+            class="photo {{cat.isInCatStar ? 'gray' : ''}}"
+            src="{{item.url}}"
+            mode="aspectFill"
+          />
+        </view>
+      </view>
+
+      <button class="like-btn" bindtap="onLike" disabled="{{cat.isInCatStar}}">
+        ♥ {{likeTotal}}
+      </button>
+    </view>
+
+    <view class="sheet">
+      <view class="section-title">{{txt.comments}}</view>
+      <view
+        class="comment"
+        wx:for="{{comments}}"
+        wx:key="_id"
+        data-id="{{item._id}}"
+        bindlongpress="onLongPressComment"
+      >
+        <view class="comment-nick">{{item.nickname}}</view>
+        <view class="comment-content">{{item.content}}</view>
+      </view>
+      <view class="empty-comments" wx:if="{{!comments.length && !commentsLoading}}">{{txt.emptyComments}}</view>
+
+      <view class="comment-input-row">
+        <input
+          class="comment-input"
+          value="{{commentDraft}}"
+          bindinput="onCommentInput"
+          placeholder="{{txt.commentPlaceholder}}"
+          maxlength="200"
+          confirm-type="send"
+          bindconfirm="onSendComment"
+        />
+        <view class="send" bindtap="onSendComment">{{txt.send}}</view>
+      </view>
+    </view>
+  </block>
+</view>

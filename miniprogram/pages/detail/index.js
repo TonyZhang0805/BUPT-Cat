@@ -1,0 +1,174 @@
+const { t } = require('../../utils/i18n');
+const { callApi, getToken } = require('../../utils/api');
+const { keyForError } = require('../../utils/errors');
+const { PLACEHOLDER, resolveCoverFileId, resolveTempUrls } = require('../../utils/cats');
+
+const TAG_KEYS = { gentle: 'tag.gentle', nervous: 'tag.nervous', friendly: 'tag.friendly', shy: 'tag.shy', foodie: 'tag.foodie' };
+const ROLE_ADMIN = (user) => user && (user.role === 'admin' || user.role === 'owner');
+
+function buildText() {
+  return {
+    intro: t('cat.intro'),
+    photos: t('cat.photos'),
+    location: t('cat.location'),
+    personality: t('cat.personality'),
+    like: t('like.like'),
+    liked: t('like.liked'),
+    comments: t('comment.title'),
+    commentPlaceholder: t('comment.placeholder'),
+    send: t('comment.send'),
+    emptyComments: t('comment.empty'),
+    noPhotos: t('cat.noPhotos'),
+    notFound: t('cat.notFound'),
+    deleteConfirm: t('comment.deleteConfirm'),
+    confirm: t('common.confirm'),
+    cancel: t('common.cancel'),
+  };
+}
+
+Page({
+  data: {
+    id: '',
+    txt: {},
+    cat: null,
+    coverUrl: PLACEHOLDER,
+    photoUrls: [],
+    tags: [],
+    sexIcon: '',
+    likeTotal: 0,
+    birthLabel: '',
+    comments: [],
+    commentDraft: '',
+    commentsLoading: false,
+    isAdmin: false,
+    loadError: '',
+  },
+
+  onLoad(query) {
+    this.setData({ id: (query && query.id) || '', txt: buildText() });
+    this.refreshLang();
+    this.loadAll();
+  },
+
+  refreshLang() {
+    this.setData({ txt: buildText() });
+    const nav = this.selectComponent('#nav');
+    if (nav && nav.refreshLang) nav.refreshLang();
+    if (this.data.cat) this.decorate(this.data.cat);
+  },
+
+  async loadAll() {
+    await this.loadCat();
+    this.loadComments();
+  },
+
+  decorate(cat) {
+    const tags = (cat.personalityTags || []).map((key) => t(TAG_KEYS[key] || key));
+    const user = getApp().globalData.user;
+    this.setData({
+      cat,
+      tags,
+      sexIcon: cat.sex === 'male' ? '/images/sex-male.png' : cat.sex === 'female' ? '/images/sex-female.png' : '',
+      likeTotal: cat.likeTotal || 0,
+      birthLabel:
+        cat.birthYear && cat.birthMonth ? t('cat.birth', { y: cat.birthYear, m: cat.birthMonth }) : '',
+      isAdmin: ROLE_ADMIN(user),
+      uploaderNickname: (cat.photos && cat.photos[0] && cat.photos[0].uploaderNickname) || '',
+      labels: {
+        inCatStar: t('cat.inCatStar'),
+        neutered: t('cat.neutered'),
+        adopted: t('cat.adopted'),
+      },
+    });
+  },
+
+  async loadCat() {
+    if (!this.data.id) {
+      this.setData({ loadError: t('cat.notFound') });
+      return;
+    }
+    try {
+      const { cat } = await callApi('getCat', { id: this.data.id });
+      const coverFileId = resolveCoverFileId(cat);
+      const allFileIds = (cat.photos || []).map((p) => p.fileId);
+      const urlMap = await resolveTempUrls(allFileIds.concat([coverFileId]));
+      this.setData({
+        coverUrl: (coverFileId && urlMap[coverFileId]) || PLACEHOLDER,
+        photoUrls: (cat.photos || []).map((p) => ({ photoId: p.photoId, url: urlMap[p.fileId] || PLACEHOLDER })),
+      });
+      this.decorate(cat);
+    } catch (e) {
+      this.setData({ loadError: t(keyForError(e)) });
+    }
+  },
+
+  async loadComments() {
+    if (!this.data.id) return;
+    this.setData({ commentsLoading: true });
+    try {
+      const { comments } = await callApi('listComments', { catId: this.data.id });
+      this.setData({ comments: comments || [], commentsLoading: false });
+    } catch (e) {
+      this.setData({ commentsLoading: false });
+    }
+  },
+
+  async onLike() {
+    if (!getToken()) {
+      wx.navigateTo({ url: '/pages/login/index' });
+      return;
+    }
+    const cat = this.data.cat;
+    if (!cat) return;
+    try {
+      const action = this.data.liked ? 'unlike' : 'like';
+      const res = await callApi(action, { catId: cat._id });
+      this.setData({ likeTotal: res.likeTotal, liked: !this.data.liked });
+    } catch (e) {
+      wx.showToast({ title: t(keyForError(e)), icon: 'none' });
+    }
+  },
+
+  onCommentInput(e) {
+    this.setData({ commentDraft: e.detail.value });
+  },
+
+  async onSendComment() {
+    const content = (this.data.commentDraft || '').trim();
+    if (!content) return;
+    if (!getToken()) {
+      wx.navigateTo({ url: '/pages/login/index' });
+      return;
+    }
+    try {
+      const { comment } = await callApi('addComment', { catId: this.data.id, content });
+      this.setData({
+        comments: [comment].concat(this.data.comments),
+        commentDraft: '',
+      });
+    } catch (e) {
+      const msg = e.code === 'MUTED' ? t('comment.muted') : t(keyForError(e));
+      wx.showToast({ title: msg, icon: 'none' });
+    }
+  },
+
+  onLongPressComment(e) {
+    const id = e.currentTarget.dataset.id;
+    const comment = this.data.comments.filter((c) => c._id === id)[0];
+    if (!comment || !comment.canDelete) return;
+    wx.showModal({
+      title: this.data.txt.deleteConfirm,
+      confirmText: this.data.txt.confirm,
+      cancelText: this.data.txt.cancel,
+      success: async (res) => {
+        if (!res.confirm) return;
+        try {
+          await callApi('deleteComment', { id });
+          this.setData({ comments: this.data.comments.filter((c) => c._id !== id) });
+        } catch (err) {
+          wx.showToast({ title: t(keyForError(err)), icon: 'none' });
+        }
+      },
+    });
+  },
+});

@@ -1,6 +1,30 @@
 <view class="page">
   <nav-bar id="nav" title-key="list.title"></nav-bar>
 
+  <view class="toolbar">
+    <view class="tabs">
+      <view
+        wx:for="{{tabs}}"
+        wx:key="*this"
+        class="tab {{activeTab === item ? 'tab-active' : ''}}"
+        data-tab="{{item}}"
+        bindtap="onTabTap"
+      >{{txt.tabs[index]}}</view>
+    </view>
+    <view class="search-row">
+      <input
+        class="search"
+        value="{{search}}"
+        bindinput="onSearch"
+        placeholder="{{txt.search}}"
+        confirm-type="search"
+      />
+      <view class="sort" bindtap="onSortTap" data-sort="{{sort === 'newest' ? 'likes' : 'newest'}}">
+        {{sort === 'newest' ? txt.sorts.newest : txt.sorts.likes}}
+      </view>
+    </view>
+  </view>
+
   <view class="list">
     <cat-card
       wx:for="{{cats}}"
@@ -11,4 +35,9 @@
       bind:select="onCardSelect"
     ></cat-card>
   </view>
+
+  <view class="empty" wx:if="{{!loading && !cats.length}}">{{emptyText}}</view>
+  <view class="loading" wx:if="{{loading}}">{{txt.loading || '…'}}</view>
+
+  <view class="fab" bindtap="goAddCat">＋ {{txt.addCat}}</view>
 </view>

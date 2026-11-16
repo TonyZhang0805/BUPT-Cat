@@ -2,6 +2,7 @@
   "pages": [
     "pages/index/index",
     "pages/me/index",
+    "pages/detail/index",
     "pages/login/index",
     "pages/example/index"
   ],
