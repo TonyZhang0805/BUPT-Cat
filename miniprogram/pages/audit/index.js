@@ -101,4 +101,12 @@ Page({
       },
     });
   },
+  // 下拉刷新：重新拉待审列表
+  async onPullDownRefresh() {
+    try {
+      await this.load();
+    } finally {
+      wx.stopPullDownRefresh();
+    }
+  },
 });

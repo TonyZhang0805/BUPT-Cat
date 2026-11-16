@@ -173,4 +173,12 @@ Page({
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
     }
   },
+  // 下拉刷新：编辑模式下重新拉一次档案（新建模式无数据可刷，直接收起）
+  async onPullDownRefresh() {
+    try {
+      if (this.editId) await this.loadForEdit();
+    } finally {
+      wx.stopPullDownRefresh();
+    }
+  },
 });

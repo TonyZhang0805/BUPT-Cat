@@ -176,4 +176,12 @@ Page({
       })
       .catch((err) => wx.showToast({ title: t(keyForError(err)), icon: 'none' }));
   },
+  // 下拉刷新：重新拉用户列表与配置
+  async onPullDownRefresh() {
+    try {
+      await this.load();
+    } finally {
+      wx.stopPullDownRefresh();
+    }
+  },
 });

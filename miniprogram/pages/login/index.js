@@ -82,4 +82,8 @@ Page({
       this.setData({ busy: false, errorText: t(keyForError(e)) });
     }
   },
+  // 下拉刷新：登录页没有需要刷新的数据，直接收起刷新动画
+  onPullDownRefresh() {
+    wx.stopPullDownRefresh();
+  },
 });
