@@ -6,6 +6,7 @@
       <view
         wx:for="{{tabs}}"
         wx:key="*this"
+        id="tab-{{item}}"
         class="tab {{activeTab === item ? 'tab-active' : ''}}"
         data-tab="{{item}}"
         bindtap="onTabTap"
