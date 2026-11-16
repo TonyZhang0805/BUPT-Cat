@@ -52,8 +52,11 @@
             class="photo {{cat.isInCatStar ? 'gray' : ''}}"
             src="{{item.url}}"
             mode="aspectFill"
+            data-id="{{item.photoId}}"
+            bindlongpress="onPhotoLongPress"
           />
         </view>
+        <button class="btn-ghost" bindtap="onUploadPhoto">{{txt.uploadPhoto}}</button>
       </view>
 
       <button class="like-btn" bindtap="onLike" disabled="{{cat.isInCatStar}}">

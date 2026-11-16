@@ -13,6 +13,7 @@ const cats = require('./handlers/cats');
 const comments = require('./handlers/comments');
 const seedHandlers = require('./handlers/seed');
 const catsAdmin = require('./handlers/cats-admin');
+const photos = require('./handlers/photos');
 const { ApiError } = require('./lib/respond');
 
 // auth: true = 必须登录；'optional' = 带 token 就解析用户（用于字段裁剪）；false = 不解析
@@ -47,6 +48,10 @@ const ACTIONS = {
   approve: { auth: true, run: catsAdmin.approve },
   reject: { auth: true, run: catsAdmin.reject },
   listMySubmissions: { auth: true, run: catsAdmin.listMySubmissions },
+
+  uploadPhoto: { auth: true, run: photos.uploadPhoto },
+  setCover: { auth: true, run: photos.setCover },
+  deletePhoto: { auth: true, run: photos.deletePhoto },
 
   aiAsk: {
     auth: 'optional',

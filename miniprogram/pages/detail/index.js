@@ -23,6 +23,12 @@ function buildText() {
     deleteConfirm: t('comment.deleteConfirm'),
     confirm: t('common.confirm'),
     cancel: t('common.cancel'),
+    uploadPhoto: t('btn.uploadPhoto'),
+    setCover: t('btn.setCover'),
+    deletePhoto: t('common.delete'),
+    uploadSuccess: t('photo.uploadSuccess'),
+    uploadFailed: t('photo.failed'),
+    tooLarge: t('photo.tooLarge'),
   };
 }
 
@@ -131,6 +137,67 @@ Page({
 
   onCommentInput(e) {
     this.setData({ commentDraft: e.detail.value });
+  },
+
+  onUploadPhoto() {
+    if (!getToken()) {
+      wx.navigateTo({ url: '/pages/login/index' });
+      return;
+    }
+    const that = this;
+    wx.chooseMedia({
+      count: 1,
+      mediaType: ['image'],
+      sizeType: ['compressed'],
+      success(res) {
+        const file = res.tempFiles[0];
+        if (!file) return;
+        if (file.size > 150 * 1024) {
+          wx.showToast({ title: that.data.txt.tooLarge, icon: 'none' });
+          return;
+        }
+        wx.showLoading({ title: that.data.txt.uploadPhoto, mask: true });
+        wx.cloud
+          .uploadFile({
+            cloudPath: `cats/${that.data.id}/${Date.now()}.jpg`,
+            filePath: file.tempFilePath,
+          })
+          .then((up) =>
+            callApi('uploadPhoto', { catId: that.data.id, fileId: up.fileID, size: file.size })
+          )
+          .then(() => {
+            wx.hideLoading();
+            wx.showToast({ title: that.data.txt.uploadSuccess, icon: 'success' });
+            that.loadCat();
+          })
+          .catch((err) => {
+            wx.hideLoading();
+            wx.showToast({ title: t(keyForError(err)), icon: 'none' });
+          });
+      },
+    });
+  },
+
+  onPhotoLongPress(e) {
+    const photoId = e.currentTarget.dataset.id;
+    if (!photoId) return;
+    const that = this;
+    const items = [that.data.txt.deletePhoto];
+    if (that.data.isAdmin) items.push(that.data.txt.setCover);
+    wx.showActionSheet({
+      itemList: items,
+      success(res) {
+        if (res.tapIndex === 0) {
+          callApi('deletePhoto', { catId: that.data.id, photoId })
+            .then(() => that.loadCat())
+            .catch((err) => wx.showToast({ title: t(keyForError(err)), icon: 'none' }));
+        } else if (res.tapIndex === 1) {
+          callApi('setCover', { catId: that.data.id, photoId })
+            .then(() => that.loadCat())
+            .catch((err) => wx.showToast({ title: t(keyForError(err)), icon: 'none' }));
+        }
+      },
+    });
   },
 
   async onSendComment() {
