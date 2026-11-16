@@ -13,6 +13,9 @@ function buildText() {
     login: t('login.login'),
     register: t('login.register'),
     hint: t('login.bindHint'),
+    forgot: t('login.forgot'),
+    forgotHint: t('login.forgotHint'),
+    forgotWechat: t('login.forgotWechat'),
   };
 }
 
@@ -23,6 +26,7 @@ Page({
     password: '',
     busy: false,
     errorText: '',
+    forgotOpen: false, // 忘记密码 → 展开「改用微信登录」提示
   },
 
   onLoad() {
@@ -41,6 +45,10 @@ Page({
 
   onPassword(e) {
     this.setData({ password: e.detail.value, errorText: '' });
+  },
+
+  onForgot() {
+    this.setData({ forgotOpen: !this.data.forgotOpen });
   },
 
   async onWechatLogin() {

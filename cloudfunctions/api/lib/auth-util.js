@@ -49,6 +49,7 @@ function projectUser(user) {
     mutedUntil: user.mutedUntil || null,
     contact: user.contact || { wechatOn: false, wechat: '', phoneOn: false, phone: '' },
     hasWechat: !!user.openid,
+    hasPassword: !!(user.passwordHash && user.username),
     createdAt: user.createdAt || 0,
   };
 }

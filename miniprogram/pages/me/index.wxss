@@ -179,3 +179,43 @@
   font-size: 22rpx;
   color: var(--color-warn, #b4762e);
 }
+
+.danger-zone {
+  border: 1rpx solid #f2dedb;
+}
+
+.danger-text {
+  margin-bottom: 24rpx;
+  font-size: 22rpx;
+  line-height: 1.6;
+  color: var(--color-danger, #b4453c);
+}
+
+.btn-danger-ghost {
+  height: 80rpx;
+  line-height: 80rpx;
+  font-size: 28rpx;
+  color: var(--color-danger, #b4453c);
+  background: #fbeceb;
+  border: 1rpx solid #f2dedb;
+  border-radius: 12rpx;
+}
+
+.danger-actions {
+  display: flex;
+  gap: 20rpx;
+}
+
+.btn-neutral {
+  flex: 1;
+  height: 80rpx;
+  line-height: 80rpx;
+  font-size: 28rpx;
+  color: var(--color-text, #1f2421);
+  background: #f1f2ef;
+  border-radius: 12rpx;
+}
+
+.danger-actions .btn-danger {
+  flex: 1;
+}
