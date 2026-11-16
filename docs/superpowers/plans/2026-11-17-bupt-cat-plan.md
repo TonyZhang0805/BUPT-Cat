@@ -1,6 +1,8 @@
-# BUPT 校园猫 · 实施计划 v1.2
+# BUPT 校园猫 · 实施计划 v1.3
 
-> **v1.2 增补**：执行约定补「模型与推理强度分工」与「部署 / 人工确认策略」（批量部署、云函数内建集合）。其余任务内容与 v1.1 一致。
+> **v1.3 变更（含 v1.2 增补）**：Task 0 新增 Step 5（部署确认行为探路）；Task 1 Step 6–10 改为 `init` 优先建集合 + 部署顺序修正；Task 4 补 `reset` 与占位图上传路径；执行约定补「模型与推理强度分工」与「部署 / 人工确认策略」（批量部署、Draft PR + 批次证据、云函数内建集合）；`--path` 改绝对路径。其余与 v1.1 一致。
+>
+> **待核实项**：`db.createCollection()` 在 wx-server-sdk 2.4.0 中存在（源码已核），但该 API 在本环境能否成功只能靠批次 A 一次真实调用确认；失败即回退 CLI 建集合。
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -42,16 +44,20 @@ wx.cloud.callFunction({ name: 'api', data: { action: 'ping', token: wx.getStorag
 ```
 
 页面级验证用 `simulator_screenshot` + `get_simulator_console`，证据贴进 PR。
+把上面脚本里的 `action` 换成任意 action（`init` / `seed` / `listCats` / `getCat` …）即可验证对应接口，payload 一起换成该 action 需要的字段。
 
 ### CLI 命令固定写法
 
+`--path` 必须是**绝对路径**（schema 要求）：
+
 ```bash
-wechatide -c DeepSeek cloud_fn_deploy --appid wxb673807e038d01e3 --env cloud1-d1gyl87gyfa4f8a64 --path cloudfunctions/api --remote-npm-install
+PROJ="/Users/tonyzhang/Desktop/26-27 Sem1/COMP7506 Smart phone apps development/Group Project/BUPT cat"
+wechatide -c DeepSeek cloud_fn_deploy --appid wxb673807e038d01e3 --env cloud1-d1gyl87gyfa4f8a64 --path "$PROJ/cloudfunctions/api" --remote-npm-install
 wechatide -c DeepSeek cloud_db_write_struct --appid wxb673807e038d01e3 --env cloud1-d1gyl87gyfa4f8a64 --action createCollection --collection-name cats
 wechatide -c DeepSeek cloud_db_write_doc --appid wxb673807e038d01e3 --env cloud1-d1gyl87gyfa4f8a64 --action insert --collection-name config --documents '[{"_id":"app","ownerClaimed":false,"ownerOpenid":null,"photoReviewRequired":false,"aiEnabled":false}]'
 ```
 
-写操作会在开发者工具弹确认，需要人工点。**不要逐 Task 点**——按文末「部署与人工确认策略」批量执行。
+**默认假设**：部署 / 写库 / 写存储都会弹确认，需要人工点。**不要逐 Task 点**——按文末「部署与人工确认策略」批量执行。
 
 ## Review Focus
 
@@ -65,7 +71,7 @@ wechatide -c DeepSeek cloud_db_write_doc --appid wxb673807e038d01e3 --env cloud1
 
 ### Task 0: 环境预备（0.5h）
 
-**Files:** 无代码改动
+**Files:** Create `docs/demo/env-notes.md`；Modify `README.md`（演示账号一节）；无代码改动
 
 - [ ] **Step 1: 确认工具与登录**
 
@@ -89,16 +95,22 @@ wechatide -c DeepSeek open_project_window --project "/Users/tonyzhang/Desktop/26
 
 - [ ] **Step 4: 确认模拟器能跑模板页**（quickstart 首页能渲染即可，不管内容）
 
-- [ ] **Step 5: 试探两条"免人工确认"路径**（决定后续是否需要人守着，先试后报）
+- [ ] **Step 5: 测一次部署确认行为**（决定后续要不要人守着）
 
-  a) **原生 CLI 部署是否免确认**：用模板自带的 `cli cloud functions deploy` 对 `api` 空骨架部署一次，记录是否弹确认。免确认 → 后续所有部署 0 点击；弹确认 → 走批量部署。
-  b) **集合能否由云函数创建**：`wx-server-sdk` 的 `db.createCollection()` 若可用，把建 5 个集合的动作放进云函数 `init` action，避免 5 次 CLI 弹窗。
+用**本 skill 的工具**对现成的 `quickstartFunctions` 试部署一次，只看返回里是否有 `pending` / 等待人工确认：
 
-  结果写进 `docs/demo/env-notes.md`（两行即可），并据此确认批量部署方案是否成立。
+```bash
+PROJ="/Users/tonyzhang/Desktop/26-27 Sem1/COMP7506 Smart phone apps development/Group Project/BUPT cat"
+wechatide -c DeepSeek cloud_fn_deploy --appid wxb673807e038d01e3 --env cloud1-d1gyl87gyfa4f8a64 --path "$PROJ/cloudfunctions/quickstartFunctions" --remote-npm-install
+```
+
+**不要用开发者工具原生 `cli`**：它不是本 skill 的工具入口（skill 安装诊断明确要求勿用 `cli`/`cli.bat`/`wechatidecli` 冒充入口），需另开服务端口，其行为也不能代表 `cloud_fn_deploy`。结论只对本工具生效，写进 `docs/demo/env-notes.md` 两行。
 
 - [ ] **Step 6: 记录两个演示账号的规划**（写进 README 的"演示账号"一节）
   - A：微信登录 → 首个登录者自动成为 `owner`
   - B：账号密码注册 → 普通 `user`。**必须先登 A 再登 B**，否则 B 会抢走 owner。
+
+- [ ] **Step 7: Commit** `docs(env): 部署确认结论 + 演示账号规划`
 
 ---
 
@@ -148,27 +160,45 @@ test('普通用户编辑丢弃 sex', () => {
 
 - [ ] **Step 5: 写 `index.js`**：挂 `ping`、`getConfig`，其余 action 暂返回 `VALIDATION`。
 
-- [ ] **Step 6: 建 5 个集合 + config 文档**（优先云函数 `init`，避免弹窗）
+- [ ] **Step 6: 写 `init` action**（云函数内建集合，免 5 次弹窗）
 
-  首选：`index.js` 加 `init` action 调 `db.createCollection()` 建 5 个集合并写入 `config/app`；部署后经「验证通道」调一次。
-  回退（`createCollection` 不可用或建失败）才用 CLI，弹窗需确认：
+  `index.js` 加 `init`：对 `users` `cats` `cat_likes` `comments` `config` 逐个 `await db.createCollection(name)` 包 `try/catch` 后继续（已存在会抛错且被归到 `SYS_ERR`，不能靠 code 区分，直接忽略）。`wx-server-sdk` 固定在 `"~2.4.0"`。
+
+  - 授权：**存在 owner 后调 `init` 返回 `FORBIDDEN`**；批次 B 部署时从代码里删掉 `init`（防重放）。
+  - `config/app` 不在这里写：由 `getConfig` 首次调用时懒创建（幂等），避免「刚建的集合立刻写」的时序问题。
+
+- [ ] **Step 7: 部署**（批次 A 唯一一次人工点确认）
+
+```bash
+PROJ="/Users/tonyzhang/Desktop/26-27 Sem1/COMP7506 Smart phone apps development/Group Project/BUPT cat"
+wechatide -c DeepSeek cloud_fn_deploy --appid wxb673807e038d01e3 --env cloud1-d1gyl87gyfa4f8a64 --path "$PROJ/cloudfunctions/api" --remote-npm-install
+```
+
+- [ ] **Step 8: 调 `init` 建集合 + 控制台一次性配置**（同一个清醒窗口做完）
+
+  模拟器执行（验证通道换 action）：
+
+```js
+wx.cloud.callFunction({ name: 'api', data: { action: 'init' } }).then(r => console.log('INIT', JSON.stringify(r.result)))
+```
+
+  然后 `cloud_db_read_struct --action listCollections` 应看到 5 个集合（这是成功判据；失败再走 CLI 回退，5 次弹窗）。
+  回退命令：
 
 ```bash
 wechatide -c DeepSeek cloud_db_write_struct --appid wxb673807e038d01e3 --env cloud1-d1gyl87gyfa4f8a64 --action createCollection --collection-name users
 # cats / cat_likes / comments / config 同法
-wechatide -c DeepSeek cloud_db_write_doc --appid wxb673807e038d01e3 --env cloud1-d1gyl87gyfa4f8a64 --action insert --collection-name config --documents '[{"_id":"app","ownerClaimed":false,"ownerOpenid":null,"photoReviewRequired":false,"aiEnabled":false}]'
 ```
 
-  最后到云开发控制台把 5 个集合权限全部改为「所有用户不可读写」——**这一步只能控制台手点，一次做完**（无 CLI/API）。
+  同一窗口内、在云开发控制台完成两件**只能手点**的事：
+  1. 5 个集合权限全部改为「所有用户不可读写」；
+  2. 补索引（design §5.7）：至少 `cats` 的 `campus + status + deleted`。
 
-- [ ] **Step 7: 部署并验证 ping**
+- [ ] **Step 9: 验证 ping**
 
-```bash
-wechatide -c DeepSeek cloud_fn_deploy --appid wxb673807e038d01e3 --env cloud1-d1gyl87gyfa4f8a64 --path cloudfunctions/api --remote-npm-install
-```
-再用「验证通道」脚本调 `ping`，console 应打印 `{"ok":true,...}`。
+  验证通道调 `ping`，console 应打印 `{"ok":true,...}`。
 
-- [ ] **Step 8: Commit** `feat(api): 云函数骨架 + 白名单投影 + ping`
+- [ ] **Step 10: Commit** `feat(api): 云函数骨架 + 白名单投影 + init + ping`
 
 ---
 
@@ -238,9 +268,9 @@ wechatide -c DeepSeek cloud_fn_deploy --appid wxb673807e038d01e3 --env cloud1-d1
 
 **Files:** Create `handlers/seed.js`、`scripts/gen-placeholder.js`
 
-- [ ] **Step 1: 生成一张 600×600 占位 PNG**（Node `zlib` 手写 PNG，无依赖），上传云存储拿 fileId。
+- [ ] **Step 1: 生成一张 600×600 占位 PNG**（Node `zlib` 手写 PNG，无依赖）。**上传走云函数**：在 `seed` 里用 `cloud.uploadFile({cloudPath, fileContent})` 传一次，fileId 缓存进 `config/app.placeholderFileId`，避免云存储写弹窗；失败再退回 `cloud_manage_storage --action upload`（弹确认，放进人工窗口做）。
 
-- [ ] **Step 2: `seed` 实现**：西土城 5 + 沙河 5；9 只有 `sex`，沙河 1 只 `sex=null`；2 只 `isInCatStar`；每只 2–3 条评论；`likeTotal` 各不相同（含并列）；`photos[]` 按最终结构写（含 `uploaderNickname` 快照）；`personalityTags` 用枚举 key。
+- [ ] **Step 2: `seed` 实现**：西土城 5 + 沙河 5；9 只有 `sex`，沙河 1 只 `sex=null`；2 只 `isInCatStar`；每只 2–3 条评论；`likeTotal` 各不相同（含并列）；`photos[]` 按最终结构写（含 `uploaderNickname` 快照）；`personalityTags` 用枚举 key。**同时实现 owner-only 的 `reset`**（清 `cats`/`comments`/`cat_likes` 并重置 `config/app`）——批次 B 之后所有写库都靠云函数，`reset` 是唯一的重来入口。
 
 - [ ] **Step 3: 执行并验证**：调 `seed`，用 `cloud_db_read_doc` 抽查 3 条，确认字段结构正确。
 
@@ -325,6 +355,8 @@ wechatide -c DeepSeek cloud_fn_deploy --appid wxb673807e038d01e3 --env cloud1-d1
 
 ### Task 10: 彩排与交付（1h）
 
+**Files:** Create `docs/demo/*.png`、`docs/demo/batch-*.md`；Modify `README.md`
+
 - [ ] **Step 1: 按 spec §6 走 9 步，逐步记录结果**（截图存 `docs/demo/`）
 - [ ] **Step 2: 切 EN 走第 9 步**，确认 `i18nMisses.length === 0`
 - [ ] **Step 3: 上传体验版** `auto_preview` / `upload --upload-version 1.0.0`，设为体验版
@@ -337,33 +369,32 @@ wechatide -c DeepSeek cloud_fn_deploy --appid wxb673807e038d01e3 --env cloud1-d1
 
 ### 模型与推理强度分工
 
-本机只注册了一条模型路由 `deepseek-account/deepseek-flash`（DeepSeek-V4.1-Flash），可选推理强度 `off / low / high / max`。分工：
+本机只注册了一条模型路由 `deepseek-account/deepseek-flash`（DeepSeek-V4.1-Flash），可选推理强度 `off / low / high / max`，默认 `high`。
 
-| 场景 | 强度 | 理由 |
+**主会话固定用 `high`，中途不切。** 需要更强或更省的一律开子代理，显式传 `reasoning_effort`：
+
+| 子代理用途 | 强度 | 理由 |
 |---|---|---|
-| 主会话执行者（写页面 / 云函数 / 调试 / 提交） | `high` | 多文件一致性 + 工具调用密集，high 是速度与质量的最佳点 |
-| 权限矩阵 / 字段白名单 / 审批流设计 | `max` | 改错成本 > 等待成本，错了要推翻重做 |
-| 疑难 bug（报错无头绪、连试两次不通） | `max` | 一次想透胜过十次试错 |
-| 计划 / 代码 review 子代理 | `high` 或 `max` | 只审不写，慢一点不要紧 |
-| 批量填 i18n 键、样式微调、文档措辞、commit message、重复页面骨架 | `low` | 可验证的机械活，省 30–50% 时间 |
-| 任何涉及权限校验 / 云函数返回体的改动 | **禁用 `off`** | 省 30 秒，赔 2 小时排查 |
-
-主会话推理强度在会话启动时确定，中途不改；子代理强度由主会话按上表指定。
+| 权限矩阵 / 字段白名单 / 审批流设计；疑难 bug（连试两次不通）；计划 / 代码 review | `max` | 改错成本 > 等待成本，一次想透胜过十次试错 |
+| 批量填 i18n 键、样式微调、文档措辞、commit message、重复页面骨架 | `low` | 可验证的机械活，不需要深思 |
+| 任何涉及权限校验 / 云函数返回体的改动 | **禁止 `off`** | 省 30 秒，赔 2 小时排查 |
 
 ### 部署与人工确认策略
 
-云函数部署、云数据库写**每次都会弹确认，没有全局免确认开关**（`自动化接口打开工具时默认信任项目` 只作用于"信任项目"弹窗）。所以：
+**默认假设**：云函数部署、云数据库写、云存储写都会弹确认，没有全局免确认开关；Task 0 Step 5 实测一次，结论只对 `cloud_fn_deploy` 生效。
 
-1. **Task 0 先验证免确认路径**（原生命令部署 / 云函数内建集合），结果决定后续形态。
-2. **批量部署，不逐 Task 部署**：云函数改动在本地写完 + `node --test` 通过后先攒着，到一个**批次**再部署验证。
-3. **部署批次**（按依赖切，不按 Task 边界切）：
-   - 批次 A = Task 1（骨架 + ping + `init` 建集合）
-   - 批次 B = Task 3 + 4 + 5 + 6（认证 / seed / 列表详情点赞 / 评论禁言）
+1. **批量部署，不逐 Task 部署**：云函数改动本地写完 + `node --test` 通过后先攒着，到**批次**再部署。**云函数的 Task 只有在本批次部署并验证后才算完成。**
+2. **部署批次**（按依赖切，不按 Task 边界切）：
+   - 批次 A = Task 1（骨架 + `init` 建集合 + ping）
+   - 批次 B = Task 3 + 4 + 5 + 6（认证 / seed / 列表详情点赞 / 评论禁言）→ 顺序：部署 → 调 `seed` → Task 4 抽查 → Task 5/6 验收
    - 批次 C = Task 7 + 8（提交审批 / 传图选封面）
    - 批次 D（可选）= 收尾修正
-   → 共 3–4 次部署，集中在「睡前一轮 + 醒后一轮」两个时间窗；Task 4/5/6 的云函数验收顺延到批次 B 部署后统一跑。
-4. **写库不走 CLI**：除批次 A 的建集合外，后续所有写库（seed、测试数据、config 改动）都通过**已部署的云函数**执行——云函数内写库不弹确认。
-5. 每个批次部署后立刻跑「验证通道」+ `simulator_screenshot`，证据进 PR。
+   → 共 3–4 次部署，集中在「睡前一轮 + 醒后一轮」两个时间窗。Task 4/5/6 的验收 Step 顺延到批次 B 部署后统一跑。
+3. **PR 与证据的闭环**（避免违反 `CONTRIBUTING.md` 的「PR 必须含验证证据」）：
+   - 批次内各 Task 一律开 **Draft PR**；批次部署并跑完该 Task 验收 Step 后，把命令输出 / 截图追加进 PR（批次公共证据先落到 `docs/demo/batch-<X>.md`，各 PR 链接过去），再把 PR 标 Ready 并合并。
+   - **未部署验证的 PR 不得合并且不得标 Ready**；认证 / location 裁剪 / 审批流 3 个 PR 的 owner Approve 必须在部署证据之后。
+4. **写库不走 CLI**：除批次 A 的建集合外，后续所有写库（seed、测试数据、config 改动、重来）都通过**已部署的云函数**（`seed` / `reset`）执行——云函数内写库不弹确认。
+5. **云存储写**（占位图）也走云函数 `cloud.uploadFile`；只有失败回退 CLI 时才需要人工点，放在时间窗内做。
 
 ### 其他
 
