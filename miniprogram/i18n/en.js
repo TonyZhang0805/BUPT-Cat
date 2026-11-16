@@ -208,6 +208,9 @@ module.exports = {
   'photo.tooLarge': 'Images must be under 150KB',
   'photo.deleted': 'Photo deleted',
   'photo.pendingReview': 'Photo awaiting review',
+  'photo.coverBadge': 'Cover',
+  'photo.pendingBadge': 'Pending',
+  'photo.deleteConfirm': 'This cannot be undone. Delete this photo?',
   'photo.failed': 'Upload failed, please retry',
 
   // AI (interface only in v1)
