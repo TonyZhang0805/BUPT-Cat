@@ -384,4 +384,14 @@ Page({
       },
     });
   },
+  // 下拉刷新：重新拉猫咪详情与评论
+  async onPullDownRefresh() {
+    try {
+      await this.ensureUser();
+      await this.loadCat();
+      await this.loadComments();
+    } finally {
+      wx.stopPullDownRefresh();
+    }
+  },
 });

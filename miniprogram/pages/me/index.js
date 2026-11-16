@@ -150,4 +150,13 @@ Page({
     this.setData({ loggedIn: false, user: null });
     wx.reLaunch({ url: '/pages/login/index' });
   },
+  // 下拉刷新：重新拉一次我的信息
+  async onPullDownRefresh() {
+    try {
+      this.refreshLang();
+      await this.loadMe();
+    } finally {
+      wx.stopPullDownRefresh();
+    }
+  },
 });

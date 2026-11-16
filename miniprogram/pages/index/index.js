@@ -203,4 +203,12 @@ Page({
   goAddCat() {
     wx.navigateTo({ url: '/pages/submit/index' });
   },
+  // 下拉刷新：重新拉当前 tab 的列表（保留搜索词与排序）
+  async onPullDownRefresh() {
+    try {
+      await this.loadCats();
+    } finally {
+      wx.stopPullDownRefresh();
+    }
+  },
 });
