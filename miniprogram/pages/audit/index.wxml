@@ -7,7 +7,7 @@
     <view class="item" wx:for="{{pendingNew}}" wx:key="_id">
       <view class="item-main">
         <text class="item-name">{{item.name}}</text>
-        <text class="item-meta">{{item.campus}}</text>
+        <text class="item-meta">{{item.campusLabel}}</text>
       </view>
       <view class="item-actions">
         <view class="btn-sm btn-approve" data-id="{{item._id}}" bindtap="onApprove">{{txt.approve}}</view>
