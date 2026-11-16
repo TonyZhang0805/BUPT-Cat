@@ -208,6 +208,7 @@ module.exports = {
 
   // Photos
   'photo.uploadSuccess': 'Uploaded',
+  'photo.uploadPartial': '{ok} uploaded, {fail} failed',
   'photo.tooLarge': 'Photo is still over 5MB after compression. Try another one or crop it.',
   'photo.deleted': 'Photo deleted',
   'photo.pendingReview': 'Photo awaiting review',
