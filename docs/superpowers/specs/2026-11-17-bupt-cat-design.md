@@ -1,10 +1,10 @@
-# BUPT 校园猫 · 设计文档 v1.1
+# BUPT 校园猫 · 设计文档 v1.3
 
 | | |
 |---|---|
 | 状态 | **待 owner 批准**（批准后需求冻结） |
 | 日期 | 2026-11-17 |
-| 变更 | v1.1 采纳独立审核意见 12 条（见 §8） |
+| 变更 | v1.1 采纳独立审核 12 条；v1.2 新增双语；v1.3 第二轮审核 8 条（见 §8） |
 | 范围 | COMP7506 Group Project：演示 2026-11-19，交付 2026-11-30 |
 | 配套 | `PROJECT-HANDOFF.md`（历史决策与工时）、`CONTRIBUTING.md`（协作规范） |
 
@@ -24,7 +24,7 @@
 
 ### 1.2 成功标准
 
-- **11/19 演示**：§6 的 8 步脚本能连续走完，**除第 7 步外不需要人工输入数据**。
+- **11/19 演示**：§6 的 9 步脚本能连续走完，**除第 7 步外不需要人工输入数据**。
 - **11/30 交付**：文档 + 视频 + 源码三件套。
 
 ### 1.3 非目标（本期明确不做）
@@ -33,6 +33,7 @@
 - 多图轮播、评论点赞、消息通知、分享、找回密码
 - 用户搜索、数据导出、多管理员协作编辑
 - 照片审核 UI（字段与开关预留，v1 不启用，见 §3.3）
+- **机器翻译**：猫名、简介、评论一律保持原文，不做翻译（见 §3.8）
 
 ### 1.4 已知约束
 
@@ -100,7 +101,7 @@
 ### 3.2 详情页
 
 - **顶部大图** = 封面（与卡片同一张），带昵称浮层；喵星猫这张变黑白。
-- **卡片上的全部字段**都要在详情页出现。
+- **卡片上的全部字段**都要在详情页出现，另加**性格标签**（标签只在详情页显示，卡片不显示）。
 - 简介、活动地点（仅 admin/owner）、评论列表、评论输入框。
 - **照片墙**：网格展示 `photos` 中 `status = approved` 的图，**彩色**，不受黑白影响。
 - **喵星猫**：不显示"待领养"；点赞按钮置灰，点击提示"它已经回喵星了"。
@@ -116,7 +117,7 @@
 ### 3.4 提交与审批
 
 - 普通用户提交新猫 → `status='pending'`；编辑已通过的猫 → 写 `pendingEdit`，不动主字段。
-- **同名同校区已有 approved 猫时拒绝提交**，提示"已有同名猫，请到详情页追加照片"（返回 `CONFLICT`）。
+- **同名同校区已有 approved 猫时拒绝提交**，返回 `{ code:'CONFLICT', msgKey:'err.cat.nameTaken' }`（"已有同名猫，请到详情页追加照片"）。
 - `pendingEdit` 结构：`{ fields, editBy, editAt }`，**只保留最新一份**（后写覆盖先写，v1 接受）。
 - **审批通过用字段合并（`$set`）**，不整体替换；`location` 永远不会出现在 `pendingEdit` 里（普通用户无权填）。
 - **驳回即清空 `pendingEdit`**，写 `rejectReason`；提交者在"我的"看到状态与理由。
@@ -131,7 +132,7 @@
 3. **退出登录 → 清 token → 进登录页**，由用户选「微信一键登录」或「账号密码登录」。这样才切得动身份。
 
 - "我的"里可**给当前账号设账号密码**；也可**用账号密码登录后再绑微信**。
-- 一个 `openid` 只能属于一个 user；绑定时若已属他人 → `CONFLICT`"该微信已绑定其他账号"。
+- 一个 `openid` 只能属于一个 user；绑定时若已属他人 → `{ code:'CONFLICT', msgKey:'err.auth.wechatBound' }`。
 - **永远只有一个 user 文档**：微信登录写 `openid`，账号密码写 `username + passwordHash`，"绑定"只是补字段，不做账号合并。
 - 新增 action：`logout`；新增页面：`pages/login`。
 
@@ -146,6 +147,53 @@
 - 前端：`api.aiAsk()` 封装 + 一个由 `config.aiEnabled = false` 控制的隐藏入口。
 - 未配置 key 时返回 `AI_NOT_CONFIGURED`，不报 500。
 - **实现期不得给 AI 单独开数据库直读通道。**
+
+### 3.8 多语言（简体中文 / English）
+
+**只翻译"系统文案"，不翻译"用户内容"。**
+
+| 类别 | 处理 |
+|---|---|
+| 界面文案（tab、按钮、标题、空态、placeholder、错误提示） | 翻译。`i18n/zh-Hans.js` + `i18n/en.js` 两份 key-value，`utils/i18n.js` 提供 `t(key)` |
+| 系统标签（已绝育 / 待领养 / 返回喵星）、校区名 | 翻译。`xitucheng` → 西土城 / Xitucheng |
+| 性格标签 | **存枚举 key**（`gentle` `nervous` `friendly` `shy` `foodie`），显示时按语言映射；不存中文 |
+| 猫名、简介、评论、用户昵称 | **不翻译，原样显示**（用户生成内容） |
+
+**切换入口**：全局自定义导航栏组件 `components/nav-bar`，右上角「中 / EN」小胶囊，位于微信胶囊按钮**左侧**。`app.json` 全局 `"navigationStyle": "custom"`，各页统一用该组件。
+
+**导航栏规格（写死，避免各页各写一套）**：
+
+- 高度 = `statusBarHeight + 44px`，其中导航内容区高度用 `wx.getMenuButtonBoundingClientRect()` 推导（`(rect.top - statusBarHeight) * 2 + rect.height`）。
+- 标题单行、超出省略；每页必须传 `titleKey`（`app.json` 的 `navigationBarTitleText` 在 custom 下失效）。
+- 返回箭头仅非首屏页面显示（`index` 不显示）。
+- 语言胶囊固定在微信胶囊左侧的安全区，右侧插槽排在语言胶囊左边；小屏优先压缩标题，**不得**让语言胶囊与微信胶囊重叠。
+
+**语言状态**：
+
+1. 首次启动按系统语言：`wx.getAppBaseInfo().language` 以 `zh` 开头 → 简体中文，否则英文。
+2. 用户切换后写 `storage.lang`，之后以 storage 为准。
+3. `app.globalData.lang` 为唯一真源；每页实现 `refreshLang()` 重设全部文案。切换时执行 `getCurrentPages().forEach(p => p.refreshLang && p.refreshLang())`，保证当前页立即刷新。
+4. 语言与账号无关：`logout` **只** `removeStorageSync('token')`，不清 `lang`。
+
+**词典组织**：
+
+- 扁平 key，`模块.用途`：`list.title`、`btn.submit`、`err.CONFLICT`。
+- 支持 `{n}` 插值（如 `comment.count` → `{n} 条评论` / `{n} comments`）。
+- **`zh-Hans` 为源语言**；`en` 缺 key 一律回退中文并 `console.warn` 一次，不渲染 key 名、不显示空串。
+
+**性格标签对照（存 key，仅详情页显示）**：
+
+| key | zh-Hans | en |
+|---|---|---|
+| `gentle` | 乖宝宝 | Gentle |
+| `nervous` | 神经 | Jittery |
+| `friendly` | 亲人 | Friendly |
+| `shy` | 怕人 | Shy |
+| `foodie` | 贪吃 | Foodie |
+
+seed 数据与提交表单**必须使用 key**，不得写中文。
+
+**不做**：英文下的中文内容排版特殊处理、RTL、第三种语言。
 
 ---
 
@@ -168,13 +216,16 @@
 ### 4.2 前端
 
 - 页面：`index`（列表/纪念墙）、`detail`、`submit`、`audit`、`me`、`users`、`login`。
+- 全局组件：`components/nav-bar`（自定义导航栏 + 语言切换）、`components/cat-card`（列表卡片，列表/纪念墙复用）。
 - 不引第三方框架；design tokens（主色/中性色/圆角/间距/字号）落在 `app.wxss` 变量。
-- 统一 `utils/api.js`（拼 action、带 token）+ `utils/errors.js`（code → 文案映射）。
+- 统一 `utils/api.js`（拼 action、带 token）+ `utils/errors.js`（code / msgKey → 文案）+ `utils/i18n.js`（语言与 `t()`）。
+- **落地顺序**：P1 第一件事做 `nav-bar`，**只接 `index`**，在模拟器 + 真机各验一次状态栏与胶囊避让；通过后再推广到其余页。若 2 小时内未通过，降级为「系统导航栏 + 内容区右上角语言按钮」，此时尚未推广，返工成本为零。
 
 ### 4.3 云函数 `api`
 
 - 单函数、`action` 字符串路由，鉴权/裁剪/错误处理只写一份。
-- 统一返回：`{ ok: boolean, data?: any, code?: string, message?: string }`。
+- 统一返回：`{ ok: boolean, data?: any, code?: string, msgKey?: string, message?: string }`。
+- **`message` 只用于服务端日志，前端不展示**。界面文案一律 `t(msgKey || 'err.' + code)`；`utils/errors.js` 只存 key，不存中文文案。
 - **错误码清单（前端只按 code 分支）**：`UNAUTHORIZED` / `FORBIDDEN` / `NOT_FOUND` / `MUTED` / `VALIDATION` / `CONFLICT` / `AI_NOT_CONFIGURED`。
 
 | 分组 | action |
@@ -243,7 +294,7 @@
 | `photos` | `Photo[]` | 见 5.3 |
 | `coverPhotoId` | string \| null | 管理员指定；空则取最早 approved |
 | `isNeutered` / `isAdopted` / `isInCatStar` | boolean | 三个独立布尔 |
-| `personalityTags` | string[] | |
+| `personalityTags` | string[] | **枚举 key**（`gentle` 等），按语言映射显示 |
 | `location` | string | **仅 admin/owner 可写、可读** |
 | `likeTotal` | number | 冗余计数，列表排序用 |
 | `status` | `'pending' \| 'approved' \| 'rejected'` | |
@@ -307,7 +358,7 @@
 
 ---
 
-## 6. 验收：8 步演示脚本
+## 6. 验收：9 步演示脚本
 
 前置：`seed` 灌入西土城 5 只、沙河 5 只（其中 2 只 `isInCatStar=true`），每只 2–3 条评论、`likeTotal` 已知。
 
@@ -321,6 +372,9 @@
 | 6 | 连点 3 次赞 | `likeTotal` 从 N → N+3；重进详情仍是 N+3 |
 | 7 | 普通用户提交新猫 → 管理员审批 | 列表出现新猫；"我的"里状态从待审变通过 |
 | 8 | 进纪念墙 | 封面黑白 + 灰色"返回喵星"标签；详情顶部图黑白，照片墙彩色 |
+| 9 | 点右上角「EN」，逐页抽查 | 列表 tab、详情按钮、审批空态各抽 1 条变英文；触发一次错误（提交重名猫）显示英文提示；切回「中」恢复 |
+
+**第 9 步的用户内容判据**：切换语言前后取**同一只猫名**与**同一条评论**，字符串必须全等（用 `JSON.stringify` 比对），证明没有被翻译或改写。
 
 **验收方式**：模拟器 + 真机各走一遍，录屏留证。
 
@@ -336,20 +390,50 @@
 | 移交演示需要两个管理员 | 演示脚本里不强制演移交 |
 | 免费环境到期 | 不发布上线；活动到 2026-12-31 |
 
+**工时口径（v1.3）**：
+
+| 口径 | 估算 | 说明 |
+|---|---|---|
+| **可演示 v1**（9 步能走完，含双语） | **≈16h** | 不含移交、禁言、照片审核 |
+| 完整（含移交、禁言、全量词典） | ≈26h | 原 handoff 23h + 新增 3h |
+| 可用工时 | ≈22h | 11/17 10h + 11/18 10h + 11/19 上午 2h |
+
+**结论**：可演示 v1 有约 6h 余量；全做完不够，砍单线必须执行。**11/18 20:00 若第 7 步还没通，立即启动砍单线。**
+
 **砍单线（从上往下砍，新增项已排入）**：
 
 1. `photoReviewRequired` 开关（本来就 false，直接删代码分支）
 2. AI `dataTools` 层（只留 `aiAsk` 空壳）
-3. 排序切换（固定"赞最多"）
-4. 移交
-5. 禁言
-6. 搜索
+3. 移交
+4. 禁言
+5. 搜索（砍掉后第 3 步跳过，改用"列表加载成功 + 两个校区卡片数正确"的冒烟项替代，验收等第相应减一）
+6. 排序切换（固定"赞最多"）
+7. 词典只翻核心 30 条（其余回退中文）
 
-**永远不砍**：认证、`location` 服务端裁剪、审批闭环。
+**永远不砍**：认证、`location` 服务端裁剪、审批闭环、**自定义导航栏**（第一天就做，且只接 1 页，不存在 7 页返工）。
 
 ---
 
 ## 8. 变更记录
+
+**v1.3（2026-11-17）** 第二轮审核后修正：
+
+1. 错误文案单一来源：云函数回 `code` + `msgKey`，前端 `t()`，`message` 仅日志。
+2. 导航栏语义写死（高度推导、标题 key、返回箭头、胶囊避让），并前置到 P1 第一件事。
+3. 语言刷新机制写死（`globalData.lang` + `refreshLang()` + `getCurrentPages()`），`logout` 不清 `lang`。
+4. 性格标签显示位置定为**仅详情页**，补 5 个 key 的中英对照，seed 必须用 key。
+5. 第 9 步改为逐页抽查 + 触发器，补"用户内容字符串全等"判据；CONTRIBUTING 的 8/9 步口径统一。
+6. 词典规则：扁平 key、`{n}` 插值、缺 key 回退中文并 warn。
+7. 工时口径改成分档（可演示 16h / 完整 26h / 可用 22h），砍单线重排。
+
+**v1.2（2026-11-17）** 新增多语言：
+
+1. 新增 §3.8：简体中文 / English，右上角「中 / EN」切换。
+2. 翻译边界：系统文案与枚举标签翻译；**猫名、简介、评论不翻译**。
+3. 性格标签改存枚举 key，不存中文。
+4. 新增全局 `components/nav-bar`，`navigationStyle: custom`，语言按钮避开微信胶囊。
+5. 验收从 8 步变 9 步（第 9 步验语言切换）。
+6. 砍单线新增双语降级项；工时 +2h。
 
 **v1.1（2026-11-17）** 采纳独立审核 12 条，主要修正：
 
