@@ -40,6 +40,10 @@ test('reset：cat_likes 用非空 where（exists）', async () => {
   await reset({ db, user: owner });
   const likes = db.calls.find((c) => c.name === 'cat_likes');
   assert.deepEqual(likes.where, { catId: { __exists: true } });
+  // 所有集合都必须用非空 where（空 where 会被云数据库拒绝）
+  for (const call of db.calls) {
+    assert.ok(call.where && Object.keys(call.where).length > 0, `${call.name} 用了空 where`);
+  }
 });
 
 test('reset：cat_likes 清理失败时不整体报错', async () => {
