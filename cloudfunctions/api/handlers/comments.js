@@ -77,7 +77,7 @@ async function deleteComment({ db, user, payload }) {
 
 // 禁言：days=0 解除；admin 可禁言普通用户；owner 可禁言 admin
 async function muteUser({ db, user, payload }) {
-  if (!isAdmin(user.role)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+  if (!isAdmin(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
 
   const userId = payload.userId;
   if (!userId || typeof userId !== 'string') throw new ApiError('VALIDATION', 'err.user.notFound');

@@ -46,6 +46,17 @@
       <button class="btn-primary" bindtap="onSave" disabled="{{busy}}">{{txt.save}}</button>
     </view>
 
+    <view class="card entries">
+      <view class="entry" data-url="/pages/my/index" bindtap="goPage">
+        <text>{{txt.mySubmissions}}</text>
+        <text class="arrow">›</text>
+      </view>
+      <view class="entry" wx:if="{{user.role === 'admin' || user.role === 'owner'}}" data-url="/pages/audit/index" bindtap="goPage">
+        <text>{{txt.auditEntry}}</text>
+        <text class="arrow">›</text>
+      </view>
+    </view>
+
     <view class="card">
       <button class="btn-danger" bindtap="onLogout">{{txt.logout}}</button>
     </view>

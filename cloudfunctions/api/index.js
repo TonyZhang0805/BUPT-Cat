@@ -12,6 +12,8 @@ const auth = require('./handlers/auth');
 const cats = require('./handlers/cats');
 const comments = require('./handlers/comments');
 const seedHandlers = require('./handlers/seed');
+const catsAdmin = require('./handlers/cats-admin');
+const { ApiError } = require('./lib/respond');
 
 // auth: true = 必须登录；'optional' = 带 token 就解析用户（用于字段裁剪）；false = 不解析
 const ACTIONS = {
@@ -37,6 +39,21 @@ const ACTIONS = {
   addComment: { auth: true, run: comments.addComment },
   deleteComment: { auth: true, run: comments.deleteComment },
   muteUser: { auth: true, run: comments.muteUser },
+
+  submitCat: { auth: true, run: catsAdmin.submitCat },
+  updateCat: { auth: true, run: catsAdmin.updateCat },
+  deleteCat: { auth: true, run: catsAdmin.deleteCat },
+  listPending: { auth: true, run: catsAdmin.listPending },
+  approve: { auth: true, run: catsAdmin.approve },
+  reject: { auth: true, run: catsAdmin.reject },
+  listMySubmissions: { auth: true, run: catsAdmin.listMySubmissions },
+
+  aiAsk: {
+    auth: 'optional',
+    run: async () => {
+      throw new ApiError('AI_NOT_CONFIGURED', 'err.AI_NOT_CONFIGURED');
+    },
+  },
 
   seed: { auth: true, run: seedHandlers.seed },
   reset: { auth: true, run: seedHandlers.reset },

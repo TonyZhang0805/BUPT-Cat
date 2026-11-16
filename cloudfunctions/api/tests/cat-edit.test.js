@@ -1,0 +1,45 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { validateCatFields, applyPendingEdit, canApprove } = require('../lib/cat-edit');
+
+test('validateCatFields：名字必填、≤20 字', () => {
+  assert.equal(validateCatFields('user', 'submitCat', { name: '' }).ok, false);
+  assert.equal(validateCatFields('user', 'submitCat', { name: 'a'.repeat(21) }).ok, false);
+  assert.equal(validateCatFields('user', 'submitCat', { name: '橘座' }).ok, true);
+});
+
+test('validateCatFields：campus / sex 枚举校验', () => {
+  assert.equal(validateCatFields('user', 'submitCat', { name: 'a', campus: 'beijing' }).ok, false);
+  assert.equal(validateCatFields('user', 'submitCat', { name: 'a', campus: 'shahe' }).ok, true);
+  assert.equal(validateCatFields('user', 'submitCat', { name: 'a', sex: 'unknown' }).ok, false);
+  assert.equal(validateCatFields('user', 'submitCat', { name: 'a', sex: null }).ok, true);
+});
+
+test('validateCatFields：简介 ≤500 字，标签必须来自枚举', () => {
+  assert.equal(validateCatFields('user', 'submitCat', { name: 'a', intro: 'x'.repeat(501) }).ok, false);
+  assert.equal(validateCatFields('user', 'submitCat', { name: 'a', personalityTags: ['gentle'] }).ok, true);
+  assert.equal(validateCatFields('user', 'submitCat', { name: 'a', personalityTags: ['evil'] }).ok, false);
+});
+
+test('validateCatFields：去掉未知字段，返回清洗后的值', () => {
+  const out = validateCatFields('user', 'submitCat', { name: ' 橘座 ', likeTotal: 999, status: 'approved', intro: ' 胖 ' });
+  assert.equal(out.ok, true);
+  assert.equal(out.value.name, '橘座');
+  assert.equal(out.value.intro, '胖');
+  assert.equal('likeTotal' in out.value, false);
+  assert.equal('status' in out.value, false);
+});
+
+test('applyPendingEdit：把 pendingEdit.fields 合并进猫本体', () => {
+  const cat = { _id: 'c1', name: '旧名', intro: '旧简介', pendingEdit: { fields: { name: '新名' }, editBy: 'u1', editAt: 1 } };
+  const out = applyPendingEdit(cat);
+  assert.equal(out.name, '新名');
+  assert.equal(out.intro, '旧简介');
+  assert.equal(out.pendingEdit, null);
+});
+
+test('canApprove：只有 admin/owner 能审批，且不能审批自己的提交（? 允许，owner 首只猫就是自己提交的）', () => {
+  assert.equal(canApprove({ role: 'user' }), false);
+  assert.equal(canApprove({ role: 'admin' }), true);
+  assert.equal(canApprove({ role: 'owner' }), true);
+});

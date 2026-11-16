@@ -1,0 +1,33 @@
+<view class="page">
+  <nav-bar id="nav" title-key="audit.title" show-back="{{true}}"></nav-bar>
+
+  <view class="group">
+    <view class="group-title">{{txt.pendingNew}}</view>
+    <view class="empty" wx:if="{{!pendingNew.length}}">{{txt.none}}</view>
+    <view class="item" wx:for="{{pendingNew}}" wx:key="_id">
+      <view class="item-main">
+        <text class="item-name">{{item.name}}</text>
+        <text class="item-meta">{{item.campus}}</text>
+      </view>
+      <view class="item-actions">
+        <view class="btn-sm btn-approve" data-id="{{item._id}}" bindtap="onApprove">{{txt.approve}}</view>
+        <view class="btn-sm btn-reject" data-id="{{item._id}}" bindtap="onReject">{{txt.reject}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="group">
+    <view class="group-title">{{txt.pendingEdits}}</view>
+    <view class="empty" wx:if="{{!pendingEdits.length}}">{{txt.none}}</view>
+    <view class="item" wx:for="{{pendingEdits}}" wx:key="_id">
+      <view class="item-main">
+        <text class="item-name">{{item.name}}</text>
+        <text class="item-meta">{{item.pendingEdit ? item.pendingEdit.editAt : ''}}</text>
+      </view>
+      <view class="item-actions">
+        <view class="btn-sm btn-approve" data-id="{{item._id}}" bindtap="onApprove">{{txt.approve}}</view>
+        <view class="btn-sm btn-reject" data-id="{{item._id}}" bindtap="onReject">{{txt.reject}}</view>
+      </view>
+    </view>
+  </view>
+</view>
