@@ -232,17 +232,19 @@ wechatide -c DeepSeek cloud_db_write_struct --appid wxb673807e038d01e3 --env clo
 
 **Interfaces:** 属性 `titleKey`、`showBack`；事件 `langchange`；内部读 `wx.getMenuButtonBoundingClientRect()`。
 
-- [ ] **Step 1: 实现 nav-bar**：高度 `statusBarHeight + (menu.top - statusBarHeight)*2 + menu.height`；标题单行省略；语言胶囊排在微信胶囊左侧；点击 `setLang` 后 `getCurrentPages().forEach(p => p.refreshLang && p.refreshLang())`。
+- [x] **Step 1: 实现 nav-bar**：高度 `statusBarHeight + (menu.top - statusBarHeight)*2 + menu.height`；标题单行省略；语言胶囊排在微信胶囊左侧；点击 `setLang` 后 `getCurrentPages().forEach(p => p.refreshLang && p.refreshLang())`。
 
-- [ ] **Step 2: 只接列表页**，页面实现 `refreshLang()`，写死 3 条假数据显示 `cat-card` 骨架。
+- [x] **Step 2: 只接列表页**，页面实现 `refreshLang()`，写死 3 条假数据显示 `cat-card` 骨架。
 
-- [ ] **Step 3: 模拟器验证**：切 EN 当前页立即变英文；console 无 `[i18n] missing`。
+- [x] **Step 3: 模拟器验证**：切 EN 当前页立即变英文；console 无 `[i18n] missing`。
 
 - [ ] **Step 4: 真机验证**（`auto_preview` 扫码）：刘海屏与安卓各看一次标题不被胶囊遮挡。
 
+  > 实测 ruling（2026-11-17）：模拟器验证通过（ZH/EN 双截图为证）；真机需扫码，**并入 Task 10 彩排时一次性做**，不阻塞 Task 2b。若真机遮挡则按 Step 5 降级。
+
 - [ ] **Step 5: 门禁判定**：2 小时内未通过 → 降级为「系统导航栏 + 内容区右上角语言按钮」，**只改 index 一页**，记录到 PR。
 
-- [ ] **Step 6: Commit** `feat(nav): 自定义导航栏 + 语言切换`
+- [x] **Step 6: Commit** `feat(nav): 自定义导航栏 + 语言切换`
 
 ---
 

@@ -1,27 +1,41 @@
 /**app.wxss**/
+/* 设计变量：颜色 / 圆角 / 间距（页面与组件统一从这里取） */
+page {
+  --color-bg: #f4f5f3;
+  --color-surface: #ffffff;
+  --color-text: #1f2421;
+  --color-text-muted: #6f7773;
+  --color-primary: #2f6b4f;
+  --color-primary-soft: #e6efe9;
+  --color-warn: #b4762e;
+  --color-warn-soft: #f6ecdd;
+  --color-danger: #b4453c;
+  --color-placeholder: #e9eae6;
+  --radius-card: 20rpx;
+
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+
 .container {
   display: flex;
   flex-direction: column;
   align-items: center;
   box-sizing: border-box;
-} 
+}
 
 button {
   background: initial;
 }
 
-button:focus{
+button:focus {
   outline: 0;
 }
 
-button::after{
+button::after {
   border: none;
-}
-
-
-page {
-  background: #f6f6f6;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
 }
