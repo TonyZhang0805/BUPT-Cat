@@ -247,6 +247,7 @@ Page({
     const total = files.length;
     let ok = 0;
     let fail = 0;
+    let pendingCount = 0; // 开启照片审核时，登记后是「待审」状态
     for (let i = 0; i < total; i += 1) {
       wx.showLoading({ title: `${i + 1}/${total}`, mask: true });
       try {
@@ -255,7 +256,8 @@ Page({
           cloudPath: `cats/${this.data.id}/${Date.now()}_${i}.jpg`,
           filePath: photo.tempFilePath,
         });
-        await callApi('uploadPhoto', { catId: this.data.id, fileId: up.fileID, size: photo.size });
+        const res = await callApi('uploadPhoto', { catId: this.data.id, fileId: up.fileID, size: photo.size });
+        if (res && res.status === 'pending') pendingCount += 1;
         ok += 1;
       } catch (err) {
         fail += 1;
@@ -263,7 +265,10 @@ Page({
       }
     }
     wx.hideLoading();
-    if (fail === 0) {
+    if (fail === 0 && pendingCount > 0) {
+      // 照片需要审核：告诉上传者「上传成功但要等审核」，而不是让他找不到照片
+      wx.showToast({ title: t('photo.uploadPending', { n: pendingCount }), icon: 'none' });
+    } else if (fail === 0) {
       wx.showToast({ title: this.data.txt.uploadSuccess, icon: 'success' });
     } else {
       wx.showToast({ title: t('photo.uploadPartial', { ok, fail }), icon: 'none' });

@@ -104,6 +104,7 @@ module.exports = {
   // 表单
   'form.name': '名字',
   'form.campus': '校区',
+  'form.birth': '出生年月',
   'form.birthYear': '出生年',
   'form.birthMonth': '出生月',
   'form.intro': '简介',
@@ -127,6 +128,10 @@ module.exports = {
   'status.rejected': '已驳回',
 
   // 审核
+
+  'audit.pendingPhotos': '待审照片',
+  'audit.reviewHint': '点条目查看完整内容',
+  'audit.photoUploader': '上传者',
   'audit.title': '审核',
   'audit.empty': '没有待审核的提交',
   'audit.rejectReason': '驳回原因',
@@ -206,6 +211,29 @@ module.exports = {
   'credentials.bindHint': '绑定后可用微信一键登录，也能使用微信头像和昵称',
   'credentials.boundHint': '已绑定微信：可用微信一键登录，也能使用微信头像和昵称',
 
+
+  // 提交时选填照片
+  'submit.photoTitle': '猫咪照片（选填）',
+  'submit.photoHintOne': '上传一张照片，方便管理员审核',
+  'submit.photoPick': '选择照片',
+  'submit.photoChange': '更换照片',
+  'submit.photoRemove': '移除',
+  'submit.photoFailed': '照片上传失败，请重试',
+
+  // 审核详情
+  'review.title': '审核详情',
+  'review.typeNew': '新提交',
+  'review.typeEdit': '待审编辑',
+  'review.typePhoto': '待审照片',
+  'review.current': '当前档案',
+  'review.proposed': '待审修改',
+  'review.submitted': '提交内容',
+  'review.approveConfirm': '确认通过这条审核？',
+  'review.approvePhotoConfirm': '通过这张照片？',
+  'review.rejectPlaceholder': '填写驳回原因',
+  'review.rejectPhotoConfirm': '驳回后这张照片会被移除，确定？',
+  'review.alreadyHandled': '该条已被其他审核员处理，请刷新列表',
+  'review.photoHint': '通过后会展示在猫咪详情页',
   'submit.title': '添加猫咪',
   'submit.photoHint': '提交后由管理员审核，通过后展示在列表里',
   'submit.campusXitucheng': '西土城',
@@ -242,11 +270,15 @@ module.exports = {
 
   // 配置
   'config.title': '设置',
+
+  'config.ownerOnly': '仅创建者可修改',
   'config.photoReview': '照片需审核',
   'config.ai': 'AI 问答',
   'config.contactOn': '显示联系方式',
 
   // 图片
+
+  'photo.uploadPending': '已上传 {n} 张，等待管理员审核',
   'photo.uploadSuccess': '上传成功',
   'photo.uploadPartial': '已上传 {ok} 张，{fail} 张失败',
   'photo.tooLarge': '图片过大（压缩后仍超过 5MB），请换一张或裁剪后再传',

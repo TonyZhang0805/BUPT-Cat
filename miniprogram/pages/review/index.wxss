@@ -1,0 +1,241 @@
+.page {
+  min-height: 100vh;
+  background: var(--color-bg, #f4f5f3);
+  padding: 24rpx 24rpx 200rpx;
+  box-sizing: border-box;
+}
+
+.empty {
+  padding: 96rpx 48rpx;
+  text-align: center;
+  font-size: 26rpx;
+  color: var(--color-text-muted, #6f7773);
+}
+
+.card {
+  padding: 32rpx;
+  background: var(--color-surface, #ffffff);
+  border-radius: var(--radius-card, 20rpx);
+}
+
+.type-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 8rpx;
+}
+
+.type-chip {
+  padding: 4rpx 16rpx;
+  font-size: 22rpx;
+  color: var(--color-primary, #2f6b4f);
+  background: var(--color-primary-soft, #e6efe9);
+  border-radius: 8rpx;
+}
+
+.cat-name {
+  margin-left: 16rpx;
+  font-size: 36rpx;
+  font-weight: 600;
+  color: var(--color-text, #1f2421);
+}
+
+.campus {
+  margin-left: 12rpx;
+  font-size: 24rpx;
+  color: var(--color-text-muted, #6f7773);
+}
+
+.section {
+  margin-top: 28rpx;
+  padding-top: 24rpx;
+  border-top: 1rpx solid #f0f1ee;
+}
+
+.section-title {
+  margin-bottom: 16rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--color-text-muted, #6f7773);
+}
+
+.field-row {
+  display: flex;
+  align-items: flex-start;
+  padding: 10rpx 0;
+}
+
+.field-label {
+  width: 180rpx;
+  flex: none;
+  font-size: 26rpx;
+  color: var(--color-text-muted, #6f7773);
+}
+
+.field-value {
+  flex: 1;
+  min-width: 0;
+  font-size: 28rpx;
+  line-height: 1.6;
+  color: var(--color-text, #1f2421);
+  word-break: break-all;
+  white-space: pre-wrap;
+}
+
+.prop-row {
+  padding: 12rpx 0;
+  border-bottom: 1rpx solid #f7f8f5;
+}
+
+.prop-label {
+  font-size: 24rpx;
+  color: var(--color-text-muted, #6f7773);
+}
+
+.prop-values {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  margin-top: 6rpx;
+}
+
+.prop-old {
+  font-size: 26rpx;
+  color: var(--color-text-muted, #6f7773);
+  text-decoration: line-through;
+}
+
+.prop-arrow {
+  margin: 0 12rpx;
+  font-size: 24rpx;
+  color: var(--color-text-muted, #6f7773);
+}
+
+.prop-new {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--color-primary, #2f6b4f);
+  word-break: break-all;
+}
+
+.empty-inline {
+  padding: 12rpx 0;
+  font-size: 24rpx;
+  color: var(--color-text-muted, #6f7773);
+}
+
+.photo-wall {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.photo-cell {
+  position: relative;
+  width: 200rpx;
+  height: 200rpx;
+  border-radius: 16rpx;
+  overflow: hidden;
+  background: var(--color-placeholder, #e9eae6);
+}
+
+.photo {
+  width: 200rpx;
+  height: 200rpx;
+}
+
+.photo-badge {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 4rpx 12rpx;
+  font-size: 20rpx;
+  color: #ffffff;
+  background: rgba(180, 118, 46, 0.9);
+  border-top-right-radius: 10rpx;
+}
+
+.big-photo {
+  width: 100%;
+  height: 520rpx;
+  margin-top: 20rpx;
+  border-radius: 16rpx;
+  background: var(--color-placeholder, #e9eae6);
+}
+
+.hint {
+  margin-top: 12rpx;
+  font-size: 22rpx;
+  color: var(--color-text-muted, #6f7773);
+}
+
+.meta-row {
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  color: var(--color-text, #1f2421);
+}
+
+.action-card {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 24rpx 32rpx calc(24rpx + env(safe-area-inset-bottom));
+  background: var(--color-surface, #ffffff);
+  box-shadow: 0 -6rpx 24rpx rgba(31, 36, 33, 0.06);
+}
+
+.action-row {
+  display: flex;
+  gap: 20rpx;
+}
+
+.btn-approve-lg {
+  flex: 1;
+  height: 88rpx;
+  line-height: 88rpx;
+  text-align: center;
+  font-size: 30rpx;
+  color: #ffffff;
+  background: var(--color-primary, #2f6b4f);
+  border-radius: 12rpx;
+}
+
+.btn-reject-lg {
+  flex: 1;
+  height: 88rpx;
+  line-height: 88rpx;
+  text-align: center;
+  font-size: 30rpx;
+  color: var(--color-danger, #b4453c);
+  background: #fbeceb;
+  border-radius: 12rpx;
+}
+
+.btn-neutral {
+  flex: 1;
+  height: 88rpx;
+  line-height: 88rpx;
+  text-align: center;
+  font-size: 30rpx;
+  color: var(--color-text, #1f2421);
+  background: #f1f2ef;
+  border-radius: 12rpx;
+}
+
+.confirm-text {
+  margin-bottom: 20rpx;
+  font-size: 26rpx;
+  color: var(--color-text, #1f2421);
+}
+
+.reason-input {
+  width: 100%;
+  height: 160rpx;
+  margin-bottom: 20rpx;
+  padding: 16rpx 20rpx;
+  box-sizing: border-box;
+  font-size: 26rpx;
+  background: var(--color-bg, #f4f5f3);
+  border-radius: 12rpx;
+}

@@ -2,6 +2,7 @@ const { t } = require('../../utils/i18n');
 const { callApi } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
 const { tagOptions } = require('../../utils/tags');
+const { preparePhoto } = require('../../utils/image');
 const CAMPUSES = ['xitucheng', 'shahe'];
 const SEX_VALUES = [null, 'male', 'female'];
 const YEARS = [];
@@ -27,6 +28,12 @@ function buildText() {
     submit: t('btn.submit'),
     hint: t('submit.photoHint'),
     sexHint: t('form.sexHint'),
+    photoTitle: t('submit.photoTitle'),
+    photoHintOne: t('submit.photoHintOne'),
+    photoPick: t('submit.photoPick'),
+    photoChange: t('submit.photoChange'),
+    photoRemove: t('submit.photoRemove'),
+    photoFailed: t('submit.photoFailed'),
   };
 }
 
@@ -52,11 +59,16 @@ Page({
     years: YEARS,
     months: MONTHS,
     isAdmin: false,
+    isEdit: false,
+    // 提交时可选填一张照片：本地预览 + 提交时才上传
+    photoPreview: '',
+    photoTempFile: null,
     busy: false,
   },
 
   onLoad(query) {
     this.editId = (query && query.id) || '';
+    this.setData({ isEdit: !!this.editId });
     const user = getApp().globalData.user;
     const isAdmin = !!user && (user.role === 'admin' || user.role === 'owner');
     this.setData({
@@ -103,6 +115,7 @@ Page({
     this.setData({
       titleKey: this.editId ? 'submit.editTitle' : 'submit.title',
       txt: buildText(),
+      campusLabels: [t('submit.campusXitucheng'), t('submit.campusShahe')],
       sexLabels: [t('cat.sex.unknown'), t('cat.sex.male'), t('cat.sex.female')],
       tagOptions: tagOptions(this.data.form.tags),
     });
@@ -118,6 +131,37 @@ Page({
   onPicker(e) {
     const field = e.currentTarget.dataset.field;
     this.setData({ [`form.${field}`]: Number(e.detail.value) });
+  },
+
+  // 选填照片：压缩与上传都放到提交时做（用户可能中途取消）
+  onChooseSubmitPhoto() {
+    if (this.data.busy) return;
+    wx.chooseMedia({
+      count: 1,
+      mediaType: ['image'],
+      sizeType: ['compressed'],
+      success: (res) => {
+        const file = (res.tempFiles || [])[0];
+        if (!file) return;
+        this.setData({ photoTempFile: file, photoPreview: file.tempFilePath });
+      },
+    });
+  },
+
+  onRemovePhoto() {
+    this.setData({ photoTempFile: null, photoPreview: '' });
+  },
+
+  // 压缩 + 上传到云存储，返回 { fileId, size }
+  async uploadSubmitPhoto() {
+    const file = this.data.photoTempFile;
+    if (!file) return null;
+    const prepared = await preparePhoto(file);
+    const up = await wx.cloud.uploadFile({
+      cloudPath: `cats/pending/${Date.now()}.jpg`,
+      filePath: prepared.tempFilePath,
+    });
+    return { fileId: up.fileID, size: prepared.size };
   },
 
   onToggle(e) {
@@ -157,6 +201,21 @@ Page({
 
     this.setData({ busy: true });
     try {
+      // 新建时把选填照片一起带上去（编辑模式的照片在详情页管理）
+      if (!this.editId && this.data.photoTempFile) {
+        try {
+          const uploaded = await this.uploadSubmitPhoto();
+          if (uploaded) {
+            payload.photoFileId = uploaded.fileId;
+            payload.photoSize = uploaded.size;
+          }
+        } catch (e) {
+          this.setData({ busy: false });
+          wx.showToast({ title: this.data.txt.photoFailed, icon: 'none' });
+          return;
+        }
+      }
+
       if (this.editId) {
         await callApi('updateCat', { id: this.editId, fields: payload });
         this.setData({ busy: false });

@@ -219,3 +219,22 @@
 .danger-actions .btn-danger {
   flex: 1;
 }
+
+.entry-right {
+  display: flex;
+  align-items: center;
+}
+
+.entry-badge {
+  min-width: 36rpx;
+  height: 36rpx;
+  line-height: 36rpx;
+  margin-right: 12rpx;
+  padding: 0 10rpx;
+  box-sizing: border-box;
+  font-size: 20rpx;
+  text-align: center;
+  color: #ffffff;
+  background: var(--color-danger, #b4453c);
+  border-radius: 999rpx;
+}

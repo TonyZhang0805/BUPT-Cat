@@ -117,3 +117,7 @@
   background: var(--color-primary, #2f6b4f);
   color: #ffffff;
 }
+
+.switch-row.readonly {
+  opacity: 0.65;
+}

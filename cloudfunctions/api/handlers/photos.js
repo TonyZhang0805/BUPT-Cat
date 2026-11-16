@@ -1,7 +1,14 @@
 'use strict';
 
 const { ApiError } = require('../lib/respond');
-const { photoStatus, canDeletePhoto, canSetCover, isValidFileId, MAX_PHOTO_BYTES } = require('../lib/photo-util');
+const {
+  photoStatus,
+  canDeletePhoto,
+  canSetCover,
+  isValidFileId,
+  MAX_PHOTO_BYTES,
+  randomPhotoId,
+} = require('../lib/photo-util');
 
 const CATS = 'cats';
 const CONFIG = 'config';
@@ -22,10 +29,6 @@ async function readConfig(db) {
   } catch (e) {
     return null;
   }
-}
-
-function randomPhotoId() {
-  return `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
 // 客户端先把图压缩到目标体积再上传到云存储，这里登记 fileID；size 仅作兜底校验（≤5MB）

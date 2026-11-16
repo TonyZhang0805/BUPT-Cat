@@ -77,14 +77,14 @@
               bindlongpress="onPhotoLongPress"
             />
             <view class="photo-badge" wx:if="{{item.isCover}}">{{txt.coverBadge}}</view>
-            <view class="photo-badge pending" wx:elif="{{isAdmin && item.pending}}">{{txt.pendingBadge}}</view>
+            <view class="photo-badge pending" wx:elif="{{item.pending}}">{{txt.pendingBadge}}</view>
             <view class="photo-tools" wx:if="{{isAdmin && !item.pending}}">
               <view class="photo-tool" wx:if="{{!item.isCover}}" data-id="{{item.photoId}}" catchtap="onSetCoverTap">{{txt.setCover}}</view>
               <view class="photo-tool danger" data-id="{{item.photoId}}" catchtap="onDeletePhotoTap">{{txt.deletePhoto}}</view>
             </view>
           </view>
         </view>
-        <button class="btn-ghost" bindtap="onUploadPhoto">{{txt.uploadPhoto}}</button>
+        <button id="btn-upload-photo" class="btn-ghost" bindtap="onUploadPhoto">{{txt.uploadPhoto}}</button>
       </view>
 
       <view class="admin-actions" wx:if="{{isAdmin}}">

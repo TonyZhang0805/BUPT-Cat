@@ -106,3 +106,23 @@ test('未知 action 不返回任何字段', () => {
 test('payload 非对象时不崩', () => {
   assert.deepEqual(pickWritable('user', 'submitCat', null), {});
 });
+
+test('待审照片：本人可见（带待审），其他人看不到，管理员可见', () => {
+  const withPending = {
+    ...cat,
+    photos: [
+      ...cat.photos,
+      { photoId: 'p2', fileId: 'cloud://y', uploaderId: 'u3', uploaderNickname: null, status: 'pending', createdAt: 2 },
+    ],
+  };
+  const mine = projectCat(withPending, 'user', 'u3');
+  assert.equal(mine.photos.length, 2);
+  assert.equal(mine.photos.filter((p) => p.photoId === 'p2')[0].status, 'pending');
+
+  const stranger = projectCat(withPending, 'user', 'u9');
+  assert.equal(stranger.photos.length, 1);
+  assert.equal(stranger.photos[0].photoId, 'p1');
+
+  const adminView = projectCat(withPending, 'admin');
+  assert.equal(adminView.photos.length, 2);
+});

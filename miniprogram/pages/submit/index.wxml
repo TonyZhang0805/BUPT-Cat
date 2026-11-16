@@ -4,7 +4,7 @@
   <view class="card">
     <view class="field">
       <text class="label">{{txt.name}} *</text>
-      <input class="input" value="{{form.name}}" data-field="name" bindinput="onInput" maxlength="20" />
+      <input id="submit-name" class="input" value="{{form.name}}" data-field="name" bindinput="onInput" maxlength="20" />
     </view>
 
     <view class="field">
@@ -39,7 +39,7 @@
 
     <view class="field">
       <text class="label">{{txt.intro}}</text>
-      <textarea class="textarea" value="{{form.intro}}" data-field="intro" bindinput="onInput" maxlength="500" />
+      <textarea id="submit-intro" class="textarea" value="{{form.intro}}" data-field="intro" bindinput="onInput" maxlength="500" />
     </view>
 
     <view class="field">
@@ -54,6 +54,30 @@
           bindtap="onToggleTag"
         >{{item.label}}</view>
       </view>
+    </view>
+
+    <view class="field" wx:if="{{!isEdit}}">
+      <text class="label">{{txt.photoTitle}}</text>
+      <view class="photo-pick" wx:if="{{!photoPreview}}" id="btn-pick-photo" bindtap="onChooseSubmitPhoto">
+        <text class="photo-pick-plus">+</text>
+        <text class="photo-pick-text">{{txt.photoPick}}</text>
+      </view>
+      <block wx:else>
+        <view class="photo-preview-wrap">
+          <image
+            class="photo-preview"
+            src="{{photoPreview}}"
+            mode="aspectFill"
+            id="submit-photo-preview"
+            bindtap="onChooseSubmitPhoto"
+          />
+        </view>
+        <view class="photo-tools">
+          <view class="tool-btn" id="btn-change-photo" bindtap="onChooseSubmitPhoto">{{txt.photoChange}}</view>
+          <view class="tool-btn danger" id="btn-remove-photo" bindtap="onRemovePhoto">{{txt.photoRemove}}</view>
+        </view>
+      </block>
+      <view class="hint">{{txt.photoHintOne}}</view>
     </view>
 
     <block wx:if="{{isAdmin}}">
@@ -77,7 +101,7 @@
       </view>
     </block>
 
-    <button class="btn-primary" bindtap="onSubmit" disabled="{{busy}}">{{txt.submit}}</button>
+    <button id="btn-submit-cat" class="btn-primary" bindtap="onSubmit" disabled="{{busy}}">{{txt.submit}}</button>
     <view class="hint center">{{txt.hint}}</view>
   </view>
 </view>
