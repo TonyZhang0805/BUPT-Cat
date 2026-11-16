@@ -102,3 +102,17 @@
 - 回归：`node --test` 99/99、`check-i18n` 236 keys、console 无 error/warn
 
 **顺带核对演示数据**：`seed-cat-10 阿黑` 的 `isInCatStar` 在 03:36 被改成 false（早前测试/真机试操作留下的漂移，与 seed 定义不符），已按 seed 改回 true，纪念墙恢复 老黄 + 阿黑 两只。全量对比：10 只 seed 猫字段现已与 `seed-data.js` 完全一致。
+
+## 缺陷修复记录（第四轮真机反馈，2026-11-17）
+
+| # | owner 描述 | 根因 | 修复 | 证据 |
+|---|-----------|------|------|------|
+| F8 | 种子猫的照片格子里显示「没上传照片时的占位图」，不符合逻辑；没照片就该显示「暂无照片」 | `seed` 曾把一张 600×600 占位图当成真实照片写进每只种子猫的 `photos[]`（初衷是让列表有封面图），于是详情页照片区把它当照片展示，还带着「封面/删除」按钮和上传者昵称 | ① `buildSeedCats()` 不再预置照片：`photos: []`、`coverPhotoId: null`；② `seed` 不再上传占位图（删除 `ensurePlaceholder` / 云函数内 `assets/cat-placeholder.png` / `config.placeholderFileId` 写入）；③ 线上 10 只种子猫的占位照片已用 `deletePhoto` 清掉（`coverPhotoId` 自动置 null） | `photofix-detail-empty.jpg`（详情：暂无照片 + 上传照片）、`photofix-list.jpg`（列表：本地占位封面、无上传者昵称） |
+
+**验证**
+- 云库 10 只种子猫：`photos=[]`、`coverPhotoId=null`（查询结果逐条确认）
+- 详情页（小灰）：封面回退本地占位图、照片区显示「暂无照片」+「上传照片」按钮，无「封面/删除」伪按钮
+- 列表：封面回退本地占位图，不再出现 `铲屎官_8663` 覆盖昵称（占位图本来就没有上传者）
+- 回归：`node --test` **97/97**（删掉 3 条占位照片相关断言，新增「种子猫不预置照片」断言）、`check-i18n` 236 keys、console 无 error/warn
+
+**待部署**：`seed`/`seed-data` 是云函数代码，需部署后才生效（未部署时若再跑 `seed`，占位照片会重新出现）。
