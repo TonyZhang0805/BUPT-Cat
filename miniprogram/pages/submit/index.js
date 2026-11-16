@@ -55,7 +55,8 @@ Page({
     busy: false,
   },
 
-  onLoad() {
+  onLoad(query) {
+    this.editId = (query && query.id) || '';
     const user = getApp().globalData.user;
     const isAdmin = !!user && (user.role === 'admin' || user.role === 'owner');
     this.setData({
@@ -64,10 +65,41 @@ Page({
       sexLabels: [t('cat.sex.unknown'), t('cat.sex.male'), t('cat.sex.female')],
     });
     this.refreshLang();
+    if (this.editId) this.loadForEdit();
+  },
+
+  async loadForEdit() {
+    try {
+      const { cat } = await callApi('getCat', { id: this.editId });
+      const yearIndex = Math.max(0, YEARS.indexOf(cat.birthYear));
+      const monthIndex = Math.max(0, MONTHS.indexOf(cat.birthMonth));
+      const sexIndex = Math.max(0, SEX_VALUES.indexOf(cat.sex));
+      this.setData({
+        titleKey: 'submit.editTitle',
+        form: {
+          name: cat.name || '',
+          campusIndex: Math.max(0, CAMPUSES.indexOf(cat.campus)),
+          birthYearIndex: yearIndex,
+          birthMonthIndex: monthIndex,
+          sexIndex,
+          intro: cat.intro || '',
+          tags: (cat.personalityTags || []).slice(),
+          location: cat.location || '',
+          isNeutered: !!cat.isNeutered,
+          isAdopted: !!cat.isAdopted,
+          isInCatStar: !!cat.isInCatStar,
+        },
+      });
+      const nav = this.selectComponent('#nav');
+      if (nav && nav.refreshLang) nav.refreshLang();
+    } catch (e) {
+      wx.showToast({ title: t(keyForError(e)), icon: 'none' });
+    }
   },
 
   refreshLang() {
     this.setData({
+      titleKey: this.editId ? 'submit.editTitle' : 'submit.title',
       txt: buildText(),
       sexLabels: [t('cat.sex.unknown'), t('cat.sex.male'), t('cat.sex.female')],
     });
@@ -120,6 +152,13 @@ Page({
 
     this.setData({ busy: true });
     try {
+      if (this.editId) {
+        await callApi('updateCat', { id: this.editId, fields: payload });
+        this.setData({ busy: false });
+        wx.showToast({ title: t('form.submitSuccess'), icon: 'success' });
+        setTimeout(() => wx.navigateBack(), 800);
+        return;
+      }
       await callApi('submitCat', payload);
       this.setData({ busy: false });
       wx.showToast({ title: t('form.submitSuccess'), icon: 'success' });

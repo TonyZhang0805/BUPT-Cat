@@ -18,9 +18,10 @@ function resolveCover(photos, coverPhotoId) {
 
 // tab → 查询条件
 function tabFilter(tab) {
+  // 纪念墙单独一个 tab；校区 tab 包含该校区所有猫（含已回喵星的）
   if (tab === 'memorial') return { isInCatStar: true };
-  if (tab === 'shahe') return { campus: 'shahe', isInCatStar: false };
-  return { campus: 'xitucheng', isInCatStar: false };
+  if (tab === 'shahe') return { campus: 'shahe' };
+  return { campus: 'xitucheng' };
 }
 
 function sortCats(cats, sort) {

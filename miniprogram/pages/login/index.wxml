@@ -1,5 +1,5 @@
 <view class="page">
-  <nav-bar id="nav" show-back="{{true}}"></nav-bar>
+  <nav-bar id="nav" title-key="login.title" show-back="{{true}}"></nav-bar>
 
   <view class="hero">
     <view class="app-name">{{txt.appName}}</view>

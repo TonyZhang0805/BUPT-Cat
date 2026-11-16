@@ -1,5 +1,5 @@
 <view class="page">
-  <nav-bar id="nav" show-back="{{true}}"></nav-bar>
+  <nav-bar id="nav" title-key="detail.title" show-back="{{true}}"></nav-bar>
 
   <view class="error" wx:if="{{loadError}}">{{loadError}}</view>
 
@@ -49,7 +49,7 @@
           <image
             wx:for="{{photoUrls}}"
             wx:key="photoId"
-            class="photo {{cat.isInCatStar ? 'gray' : ''}}"
+            class="photo"
             src="{{item.url}}"
             mode="aspectFill"
             data-id="{{item.photoId}}"
@@ -59,9 +59,12 @@
         <button class="btn-ghost" bindtap="onUploadPhoto">{{txt.uploadPhoto}}</button>
       </view>
 
-      <button class="like-btn" bindtap="onLike" disabled="{{cat.isInCatStar}}">
-        ♥ {{likeTotal}}
-      </button>
+      <button class="like-btn" bindtap="onLike">♥ {{likeTotal}}</button>
+
+      <view class="admin-actions" wx:if="{{isAdmin}}">
+        <view class="admin-btn" bindtap="onEditCat">{{txt.editCat}}</view>
+        <view class="admin-btn danger" bindtap="onDeleteCat">{{txt.deleteCat}}</view>
+      </view>
     </view>
 
     <view class="sheet">

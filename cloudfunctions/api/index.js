@@ -7,12 +7,13 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const { createRouter } = require('./lib/router');
 const { requireUser } = require('./lib/auth');
-const { getConfig, initCollections } = require('./lib/bootstrap');
+const { getConfig } = require('./lib/bootstrap');
 const auth = require('./handlers/auth');
 const cats = require('./handlers/cats');
 const comments = require('./handlers/comments');
 const seedHandlers = require('./handlers/seed');
 const catsAdmin = require('./handlers/cats-admin');
+const admin = require('./handlers/admin');
 const photos = require('./handlers/photos');
 const { ApiError } = require('./lib/respond');
 
@@ -20,7 +21,6 @@ const { ApiError } = require('./lib/respond');
 const ACTIONS = {
   ping: { auth: false, run: async () => ({ pong: true, serverTime: Date.now() }) },
   getConfig: { auth: false, run: async ({ db }) => getConfig(db) },
-  init: { auth: false, run: async ({ db }) => initCollections(db) },
 
   login: { auth: false, run: auth.login },
   register: { auth: false, run: auth.register },
@@ -59,6 +59,12 @@ const ACTIONS = {
       throw new ApiError('AI_NOT_CONFIGURED', 'err.AI_NOT_CONFIGURED');
     },
   },
+
+  listUsers: { auth: true, run: admin.listUsers },
+  setRole: { auth: true, run: admin.setRole },
+  transferOwner: { auth: true, run: admin.transferOwner },
+  updateConfig: { auth: true, run: admin.updateConfig },
+  updateContact: { auth: true, run: admin.updateContact },
 
   seed: { auth: true, run: seedHandlers.seed },
   reset: { auth: true, run: seedHandlers.reset },

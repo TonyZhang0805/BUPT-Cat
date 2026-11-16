@@ -4,10 +4,10 @@
     "pages/me/index",
     "pages/detail/index",
     "pages/login/index",
+    "pages/users/index",
     "pages/submit/index",
     "pages/audit/index",
-    "pages/my/index",
-    "pages/example/index"
+    "pages/my/index"
   ],
   "window": {
     "backgroundColor": "#F4F5F3",

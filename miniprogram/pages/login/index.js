@@ -49,6 +49,7 @@ Page({
     try {
       const { token, user } = await callApi('login');
       setToken(token);
+      try { wx.removeStorageSync('skipAutoLogin'); } catch (e) { /* ignore */ }
       getApp().globalData.user = user;
       wx.reLaunch({ url: '/pages/index/index' });
     } catch (e) {
@@ -74,6 +75,7 @@ Page({
         password: this.data.password,
       });
       setToken(token);
+      try { wx.removeStorageSync('skipAutoLogin'); } catch (e) { /* ignore */ }
       getApp().globalData.user = user;
       wx.reLaunch({ url: '/pages/index/index' });
     } catch (e) {

@@ -1,10 +1,9 @@
 const { t } = require('../../utils/i18n');
 const { callApi, getToken, setToken } = require('../../utils/api');
 const { updateTabBar } = require('../../utils/tabbar');
-const { PLACEHOLDER, resolveCoverFileId, resolveTempUrls } = require('../../utils/cats');
+const { PLACEHOLDER, resolveCoverFileId, resolveTempUrls, displayNickname } = require('../../utils/cats');
 
 const TABS = ['xitucheng', 'shahe', 'memorial'];
-const SORTS = ['newest', 'likes'];
 const TAB_KEYS = { xitucheng: 'tab.xitucheng', shahe: 'tab.shahe', memorial: 'tab.memorial' };
 
 function buildLabels() {
@@ -12,6 +11,7 @@ function buildLabels() {
     inCatStar: t('cat.inCatStar'),
     neutered: t('cat.neutered'),
     adopted: t('cat.adopted'),
+    like: t('cat.likes', { n: 0 }),
   };
 }
 
@@ -21,11 +21,26 @@ function buildText() {
     search: t('list.searchPlaceholder'),
     tabs: TABS.map((tab) => t(TAB_KEYS[tab])),
     sorts: { newest: t('list.sort.newest'), likes: t('list.sort.likes') },
-    empty: t('list.empty'),
-    memorialEmpty: t('list.memorialEmpty'),
-    emptySearch: null,
     addCat: t('btn.addCat'),
   };
+}
+
+// 卡片派生文案在这里统一生成：切换语言时重新跑一遍即可
+function decorate(cats, urlMap) {
+  return (cats || []).map((cat) => {
+    const coverFileId = resolveCoverFileId(cat);
+    const coverPhoto = (cat.photos || []).filter((p) => p && p.fileId === coverFileId)[0] || null;
+    return {
+      ...cat,
+      coverUrl: (coverFileId && urlMap[coverFileId]) || PLACEHOLDER,
+      uploaderNickname: displayNickname(
+        coverPhoto && coverPhoto.uploaderNickname ? coverPhoto.uploaderNickname : null
+      ),
+      birthLabel:
+        cat.birthYear && cat.birthMonth ? t('cat.birth', { y: cat.birthYear, m: cat.birthMonth }) : '',
+      likeLabel: t('cat.likes', { n: cat.likeTotal || 0 }),
+    };
+  });
 }
 
 Page({
@@ -34,9 +49,10 @@ Page({
     labels: {},
     tabs: TABS,
     activeTab: 'xitucheng',
-    sort: 'newest',
+    sort: 'likes',
     search: '',
-    allCats: [],
+    rawCats: [],
+    urlMap: {},
     cats: [],
     loading: false,
     emptyText: '',
@@ -48,19 +64,28 @@ Page({
   },
 
   onShow() {
-    if (this.loadedOnce) this.loadCats();
+    if (this.loadedOnce) {
+      this.refreshLang();
+      this.loadCats();
+    }
     this.loadedOnce = true;
   },
 
+  // 启动静默登录：有 token 先校验；主动退出过（skipAutoLogin）则不再自动登录
   async ensureLogin() {
     const app = getApp();
+    try {
+      if (wx.getStorageSync('skipAutoLogin') === '1') return;
+    } catch (e) {
+      /* ignore */
+    }
     if (getToken()) {
       try {
         const { user } = await callApi('getMe');
         app.globalData.user = user;
         return;
       } catch (e) {
-        /* 继续走微信登录 */
+        /* token 失效，继续走微信登录 */
       }
     }
     try {
@@ -74,13 +99,14 @@ Page({
   },
 
   refreshLang() {
-    const txt = buildText();
-    txt.emptySearchTemplate = t('list.emptySearch');
-    this.setData({ txt, labels: buildLabels() });
+    this.setData({ txt: buildText(), labels: buildLabels() });
+    if (this.data.rawCats && this.data.rawCats.length) {
+      this.setData({ cats: decorate(this.data.rawCats, this.data.urlMap) });
+      this.applyFilter();
+    }
     const nav = this.selectComponent('#nav');
     if (nav && nav.refreshLang) nav.refreshLang();
     updateTabBar();
-    this.applyFilter();
   },
 
   async loadCats() {
@@ -90,18 +116,8 @@ Page({
       const { cats } = await callApi('listCats', { tab: this.data.activeTab, sort: this.data.sort });
       const fileIds = cats.map((cat) => resolveCoverFileId(cat));
       const urlMap = await resolveTempUrls(fileIds);
-      const decorated = cats.map((cat, i) => {
-        const fileId = fileIds[i];
-        return {
-          ...cat,
-          coverUrl: (fileId && urlMap[fileId]) || PLACEHOLDER,
-          uploaderNickname: (cat.photos && cat.photos[0] && cat.photos[0].uploaderNickname) || null,
-          birthLabel:
-            cat.birthYear && cat.birthMonth ? t('cat.birth', { y: cat.birthYear, m: cat.birthMonth }) : '',
-          likeLabel: t('cat.likes', { n: cat.likeTotal || 0 }),
-        };
-      });
-      this.setData({ allCats: decorated, loading: false });
+      this.setData({ rawCats: cats || [], urlMap, loading: false });
+      this.setData({ cats: decorate(cats, urlMap) });
       this.applyFilter();
     } catch (e) {
       this.setData({ loading: false });
@@ -110,9 +126,9 @@ Page({
   },
 
   applyFilter() {
-    const { allCats, search, activeTab } = this.data;
+    const { cats, search, activeTab } = this.data;
     const q = (search || '').trim();
-    const list = q ? allCats.filter((cat) => (cat.name || '').indexOf(q) >= 0) : allCats;
+    const list = q ? cats.filter((cat) => (cat.name || '').indexOf(q) >= 0) : cats;
     let emptyText = activeTab === 'memorial' ? t('list.memorialEmpty') : t('list.empty');
     if (q) emptyText = t('list.emptySearch', { q });
     this.setData({ cats: list, emptyText });
@@ -121,7 +137,7 @@ Page({
   onTabTap(e) {
     const tab = e.currentTarget.dataset.tab;
     if (tab === this.data.activeTab) return;
-    this.setData({ activeTab: tab, allCats: [], cats: [] });
+    this.setData({ activeTab: tab, rawCats: [], cats: [] });
     this.loadCats();
   },
 
