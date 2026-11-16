@@ -1,0 +1,38 @@
+<view class="page">
+  <nav-bar id="nav" show-back="{{true}}"></nav-bar>
+
+  <view class="hero">
+    <view class="app-name">{{txt.appName}}</view>
+    <view class="subtitle">{{txt.subtitle}}</view>
+  </view>
+
+  <view class="panel">
+    <button class="btn-primary" bindtap="onWechatLogin" loading="{{busy}}" disabled="{{busy}}">
+      {{txt.wechat}}
+    </button>
+
+    <view class="divider">
+      <view class="line"></view>
+      <text class="divider-text">{{txt.or}}</text>
+      <view class="line"></view>
+    </view>
+
+    <view class="field">
+      <text class="label">{{txt.username}}</text>
+      <input class="input" value="{{username}}" bindinput="onUsername" placeholder="tony_01" maxlength="20" />
+    </view>
+    <view class="field">
+      <text class="label">{{txt.password}}</text>
+      <input class="input" value="{{password}}" bindinput="onPassword" password maxlength="64" />
+    </view>
+
+    <view class="error" wx:if="{{errorText}}">{{errorText}}</view>
+
+    <view class="row-btns">
+      <button class="btn-ghost" bindtap="onPasswordTap" disabled="{{busy}}">{{txt.login}}</button>
+      <button class="btn-ghost" bindtap="onRegisterTap" disabled="{{busy}}">{{txt.register}}</button>
+    </view>
+
+    <view class="hint">{{txt.hint}}</view>
+  </view>
+</view>

@@ -1,6 +1,8 @@
 // 列表页骨架（Task 2b）：3 条假数据，只为验证 nav-bar / 语言切换 / cat-card 布局。
 // Task 5 接真数据（listCats）后本文件会被重写。
 const { t } = require('../../utils/i18n');
+const { callApi, getToken, setToken } = require('../../utils/api');
+const { updateTabBar } = require('../../utils/tabbar');
 
 const PLACEHOLDER = '/images/cat-placeholder.png';
 
@@ -73,6 +75,31 @@ Page({
 
   onLoad() {
     this.refreshLang();
+    this.ensureLogin();
+  },
+
+  // 启动静默登录：有 token 先校验，没有就直接微信登录（首个用户自动成为 owner）
+  async ensureLogin() {
+    const app = getApp();
+    if (getToken()) {
+      try {
+        const { user } = await callApi('getMe');
+        app.globalData.user = user;
+        return;
+      } catch (e) {
+        /* token 失效，走重新登录 */
+      }
+    }
+    try {
+      const { token, user, claimedOwner } = await callApi('login');
+      setToken(token);
+      app.globalData.user = user;
+      if (claimedOwner) {
+        wx.showToast({ title: t('login.ownerClaimed'), icon: 'none' });
+      }
+    } catch (e) {
+      console.error('[index] 静默登录失败', e);
+    }
   },
 
   // 切语言时由 utils/i18n.refreshLang() 回调
@@ -83,6 +110,7 @@ Page({
     });
     const nav = this.selectComponent('#nav');
     if (nav && nav.refreshLang) nav.refreshLang();
+    updateTabBar();
   },
 
   onCardSelect() {

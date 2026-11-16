@@ -24,6 +24,7 @@ module.exports = {
   'common.no': '否',
 
   // 校区与纪念墙
+  'tab.home': '首页',
   'tab.xitucheng': '西土城',
   'tab.shahe': '沙河',
   'tab.memorial': '纪念墙',
@@ -162,6 +163,15 @@ module.exports = {
   'login.ownerClaimed': '你已成为创建者',
   'login.wechatUnavailable': '微信登录暂不可用',
 
+  'login.or': '或',
+  'login.passwordLogin': '账号密码登录',
+  'login.bindHint': '登录后可绑定微信，下次一键登录',
+  'me.bindWechat': '绑定微信',
+  'me.boundWechat': '已绑定微信',
+  'me.saveSuccess': '已保存',
+  'me.chooseAvatar': '选择头像',
+  'me.saveProfile': '保存资料',
+
   // 用户管理
   'users.title': '用户管理',
   'users.setAdmin': '设为管理员',
@@ -193,6 +203,13 @@ module.exports = {
   'ai.reserved': '此功能即将上线',
 
   // 错误（code 兜底，永不删除）
+  'err.auth.wechatUnavailable': '微信登录不可用，请稍后重试',
+  'err.auth.usernameInvalid': '账号需 3–20 位字母、数字或下划线',
+  'err.auth.passwordTooWeak': '密码至少 6 位',
+  'err.auth.usernameTaken': '该账号已被注册',
+  'err.auth.wrongCredentials': '账号或密码错误',
+  'err.auth.wechatBound': '该微信已绑定其他账号',
+  'err.user.nicknameInvalid': '昵称不能为空',
   'err.UNAUTHORIZED': '请先登录',
   'err.FORBIDDEN': '没有权限',
   'err.NOT_FOUND': '内容不存在',
