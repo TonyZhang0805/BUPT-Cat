@@ -55,13 +55,20 @@ function projectPhoto(photo, role) {
   return out;
 }
 
-function projectCat(cat, role) {
+// 照片可见性：approved 所有人可见；pending 仅管理员 + 上传者本人可见（本人看到「待审」角标）
+function photoVisible(photo, role, viewerId) {
+  if (!photo) return false;
+  if (photo.status === 'approved') return true;
+  if (isAdmin(role)) return true;
+  return !!viewerId && photo.uploaderId === viewerId;
+}
+
+function projectCat(cat, role, viewerId) {
   if (!cat || typeof cat !== 'object') return null;
   const out = pick(cat, PUBLIC_CAT_FIELDS);
   if (isAdmin(role)) Object.assign(out, pick(cat, ADMIN_CAT_FIELDS));
-  // pending 照片仅管理员可见（审核开关打开时）
   out.photos = Array.isArray(cat.photos)
-    ? cat.photos.filter((p) => p && (p.status === 'approved' || isAdmin(role))).map((p) => projectPhoto(p, role))
+    ? cat.photos.filter((p) => photoVisible(p, role, viewerId)).map((p) => projectPhoto(p, role))
     : [];
   return out;
 }

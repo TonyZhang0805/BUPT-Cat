@@ -21,13 +21,14 @@
     </view>
   </view>
 
-  <view class="card" wx:if="{{isOwner && config}}">
+  <view class="card" wx:if="{{config}}">
     <view class="card-title">{{txt.configTitle}}</view>
-    <view class="switch-row" data-field="photoReviewRequired" bindtap="onToggleConfig">
+    <view class="hint" wx:if="{{!isOwner}}">{{txt.ownerOnly}}</view>
+    <view class="switch-row {{isOwner ? '' : 'readonly'}}" data-field="photoReviewRequired" bindtap="onToggleConfig">
       <text>{{txt.photoReview}}</text>
       <text class="switch {{config.photoReviewRequired ? 'on' : ''}}">{{config.photoReviewRequired ? '✓' : ''}}</text>
     </view>
-    <view class="switch-row" data-field="aiEnabled" bindtap="onToggleConfig">
+    <view class="switch-row {{isOwner ? '' : 'readonly'}}" data-field="aiEnabled" bindtap="onToggleConfig">
       <text>{{txt.ai}}</text>
       <text class="switch {{config.aiEnabled ? 'on' : ''}}">{{config.aiEnabled ? '✓' : ''}}</text>
     </view>

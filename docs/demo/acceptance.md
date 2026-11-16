@@ -371,3 +371,60 @@
 - 用户名设为登录名，**设置后不可修改**（避免改了旧登录名直接登不上）；如需换名只能注销重注册，已写进设计文档 §3.5。
 - 「一个微信号不能注册多个账号」的落点是：`openid` 与账号 1:1（微信登录 / 绑定都查重，登录态与绑定都写同一字段），账号密码注册本身不写 openid（否则账号密码注册后再绑微信就自相矛盾）；因此同一台手机可以注册多个**未绑微信**的账号，但其中最多一个能绑定该微信。
 - 注销不删除云存储头像文件（与删猫一致，v1 接受）。
+
+### F18 提交带照片 + 审核中心详情 + 照片审核 + 红点待审数
+
+**需求（owner 反馈）**
+1. 普通用户添加猫时能**选填一张照片**，方便审核。
+2. 审核界面点开一条能看**完整内容**（简介、照片等所有字段）再审。
+3. 所有审核员收到审核通知，**一人处理完其他人不用再审**。
+4. 「我的 → 审核中心」右侧显示**红点 + 待审数量**，审核后数字变化，全部审完消失。
+5. 修「照片需审核」开关不生效：开关打开后普通用户上传显示成功但照片格子不显示、管理员看到「待审」却**没有地方审核**。
+6. 照片审核开关**仅总管理员可设置**，普通管理员只读可见。
+
+**实现**
+- 服务端
+  - `submitCat` 新增可选 `photoFileId/photoSize`：校验 fileID 属于本环境、≤5MB；普通用户提交 → 照片 `pending`（随档案一起审），管理员提交 → `approved` 且设为封面。
+  - `approve` 新提交时把该档案的待审照片一并置 `approved` 并补 `coverPhotoId`（修「通过后没照片」）。
+  - 新增 `approvePhoto` / `rejectPhoto`（通过：无封面时自动成为封面；驳回：从档案移除，若正是封面则置空）。
+  - `listPending` 增加 `pendingPhotos` + `counts`；新增 `countPending` 供红点使用。
+  - `projectCat(cat, role, viewerId)`：待审照片**上传者本人可见**（带待审角标），其他人看不到。
+  - 照片审核开关仍是 `updateConfig`（仅 owner）；`listUsers` 本来就把 config 返回给 admin。
+- 前端
+  - `pages/submit`：新增「猫咪照片（选填）」选择/预览/更换/移除，提交时才压缩上传；编辑模式不显示。
+  - `pages/audit`：三组（新提交 / 待审编辑 / 待审照片）+ 数量角标 + 缩略图；**点行进入审核详情**；保留快捷通过/驳回。
+  - `pages/review`（新页面）：完整内容 + 照片 + 页内「通过/驳回（填原因）」二次确认；`CONFLICT` 提示「已被其他审核员处理」。
+  - `pages/me`：审核中心右侧红点 = `countPending`，`onShow`/下拉刷新时更新（从审核页返回即刷新）。
+  - `pages/users`：功能开关卡片对 admin 也显示，admin 只读（点击提示「仅创建者可修改」）；「用户管理」入口对 admin 开放。
+  - `pages/detail`：上传后若进待审 → toast「已上传 N 张，等待管理员审核」；待审角标对上传者本人也显示。
+- 测试：`tests/photo-review.test.js` 7 例 + `project.test.js` 1 例（124/124）；i18n 278 → 303 keys。
+
+**验证（模拟器端到端，云函数已部署 124 例全绿）**
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| 普通用户添加猫页 | 出现「猫咪照片（选填）」虚线选择框 | `audit-submit-photo-field.jpg` |
+| 选一张照片 | 显示缩略图 + 「更换照片 / 移除」 | `audit-submit-photo-picked.jpg` |
+| 提交（带图） | DB：`status=pending`，`photos[0].status=pending`，fileID 在 `cats/pending/…` | DB 查询 |
+| 管理员「我的」 | 「审核中心」右侧红点 **6** = 新提交 1 + 待审照片 5 | `audit-me-badge.jpg` |
+| 审核中心 | 三组：新提交 **1**、待审编辑 无、待审照片 **5**，带缩略图/上传者 | `audit-center-groups.jpg` |
+| 点开新提交 | 审核详情显示全部字段（名字/校区/性别/出生/简介/性格/地点/绝育/领养/喵星）+ 待审照片 + 通过/驳回 | `audit-review-detail.jpg`、`audit-review-approve-confirm.jpg` |
+| 另一位管理员（临时提为 admin 的测试账号）打开审核中心 | 看到**同一份**队列（6 条，含别人提交的猫） | `audit-center-admin-view.jpg` |
+| 该管理员通过「审核测试猫」 | 猫 `approved`、照片随档案过审、封面自动补；**owner 端红点 6→4、新提交清空**（一人处理完其他人不用再审） | `audit-center-after-other-admin.jpg` |
+| 待审照片审核（大图） | 显示大图 + 所属猫 + 上传者 + 通过/驳回 | `audit-review-photo.jpg` |
+| 通过 4 张西特乐待审照片 | 计数 4→3→2→1→0；猫咪详情 6 张照片全部 approved、无待审角标 | `audit-detail-gallery-approved.jpg` |
+| 自己再传 1 张测试照片 | 详情变 7 张（1 张待审，上传者本人可见）；审核中心待审照片 1 | DB + 运行时断言 |
+| 驳回该测试照片 | 队列 1→0，详情回到 6 张、0 待审 | `audit-review-photo-reject-confirm.jpg` |
+| 待审编辑 | 审核详情显示「待审修改：简介 旧→新、性格 亲人/害羞→害羞」+ 当前档案全文 | `audit-center-pending-edit.jpg`、`audit-review-edit-diff.jpg` |
+| 驳回待审编辑（填原因） | 页内填写原因 → 确认驳回；DB `pendingEdit=null`、`intro` 未变 | `audit-review-reject-reason.jpg` |
+| 全部审完 | 红点消失（`pendingCount=0`，三组计数 0） | `audit-me-badge-cleared.jpg`、`audit-center-empty.jpg` |
+| 普通管理员看功能开关 | 卡片可见、显示「仅创建者可修改」、点开关 toast 拦截、配置未变（照片需审核仍 ✓） | `audit-config-readonly-admin.jpg` |
+| 英文界面 | 「Cat photo (optional) / Choose photo / Add one photo to make review easier」 | `audit-submit-photo-en.jpg` |
+
+**数据还原**
+- 西特乐上 4 张被旧 bug 卡住的待审照片（测试账号上传）已通过新审核流程通过，封面未变（仍为原封面）；如不需要可在详情页删图。
+- 测试猫 `审核测试猫` 已软删除；临时测试账号 `revtest_user` / `revtest2`、临时提权已全部清理（现仅 owner + `tony_test01`）；owner 自己的账号资料（用户名 `tonyzhang857`、昵称、头像）未改动。
+- `config.photoReviewRequired` 保持 `true`（owner 原本就在开启状态），AI 开关仍关闭。
+
+**说明**
+- 「审核通知」为**应用内红点/队列**；微信订阅消息通知需要公众平台模板 ID，不在本期范围（已在设计文档 §3.4 注明）。
+- 审核详情页的通过/驳回使用页内确认（不用系统 `wx.showModal`），既少一次弹窗，也让自动化测试能覆盖。

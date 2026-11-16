@@ -104,6 +104,7 @@ module.exports = {
   // Form
   'form.name': 'Name',
   'form.campus': 'Campus',
+  'form.birth': 'Birth (year/month)',
   'form.birthYear': 'Birth year',
   'form.birthMonth': 'Birth month',
   'form.intro': 'About',
@@ -127,6 +128,10 @@ module.exports = {
   'status.rejected': 'Rejected',
 
   // Review
+
+  'audit.pendingPhotos': 'Pending photos',
+  'audit.reviewHint': 'Tap an item to see the full content',
+  'audit.photoUploader': 'Uploader',
   'audit.title': 'Review',
   'audit.empty': 'Nothing to review',
   'audit.rejectReason': 'Reason for rejection',
@@ -206,6 +211,29 @@ module.exports = {
   'credentials.bindHint': 'Link WeChat to sign in with one tap and use your WeChat avatar and nickname',
   'credentials.boundHint': 'WeChat linked: sign in with one tap and use your WeChat avatar and nickname',
 
+
+  // Optional photo on submit
+  'submit.photoTitle': 'Cat photo (optional)',
+  'submit.photoHintOne': 'Add one photo to make review easier',
+  'submit.photoPick': 'Choose photo',
+  'submit.photoChange': 'Replace photo',
+  'submit.photoRemove': 'Remove',
+  'submit.photoFailed': 'Photo upload failed, please try again',
+
+  // Review detail
+  'review.title': 'Review details',
+  'review.typeNew': 'New submission',
+  'review.typeEdit': 'Pending edit',
+  'review.typePhoto': 'Pending photo',
+  'review.current': 'Current profile',
+  'review.proposed': 'Proposed changes',
+  'review.submitted': 'Submitted content',
+  'review.approveConfirm': 'Approve this item?',
+  'review.approvePhotoConfirm': 'Approve this photo?',
+  'review.rejectPlaceholder': 'Reason for rejection',
+  'review.rejectPhotoConfirm': 'This photo will be removed. Continue?',
+  'review.alreadyHandled': 'Another reviewer already handled this. Please refresh the list.',
+  'review.photoHint': 'It will appear on the cat profile once approved',
   'submit.title': 'Add a cat',
   'submit.photoHint': 'An admin reviews new cats before they appear in the list',
   'submit.campusXitucheng': 'Xitucheng',
@@ -242,11 +270,15 @@ module.exports = {
 
   // Config
   'config.title': 'Settings',
+
+  'config.ownerOnly': 'Only the owner can change this',
   'config.photoReview': 'Review photos',
   'config.ai': 'AI Q&A',
   'config.contactOn': 'Show contact info',
 
   // Photos
+
+  'photo.uploadPending': '{n} photo(s) uploaded, waiting for review',
   'photo.uploadSuccess': 'Uploaded',
   'photo.uploadPartial': '{ok} uploaded, {fail} failed',
   'photo.tooLarge': 'Photo is still over 5MB after compression. Try another one or crop it.',

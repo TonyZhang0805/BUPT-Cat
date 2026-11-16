@@ -49,8 +49,11 @@ const ACTIONS = {
   updateCat: { auth: true, run: catsAdmin.updateCat },
   deleteCat: { auth: true, run: catsAdmin.deleteCat },
   listPending: { auth: true, run: catsAdmin.listPending },
+  countPending: { auth: true, run: catsAdmin.countPending },
   approve: { auth: true, run: catsAdmin.approve },
   reject: { auth: true, run: catsAdmin.reject },
+  approvePhoto: { auth: true, run: catsAdmin.approvePhoto },
+  rejectPhoto: { auth: true, run: catsAdmin.rejectPhoto },
   listMySubmissions: { auth: true, run: catsAdmin.listMySubmissions },
 
   uploadPhoto: { auth: true, run: photos.uploadPhoto },

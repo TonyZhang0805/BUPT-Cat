@@ -1,33 +1,82 @@
 <view class="page">
   <nav-bar id="nav" title-key="audit.title" show-back="{{true}}"></nav-bar>
 
+  <view class="hint-top">{{txt.reviewHint}}</view>
+
   <view class="group">
-    <view class="group-title">{{txt.pendingNew}}</view>
+    <view class="group-title">
+      <text>{{txt.pendingNew}}</text>
+      <text class="count" wx:if="{{counts.newCats}}">{{counts.newCats}}</text>
+    </view>
     <view class="empty" wx:if="{{!pendingNew.length}}">{{txt.none}}</view>
-    <view class="item" wx:for="{{pendingNew}}" wx:key="_id">
+    <view
+      class="item"
+      wx:for="{{pendingNew}}"
+      wx:key="_id"
+      data-type="new"
+      data-id="{{item._id}}"
+      bindtap="onRowTap"
+    >
+      <image class="item-thumb" wx:if="{{item.thumbUrl}}" src="{{item.thumbUrl}}" mode="aspectFill" />
       <view class="item-main">
         <text class="item-name">{{item.name}}</text>
         <text class="item-meta">{{item.campusLabel}}</text>
       </view>
       <view class="item-actions">
-        <view class="btn-sm btn-approve" data-id="{{item._id}}" bindtap="onApprove">{{txt.approve}}</view>
-        <view class="btn-sm btn-reject" data-id="{{item._id}}" bindtap="onReject">{{txt.reject}}</view>
+        <view class="btn-sm btn-approve" data-id="{{item._id}}" catchtap="onApprove">{{txt.approve}}</view>
+        <view class="btn-sm btn-reject" data-id="{{item._id}}" catchtap="onReject">{{txt.reject}}</view>
       </view>
     </view>
   </view>
 
   <view class="group">
-    <view class="group-title">{{txt.pendingEdits}}</view>
+    <view class="group-title">
+      <text>{{txt.pendingEdits}}</text>
+      <text class="count" wx:if="{{counts.edits}}">{{counts.edits}}</text>
+    </view>
     <view class="empty" wx:if="{{!pendingEdits.length}}">{{txt.none}}</view>
-    <view class="item" wx:for="{{pendingEdits}}" wx:key="_id">
+    <view
+      class="item"
+      wx:for="{{pendingEdits}}"
+      wx:key="_id"
+      data-type="edit"
+      data-id="{{item._id}}"
+      bindtap="onRowTap"
+    >
+      <image class="item-thumb" wx:if="{{item.thumbUrl}}" src="{{item.thumbUrl}}" mode="aspectFill" />
       <view class="item-main">
         <text class="item-name">{{item.name}}</text>
-        <text class="item-meta">{{item.pendingEdit ? item.pendingEdit.editAt : ''}}</text>
+        <text class="item-meta">{{item.campusLabel}}</text>
       </view>
       <view class="item-actions">
-        <view class="btn-sm btn-approve" data-id="{{item._id}}" bindtap="onApprove">{{txt.approve}}</view>
-        <view class="btn-sm btn-reject" data-id="{{item._id}}" bindtap="onReject">{{txt.reject}}</view>
+        <view class="btn-sm btn-approve" data-id="{{item._id}}" catchtap="onApprove">{{txt.approve}}</view>
+        <view class="btn-sm btn-reject" data-id="{{item._id}}" catchtap="onReject">{{txt.reject}}</view>
       </view>
+    </view>
+  </view>
+
+  <view class="group">
+    <view class="group-title">
+      <text>{{txt.pendingPhotos}}</text>
+      <text class="count" wx:if="{{counts.photos}}">{{counts.photos}}</text>
+    </view>
+    <view class="empty" wx:if="{{!pendingPhotos.length}}">{{txt.none}}</view>
+    <view
+      class="item"
+      wx:for="{{pendingPhotos}}"
+      wx:key="photoId"
+      data-type="photo"
+      data-id="{{item.catId}}"
+      data-photo="{{item.photoId}}"
+      bindtap="onRowTap"
+    >
+      <image class="item-thumb" wx:if="{{item.url}}" src="{{item.url}}" mode="aspectFill" />
+      <view class="item-main">
+        <text class="item-name">{{item.catName}}</text>
+        <text class="item-meta">{{item.campusLabel}}</text>
+        <text class="item-meta" wx:if="{{item.uploader}}">· {{txt.photoUploader}} {{item.uploader}}</text>
+      </view>
+      <text class="arrow">›</text>
     </view>
   </view>
 </view>

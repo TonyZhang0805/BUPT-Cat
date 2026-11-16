@@ -8,7 +8,8 @@
     "pages/submit/index",
     "pages/audit/index",
     "pages/my/index",
-    "pages/credentials/index"
+    "pages/credentials/index",
+    "pages/review/index"
   ],
   "window": {
     "backgroundColor": "#F4F5F3",
