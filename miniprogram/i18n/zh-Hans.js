@@ -105,6 +105,8 @@ module.exports = {
   'form.name': '名字',
   'form.campus': '校区',
   'form.birth': '出生年月',
+  'form.birthUnknown': '不确定',
+  'form.birthHint': '不确定可不填（见到猫时很难判断出生时间）',
   'form.birthYear': '出生年',
   'form.birthMonth': '出生月',
   'form.intro': '简介',

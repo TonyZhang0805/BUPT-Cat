@@ -173,3 +173,9 @@
   color: var(--color-danger, #b4453c);
   background: #fbeceb;
 }
+
+.field-hint {
+  margin: -8rpx 0 20rpx;
+  font-size: 22rpx;
+  color: var(--color-text-muted, #6f7773);
+}

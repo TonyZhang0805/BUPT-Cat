@@ -5,9 +5,10 @@ const { tagOptions } = require('../../utils/tags');
 const { preparePhoto } = require('../../utils/image');
 const CAMPUSES = ['xitucheng', 'shahe'];
 const SEX_VALUES = [null, 'male', 'female'];
-const YEARS = [];
+// 出生年月是选填：下标 0 = 「不确定」→ 提交 null（见 owner 2026-11-17 要求）
+const YEARS = [null];
 for (let y = 2026; y >= 2010; y -= 1) YEARS.push(y);
-const MONTHS = [];
+const MONTHS = [null];
 for (let m = 1; m <= 12; m += 1) MONTHS.push(m);
 
 function buildText() {
@@ -17,6 +18,7 @@ function buildText() {
     campus: t('form.campus'),
     birthYear: t('form.birthYear'),
     birthMonth: t('form.birthMonth'),
+    birthHint: t('form.birthHint'),
     intro: t('form.intro'),
     personality: t('form.personality'),
     tagHint: t('form.tagHint'),
@@ -58,6 +60,8 @@ Page({
     tagOptions: [],
     years: YEARS,
     months: MONTHS,
+    yearLabels: [],
+    monthLabels: [],
     isAdmin: false,
     isEdit: false,
     // 提交时可选填一张照片：本地预览 + 提交时才上传
@@ -117,6 +121,8 @@ Page({
       txt: buildText(),
       campusLabels: [t('submit.campusXitucheng'), t('submit.campusShahe')],
       sexLabels: [t('cat.sex.unknown'), t('cat.sex.male'), t('cat.sex.female')],
+      yearLabels: YEARS.map((year) => (year === null ? t('form.birthUnknown') : String(year))),
+      monthLabels: MONTHS.map((month) => (month === null ? t('form.birthUnknown') : String(month))),
       tagOptions: tagOptions(this.data.form.tags),
     });
     const nav = this.selectComponent('#nav');
@@ -183,11 +189,18 @@ Page({
   async onSubmit() {
     if (this.data.busy) return;
     const form = this.data.form;
+    // 出生年月选填：年或月任意一个为「不确定」→ 都按 null 提交（避免半截数据）
+    let birthYear = YEARS[form.birthYearIndex];
+    let birthMonth = MONTHS[form.birthMonthIndex];
+    if (birthYear === null || birthMonth === null) {
+      birthYear = null;
+      birthMonth = null;
+    }
     const payload = {
       name: form.name,
       campus: CAMPUSES[form.campusIndex],
-      birthYear: YEARS[form.birthYearIndex],
-      birthMonth: MONTHS[form.birthMonthIndex],
+      birthYear,
+      birthMonth,
       sex: SEX_VALUES[form.sexIndex],
       intro: form.intro,
       personalityTags: form.tags,
