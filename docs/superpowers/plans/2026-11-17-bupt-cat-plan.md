@@ -73,29 +73,29 @@ wechatide -c DeepSeek cloud_db_write_doc --appid wxb673807e038d01e3 --env cloud1
 
 **Files:** Create `docs/demo/env-notes.md`；Modify `README.md`（演示账号一节）；无代码改动
 
-- [ ] **Step 1: 确认工具与登录**
+- [x] **Step 1: 确认工具与登录**
 
 ```bash
 wechatide -c DeepSeek check_wechatide_status --skill-version 0.3.11
 ```
 Expected: `loginExpired: false`、`versionRelation: equal`。否则 `wechatide -c DeepSeek login` 扫码。
 
-- [ ] **Step 2: 确认环境**
+- [x] **Step 2: 确认环境**
 
 ```bash
 wechatide -c DeepSeek cloud_env_list --appid wxb673807e038d01e3
 ```
 Expected: 包含 `cloud1-d1gyl87gyfa4f8a64`。
 
-- [ ] **Step 3: 打开项目窗口（后续所有模拟器验证的前提）**
+- [x] **Step 3: 打开项目窗口（后续所有模拟器验证的前提）**
 
 ```bash
 wechatide -c DeepSeek open_project_window --project "/Users/tonyzhang/Desktop/26-27 Sem1/COMP7506 Smart phone apps development/Group Project/BUPT cat"
 ```
 
-- [ ] **Step 4: 确认模拟器能跑模板页**（quickstart 首页能渲染即可，不管内容）
+- [x] **Step 4: 确认模拟器能跑模板页**（quickstart 首页能渲染即可，不管内容）
 
-- [ ] **Step 5: 测一次部署确认行为**（决定后续要不要人守着）
+- [x] **Step 5: 测一次部署确认行为**（决定后续要不要人守着）
 
 用**本 skill 的工具**对现成的 `quickstartFunctions` 试部署一次，只看返回里是否有 `pending` / 等待人工确认：
 
@@ -106,11 +106,11 @@ wechatide -c DeepSeek cloud_fn_deploy --appid wxb673807e038d01e3 --env cloud1-d1
 
 **不要用开发者工具原生 `cli`**：它不是本 skill 的工具入口（skill 安装诊断明确要求勿用 `cli`/`cli.bat`/`wechatidecli` 冒充入口），需另开服务端口，其行为也不能代表 `cloud_fn_deploy`。结论只对本工具生效，写进 `docs/demo/env-notes.md` 两行。
 
-- [ ] **Step 6: 记录两个演示账号的规划**（写进 README 的"演示账号"一节）
+- [x] **Step 6: 记录两个演示账号的规划**（写进 README 的"演示账号"一节）
   - A：微信登录 → 首个登录者自动成为 `owner`
   - B：账号密码注册 → 普通 `user`。**必须先登 A 再登 B**，否则 B 会抢走 owner。
 
-- [ ] **Step 7: Commit** `docs(env): 部署确认结论 + 演示账号规划`
+- [x] **Step 7: Commit** `docs(env): 部署确认结论 + 演示账号规划`
 
 ---
 
