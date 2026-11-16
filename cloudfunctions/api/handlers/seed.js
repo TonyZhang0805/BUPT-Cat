@@ -1,0 +1,83 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+const { ApiError } = require('../lib/respond');
+const { isOwner } = require('../lib/auth');
+const { buildSeedCats, buildSeedComments } = require('../lib/seed-data');
+
+const CATS = 'cats';
+const COMMENTS = 'comments';
+const LIKES = 'cat_likes';
+const CONFIG = 'config';
+const PLACEHOLDER_FILE = path.join(__dirname, '..', 'assets', 'cat-placeholder.png');
+const PLACEHOLDER_CLOUD_PATH = 'seed/cat-placeholder.png';
+
+async function readConfig(db) {
+  try {
+    const res = await db.collection(CONFIG).doc('app').get();
+    return (res && res.data) || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+// 云存储写也在云函数里做（不弹开发者工具确认）
+async function ensurePlaceholder({ db, cloud }) {
+  const cfg = await readConfig(db);
+  if (cfg && cfg.placeholderFileId) return cfg.placeholderFileId;
+
+  const buffer = fs.readFileSync(PLACEHOLDER_FILE);
+  const uploaded = await cloud.uploadFile({ cloudPath: PLACEHOLDER_CLOUD_PATH, fileContent: buffer });
+  const fileId = uploaded.fileID;
+  await db.collection(CONFIG).doc('app').update({ data: { placeholderFileId: fileId } });
+  return fileId;
+}
+
+// 云数据库单次 remove 有条数上限，循环删
+async function removeWhere(db, collection, where) {
+  for (let i = 0; i < 20; i += 1) {
+    const res = await db.collection(collection).where(where).remove();
+    const removed = (res && res.stats && res.stats.removed) || 0;
+    if (!removed) return i * 100 + removed;
+  }
+  return -1;
+}
+
+async function seed(ctx) {
+  const { db, cloud, user } = ctx;
+  if (!isOwner(user)) throw new ApiError('FORBIDDEN', 'err.owner.only');
+
+  const fileId = await ensurePlaceholder({ db, cloud });
+  const now = Date.now();
+  const cats = buildSeedCats({ fileId, owner: user, now });
+  const comments = buildSeedComments({ cats, owner: user, now });
+
+  await removeWhere(db, CATS, { seeded: true });
+  await removeWhere(db, COMMENTS, { seeded: true });
+
+  for (const cat of cats) {
+    await db.collection(CATS).add({ data: cat });
+  }
+  for (const comment of comments) {
+    await db.collection(COMMENTS).add({ data: comment });
+  }
+  await db.collection(CONFIG).doc('app').update({
+    data: { seededAt: now, placeholderFileId: fileId },
+  });
+
+  return { cats: cats.length, comments: comments.length, placeholderFileId: fileId };
+}
+
+async function reset(ctx) {
+  const { db, user } = ctx;
+  if (!isOwner(user)) throw new ApiError('FORBIDDEN', 'err.owner.only');
+
+  const cats = await removeWhere(db, CATS, {});
+  const comments = await removeWhere(db, COMMENTS, {});
+  const likes = await removeWhere(db, LIKES, {});
+  return { removed: { cats, comments, likes } };
+}
+
+module.exports = { seed, reset, ensurePlaceholder };
