@@ -1,0 +1,16 @@
+# macOS
+.DS_Store
+
+# 微信开发者工具的本机私有配置（含编译设置、libVersion 覆盖）
+project.private.config.json
+
+# 依赖
+node_modules/
+miniprogram_npm/
+
+# 编辑器
+.idea/
+.vscode/
+
+# 日志
+*.log
