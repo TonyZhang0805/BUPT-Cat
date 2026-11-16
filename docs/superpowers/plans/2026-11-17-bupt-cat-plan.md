@@ -310,11 +310,11 @@ wechatide -c DeepSeek cloud_db_write_struct --appid wxb673807e038d01e3 --env clo
 **Files:** Create `handlers/comments.js`；Modify `pages/detail/*`、`pages/users/*`（禁言入口）
 **Interfaces:** `addComment`（≤200 字；禁言返回 `MUTED`）、`deleteComment`（软删）、`listComments`、`muteUser({userId, days})`（0=解禁，**本任务实现**）。
 
-- [ ] **Step 1: 测试** `canComment(user, now)`：禁言中 false、过期 true、admin true。
-- [ ] **Step 2: 实现接口**（昵称快照写入评论）。
-- [ ] **Step 3: 详情页评论区** + 管理员长按删除。
-- [ ] **Step 4: 验证**：发评论成功；`muteUser(30)` 后发评论返回 `MUTED` 且 toast 英文/中文正确；删除后列表消失、文档仍在。
-- [ ] **Step 5: Commit** `feat(comment): 评论/软删/禁言`
+- [x] **Step 1: 测试** `canComment(user, now)`：禁言中 false、过期 true、admin true。
+- [x] **Step 2: 实现接口**（昵称快照写入评论）。
+- [x] **Step 3: 详情页评论区** + 管理员长按删除。
+- [x] **Step 4: 验证**：发评论成功；`muteUser(30)` 后发评论返回 `MUTED` 且 toast 英文/中文正确；删除后列表消失、文档仍在。
+- [x] **Step 5: Commit** `feat(comment): 评论/软删/禁言`
 
 ---
 
@@ -323,11 +323,11 @@ wechatide -c DeepSeek cloud_db_write_struct --appid wxb673807e038d01e3 --env clo
 **Files:** Create `handlers/review.js`、`pages/submit/*`、`pages/audit/*`；Modify `pages/me/*`（我的提交）
 **Interfaces:** `submitCat` `updateCat` `approve` `reject` `listPending` `listMySubmissions` `deleteCat`
 
-- [ ] **Step 1: 测试** `applyPendingEdit` 只合并白名单字段且不含 `location`；`deleteCat` 只写 `deleted=true`。
-- [ ] **Step 2: 实现接口**（同名 `CONFLICT/err.cat.nameTaken`；`approve` 用 `$set` 合并；`reject` 清 `pendingEdit`）。
-- [ ] **Step 3: 提交页 / 审批页 / 我的提交**（我的提交显示状态与 `rejectReason`）。
-- [ ] **Step 4: 验证**：普通用户提交 → 待审 → 管理员通过 → 列表出现；驳回后我的页显示理由。
-- [ ] **Step 5: Commit** `feat(review): 提交/审批闭环`
+- [x] **Step 1: 测试** `applyPendingEdit` 只合并白名单字段且不含 `location`；`deleteCat` 只写 `deleted=true`。
+- [x] **Step 2: 实现接口**（同名 `CONFLICT/err.cat.nameTaken`；`approve` 用 `$set` 合并；`reject` 清 `pendingEdit`）。
+- [x] **Step 3: 提交页 / 审批页 / 我的提交**（我的提交显示状态与 `rejectReason`）。
+- [x] **Step 4: 验证**：普通用户提交 → 待审 → 管理员通过 → 列表出现；驳回后我的页显示理由。
+- [x] **Step 5: Commit** `feat(review): 提交/审批闭环`
 
 ---
 
@@ -336,11 +336,11 @@ wechatide -c DeepSeek cloud_db_write_struct --appid wxb673807e038d01e3 --env clo
 **Files:** Create `handlers/photos.js`；Modify `pages/detail/*`
 **Interfaces:** `uploadPhoto({catId, fileId})`（校验前缀）、`setCover`、`deletePhoto`；纯函数 `removePhoto(photos, coverPhotoId, photoId)`
 
-- [ ] **Step 1: 测试** `removePhoto`：删的不是封面 → 原样；删的是封面 → `coverPhotoId` 置 null。
-- [ ] **Step 2: 实现接口**；`uploaderNickname` 取 `nicknameSet ? nickname : null`。
-- [ ] **Step 3: 照片墙 + 上传**（`chooseMedia` → `compressImage` 重试至 ≤150KB → `uploadFile` → `uploadPhoto`）。
-- [ ] **Step 4: 验证**：传 2 张 → 封面为最早一张；管理员改封面 → 卡片变；删封面 → 回退另一张；昵称浮层出现/不出现。
-- [ ] **Step 5: Commit** `feat(photo): 传图/封面/删图`
+- [x] **Step 1: 测试** `removePhoto`：删的不是封面 → 原样；删的是封面 → `coverPhotoId` 置 null。
+- [x] **Step 2: 实现接口**；`uploaderNickname` 取 `nicknameSet ? nickname : null`。
+- [x] **Step 3: 照片墙 + 上传**（`chooseMedia` → `compressImage` 重试至 ≤150KB → `uploadFile` → `uploadPhoto`）。
+- [x] **Step 4: 验证**：传 2 张 → 封面为最早一张；管理员改封面 → 卡片变；删封面 → 回退另一张；昵称浮层出现/不出现。
+- [x] **Step 5: Commit** `feat(photo): 传图/封面/删图`
 
 ---
 
