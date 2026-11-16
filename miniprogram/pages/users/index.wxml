@@ -1,0 +1,35 @@
+<view class="page">
+  <nav-bar id="nav" title-key="users.title" show-back="{{true}}"></nav-bar>
+
+  <view class="hint">{{isOwner ? txt.ownerHint : txt.adminHint}}</view>
+
+  <view class="card">
+    <view class="empty" wx:if="{{!users.length}}">{{txt.empty}}</view>
+    <view class="user-row" wx:for="{{users}}" wx:key="_id" data-id="{{item._id}}" bindtap="onUserTap">
+      <view class="user-main">
+        <view class="name-row">
+          <text class="name">{{item.nickname || txt.none}}</text>
+          <text class="role role-{{item.role}}">{{item.roleLabel}}</text>
+          <text class="muted" wx:if="{{item.mutedLabel}}">{{item.mutedLabel}}</text>
+        </view>
+        <view class="meta">
+          <text wx:if="{{item.username}}">{{item.username}}</text>
+          <text wx:if="{{item.hasWechat}}">{{txt.subWechat}}</text>
+        </view>
+      </view>
+      <view class="arrow" hidden="{{!item.actionable}}">›</view>
+    </view>
+  </view>
+
+  <view class="card" wx:if="{{isOwner && config}}">
+    <view class="card-title">{{txt.configTitle}}</view>
+    <view class="switch-row" data-field="photoReviewRequired" bindtap="onToggleConfig">
+      <text>{{txt.photoReview}}</text>
+      <text class="switch {{config.photoReviewRequired ? 'on' : ''}}">{{config.photoReviewRequired ? '✓' : ''}}</text>
+    </view>
+    <view class="switch-row" data-field="aiEnabled" bindtap="onToggleConfig">
+      <text>{{txt.ai}}</text>
+      <text class="switch {{config.aiEnabled ? 'on' : ''}}">{{config.aiEnabled ? '✓' : ''}}</text>
+    </view>
+  </view>
+</view>

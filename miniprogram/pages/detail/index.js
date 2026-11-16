@@ -1,7 +1,7 @@
 const { t } = require('../../utils/i18n');
 const { callApi, getToken } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
-const { PLACEHOLDER, resolveCoverFileId, resolveTempUrls } = require('../../utils/cats');
+const { PLACEHOLDER, resolveCoverFileId, resolveTempUrls, displayNickname } = require('../../utils/cats');
 
 const TAG_KEYS = { gentle: 'tag.gentle', nervous: 'tag.nervous', friendly: 'tag.friendly', shy: 'tag.shy', foodie: 'tag.foodie' };
 const ROLE_ADMIN = (user) => user && (user.role === 'admin' || user.role === 'owner');
@@ -26,6 +26,9 @@ function buildText() {
     uploadPhoto: t('btn.uploadPhoto'),
     setCover: t('btn.setCover'),
     deletePhoto: t('common.delete'),
+    editCat: t('detail.editCat'),
+    deleteCat: t('detail.deleteCat'),
+    deleteConfirm: t('detail.deleteConfirm'),
     uploadSuccess: t('photo.uploadSuccess'),
     uploadFailed: t('photo.failed'),
     tooLarge: t('photo.tooLarge'),
@@ -79,7 +82,10 @@ Page({
       birthLabel:
         cat.birthYear && cat.birthMonth ? t('cat.birth', { y: cat.birthYear, m: cat.birthMonth }) : '',
       isAdmin: ROLE_ADMIN(user),
-      uploaderNickname: (cat.photos && cat.photos[0] && cat.photos[0].uploaderNickname) || '',
+      uploaderNickname: displayNickname(
+        ((cat.photos || []).filter((p) => p && p.status === 'approved' && p.fileId === resolveCoverFileId(cat))[0] || {})
+          .uploaderNickname || null
+      ),
       labels: {
         inCatStar: t('cat.inCatStar'),
         neutered: t('cat.neutered'),
@@ -119,6 +125,7 @@ Page({
     }
   },
 
+  // 设计 §2.2：点赞可多次，每次点击都是 +1（不做 toggle）
   async onLike() {
     if (!getToken()) {
       wx.navigateTo({ url: '/pages/login/index' });
@@ -126,13 +133,38 @@ Page({
     }
     const cat = this.data.cat;
     if (!cat) return;
+    if (cat.isInCatStar) {
+      wx.showToast({ title: t('err.cat.inCatStar'), icon: 'none' });
+      return;
+    }
     try {
-      const action = this.data.liked ? 'unlike' : 'like';
-      const res = await callApi(action, { catId: cat._id });
-      this.setData({ likeTotal: res.likeTotal, liked: !this.data.liked });
+      const res = await callApi('like', { catId: cat._id });
+      this.setData({ likeTotal: res.likeTotal });
     } catch (e) {
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
     }
+  },
+
+  onEditCat() {
+    if (!this.data.cat) return;
+    wx.navigateTo({ url: `/pages/submit/index?id=${this.data.cat._id}` });
+  },
+
+  onDeleteCat() {
+    const that = this;
+    wx.showModal({
+      title: that.data.txt.deleteCat,
+      content: that.data.txt.deleteConfirm,
+      success(res) {
+        if (!res.confirm) return;
+        callApi('deleteCat', { id: that.data.id })
+          .then(() => {
+            wx.showToast({ title: that.data.txt.deleteCat, icon: 'success' });
+            setTimeout(() => wx.navigateBack(), 600);
+          })
+          .catch((err) => wx.showToast({ title: t(keyForError(err)), icon: 'none' }));
+      },
+    });
   },
 
   onCommentInput(e) {

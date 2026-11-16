@@ -30,9 +30,9 @@ test('photos 为空 / 非数组时返回 null', () => {
   assert.equal(resolveCover(undefined, null), null);
 });
 
-test('tabFilter：两校区按 campus 过滤，纪念墙按 isInCatStar', () => {
-  assert.deepEqual(tabFilter('xitucheng'), { campus: 'xitucheng', isInCatStar: false });
-  assert.deepEqual(tabFilter('shahe'), { campus: 'shahe', isInCatStar: false });
+test('tabFilter：校区 tab 只按 campus 过滤（含已回喵星的猫），纪念墙按 isInCatStar', () => {
+  assert.deepEqual(tabFilter('xitucheng'), { campus: 'xitucheng' });
+  assert.deepEqual(tabFilter('shahe'), { campus: 'shahe' });
   assert.deepEqual(tabFilter('memorial'), { isInCatStar: true });
 });
 

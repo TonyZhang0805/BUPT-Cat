@@ -11,14 +11,21 @@ function photoStatus(config) {
   return config && config.photoReviewRequired ? 'pending' : 'approved';
 }
 
-function canDeletePhoto(user, photo) {
-  if (!user || !photo) return false;
-  if (isAdmin(user.role)) return true;
-  return photo.uploaderId === user._id;
+// 设计 §2.2：删图仅 admin/owner
+function canDeletePhoto(user) {
+  if (!user) return false;
+  return isAdmin(user.role);
+}
+
+// 只接受本环境云存储的 fileID（cloud://<env>...）
+function isValidFileId(fileId, envId) {
+  if (typeof fileId !== 'string' || !fileId.startsWith('cloud://')) return false;
+  if (!envId) return true;
+  return fileId.indexOf(envId) >= 0;
 }
 
 function canSetCover(user) {
   return !!user && isAdmin(user.role);
 }
 
-module.exports = { MAX_PHOTO_BYTES, photoStatus, canDeletePhoto, canSetCover };
+module.exports = { MAX_PHOTO_BYTES, photoStatus, canDeletePhoto, canSetCover, isValidFileId };

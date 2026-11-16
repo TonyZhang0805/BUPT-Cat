@@ -49,10 +49,42 @@ async function readLike(db, userId, catId) {
   }
 }
 
-async function bumpLikeTotal(db, cat, delta) {
-  const next = Math.max(0, (cat.likeTotal || 0) + delta);
-  await db.collection(CATS).doc(cat._id).update({ data: { likeTotal: next, updatedAt: Date.now() } });
-  return next;
+// 原子增减：避免读-改-写丢计数
+async function bumpLikeTotal(db, catId, delta) {
+  const inc = db.command && db.command.inc ? db.command.inc(delta) : delta;
+  await db.collection(CATS).doc(catId).update({ data: { likeTotal: inc, updatedAt: Date.now() } });
+  const fresh = await findCat(db, catId);
+  const total = (fresh && fresh.likeTotal) || 0;
+  if (total < 0) {
+    await db.collection(CATS).doc(catId).update({ data: { likeTotal: 0 } });
+    return 0;
+  }
+  return total;
+}
+
+async function bumpLikeCount(db, userId, catId, delta) {
+  const id = `${userId}_${catId}`;
+  const inc = db.command && db.command.inc ? db.command.inc(delta) : delta;
+  if (delta > 0) {
+    const res = await db.collection(LIKES).doc(id).update({ data: { count: inc } });
+    const updated = (res && res.stats && res.stats.updated) || 0;
+    if (updated === 0) {
+      try {
+        await db.collection(LIKES).add({ data: { _id: id, userId, catId, count: 1 } });
+      } catch (e) {
+        // 并发下另一个请求已插入，退化成自增
+        await db.collection(LIKES).doc(id).update({ data: { count: inc } });
+      }
+    }
+  } else {
+    try {
+      await db.collection(LIKES).doc(id).update({ data: { count: inc } });
+    } catch (e) {
+      /* 没有点赞记录时忽略 */
+    }
+  }
+  const like = await readLike(db, userId, catId);
+  return (like && like.count) || 0;
 }
 
 // 多次点赞：每次 +1，天然按 _id 去重成"一人一份计数"
@@ -61,17 +93,8 @@ async function like({ db, user, payload }) {
   if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
   if (cat.isInCatStar) throw new ApiError('VALIDATION', 'err.cat.inCatStar');
 
-  const id = `${user._id}_${cat._id}`;
-  const existing = await readLike(db, user._id, cat._id);
-  let count;
-  if (existing) {
-    count = (existing.count || 0) + 1;
-    await db.collection(LIKES).doc(id).update({ data: { count } });
-  } else {
-    count = 1;
-    await db.collection(LIKES).add({ data: { _id: id, userId: user._id, catId: cat._id, count } });
-  }
-  const likeTotal = await bumpLikeTotal(db, cat, 1);
+  const count = await bumpLikeCount(db, user._id, cat._id, 1);
+  const likeTotal = await bumpLikeTotal(db, cat._id, 1);
   return { count, likeTotal };
 }
 
@@ -82,9 +105,8 @@ async function unlike({ db, user, payload }) {
   const existing = await readLike(db, user._id, cat._id);
   if (!existing || !existing.count) return { count: 0, likeTotal: cat.likeTotal || 0 };
 
-  const count = Math.max(0, existing.count - 1);
-  await db.collection(LIKES).doc(`${user._id}_${cat._id}`).update({ data: { count } });
-  const likeTotal = await bumpLikeTotal(db, cat, -1);
+  const count = await bumpLikeCount(db, user._id, cat._id, -1);
+  const likeTotal = await bumpLikeTotal(db, cat._id, -1);
   return { count, likeTotal };
 }
 

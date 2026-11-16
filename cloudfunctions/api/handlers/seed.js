@@ -58,6 +58,13 @@ async function seed(ctx) {
 
   await removeWhere(db, CATS, { seeded: true });
   await removeWhere(db, COMMENTS, { seeded: true });
+  // 清点赞记录，避免与重置后的 likeTotal 漂移
+  try {
+    const exists = db.command && db.command.exists ? db.command.exists(true) : true;
+    await removeWhere(db, LIKES, { catId: exists });
+  } catch (e) {
+    /* 清理失败不阻塞 seed */
+  }
 
   for (const cat of cats) {
     await db.collection(CATS).add({ data: cat });

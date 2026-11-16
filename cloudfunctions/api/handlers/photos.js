@@ -1,7 +1,7 @@
 'use strict';
 
 const { ApiError } = require('../lib/respond');
-const { photoStatus, canDeletePhoto, canSetCover, MAX_PHOTO_BYTES } = require('../lib/photo-util');
+const { photoStatus, canDeletePhoto, canSetCover, isValidFileId, MAX_PHOTO_BYTES } = require('../lib/photo-util');
 
 const CATS = 'cats';
 const CONFIG = 'config';
@@ -29,11 +29,12 @@ function randomPhotoId() {
 }
 
 // 客户端先把图上传到云存储，再把 fileID 交给这里登记（≤150KB 由客户端压缩保证）
-async function uploadPhoto({ db, user, payload }) {
+async function uploadPhoto({ db, cloud, user, payload }) {
   const cat = await findCat(db, payload.catId);
   if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
-  if (typeof payload.fileId !== 'string' || !payload.fileId) {
-    throw new ApiError('VALIDATION', 'err.photo.notFound');
+  const envId = (cloud.getWXContext && cloud.getWXContext().ENV) || '';
+  if (!payload.fileId || !isValidFileId(payload.fileId, envId)) {
+    throw new ApiError('VALIDATION', 'err.photo.invalidFileId');
   }
   if (payload.size && Number(payload.size) > MAX_PHOTO_BYTES) {
     throw new ApiError('VALIDATION', 'err.photo.tooLarge');
@@ -77,7 +78,7 @@ async function deletePhoto({ db, user, payload }) {
 
   const photo = (cat.photos || []).filter((p) => p.photoId === payload.photoId)[0];
   if (!photo) throw new ApiError('NOT_FOUND', 'err.photo.notFound');
-  if (!canDeletePhoto(user, photo)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+  if (!canDeletePhoto(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
 
   const photos = (cat.photos || []).filter((p) => p.photoId !== payload.photoId);
   const data = { photos, updatedAt: Date.now() };

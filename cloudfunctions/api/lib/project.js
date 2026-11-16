@@ -18,9 +18,7 @@ const PUBLIC_CAT_FIELDS = [
   'personalityTags',
   'likeTotal',
   'status',
-  'submittedBy',
   'createdAt',
-  'updatedAt',
 ];
 
 const ADMIN_CAT_FIELDS = ['location', 'pendingEdit', 'rejectReason'];
@@ -61,7 +59,10 @@ function projectCat(cat, role) {
   if (!cat || typeof cat !== 'object') return null;
   const out = pick(cat, PUBLIC_CAT_FIELDS);
   if (isAdmin(role)) Object.assign(out, pick(cat, ADMIN_CAT_FIELDS));
-  out.photos = Array.isArray(cat.photos) ? cat.photos.map((p) => projectPhoto(p, role)) : [];
+  // pending 照片仅管理员可见（审核开关打开时）
+  out.photos = Array.isArray(cat.photos)
+    ? cat.photos.filter((p) => p && (p.status === 'approved' || isAdmin(role))).map((p) => projectPhoto(p, role))
+    : [];
   return out;
 }
 
