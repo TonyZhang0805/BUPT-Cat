@@ -344,16 +344,16 @@ wechatide -c DeepSeek cloud_db_write_struct --appid wxb673807e038d01e3 --env clo
 
 ---
 
-### Task 9: 管理页（**P2，默认砍**，1.5h）
+### Task 9: 管理页（P2，原默认砍；owner 2026-11-17 要求补做，已完成）
 
 **Files:** Create `handlers/admin.js`、`pages/users/*`
 **Interfaces:** `listUsers` `setRole` `transferOwner` `updateContact` `updateConfig`
 
-- [ ] **Step 1: 测试** `canSetRole`：owner 可设 admin；admin 不可；owner 不能降级自己（除移交）。
-- [ ] **Step 2: 实现**；`transferOwner` 后原 owner → admin。
-- [ ] **Step 3: 用户管理页**（owner 可见）：任命/解除/移交/禁言/联系方式开关。
-- [ ] **Step 4: 验证**：任命后新 admin 看不到"任命"按钮；移交后原 owner 变 admin。
-- [ ] **Step 5: Commit** `feat(admin): 用户管理与移交`
+- [x] **Step 1: 测试** `canSetRole`：owner 可设 admin；admin 不可；owner 不能降级自己（除移交）。
+- [x] **Step 2: 实现**；`transferOwner` 后原 owner → admin。
+- [x] **Step 3: 用户管理页**（owner 可见）：任命/解除/移交/禁言/联系方式开关。
+- [x] **Step 4: 验证**：任命后新 admin 看不到"任命"按钮；移交后原 owner 变 admin。
+- [x] **Step 5: Commit** `feat(admin): 用户管理与移交`
 
 ---
 
