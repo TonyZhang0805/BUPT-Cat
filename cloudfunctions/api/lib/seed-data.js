@@ -20,7 +20,6 @@ const CAT_SEEDS = [
     isInCatStar: false,
     location: '西土城 · 学生食堂东门口',
     likeTotal: 12,
-    cover: true,
   },
   {
     id: 2,
@@ -36,7 +35,6 @@ const CAT_SEEDS = [
     isInCatStar: false,
     location: '西土城 · 三号楼下草丛',
     likeTotal: 7,
-    cover: false,
   },
   {
     id: 3,
@@ -52,7 +50,6 @@ const CAT_SEEDS = [
     isInCatStar: false,
     location: '西土城 · 图书馆后台阶',
     likeTotal: 12,
-    cover: true,
   },
   {
     id: 4,
@@ -68,7 +65,6 @@ const CAT_SEEDS = [
     isInCatStar: false,
     location: '西土城 · 操场看台',
     likeTotal: 5,
-    cover: true,
   },
   {
     id: 5,
@@ -84,7 +80,6 @@ const CAT_SEEDS = [
     isInCatStar: false,
     location: '西土城 · 教学楼连廊',
     likeTotal: 3,
-    cover: false,
   },
   {
     id: 6,
@@ -100,7 +95,6 @@ const CAT_SEEDS = [
     isInCatStar: false,
     location: '沙河 · 一食堂门口',
     likeTotal: 9,
-    cover: true,
   },
   {
     id: 7,
@@ -116,7 +110,6 @@ const CAT_SEEDS = [
     isInCatStar: false,
     location: '沙河 · 图书馆自行车棚',
     likeTotal: 3,
-    cover: true,
   },
   {
     id: 8,
@@ -132,7 +125,6 @@ const CAT_SEEDS = [
     isInCatStar: false,
     location: '沙河 · 实验楼后花园',
     likeTotal: 4,
-    cover: true,
   },
   {
     id: 9,
@@ -148,7 +140,6 @@ const CAT_SEEDS = [
     isInCatStar: true,
     location: '沙河 · 老宿舍楼下',
     likeTotal: 21,
-    cover: true,
   },
   {
     id: 10,
@@ -164,7 +155,6 @@ const CAT_SEEDS = [
     isInCatStar: true,
     location: '沙河 · 大礼堂侧门',
     likeTotal: 14,
-    cover: false,
   },
 ];
 
@@ -176,21 +166,11 @@ const COMMENT_POOL = [
   { nickname: '夜跑的人', content: '晚上路过会跟我走一段路。' },
 ];
 
-function makePhoto(catSeed, fileId, owner) {
-  return {
-    photoId: `seed-photo-${catSeed.id}-1`,
-    fileId,
-    uploaderId: owner._id,
-    uploaderNickname: owner.nicknameSet ? owner.nickname : null,
-    status: 'approved',
-    createdAt: 1700000000000 + catSeed.id * 1000,
-  };
-}
-
-function buildSeedCats({ fileId, owner, now }) {
+// 种子猫不预置任何照片：详情页照片区应显示「暂无照片」，封面回退到本地占位图。
+// 之前用云存储占位图当「照片」，会在照片格子里露出一张假的照片（owner 反馈）。
+function buildSeedCats({ owner, now }) {
   const ts = now || Date.now();
   return CAT_SEEDS.map((seed) => {
-    const photo = makePhoto(seed, fileId, owner);
     return {
       _id: `seed-cat-${seed.id}`,
       name: seed.name,
@@ -198,8 +178,8 @@ function buildSeedCats({ fileId, owner, now }) {
       birthYear: seed.birthYear,
       birthMonth: seed.birthMonth,
       intro: seed.intro,
-      photos: [photo],
-      coverPhotoId: seed.cover ? photo.photoId : null,
+      photos: [],
+      coverPhotoId: null,
       isNeutered: seed.isNeutered,
       isAdopted: seed.isAdopted,
       isInCatStar: seed.isInCatStar,
