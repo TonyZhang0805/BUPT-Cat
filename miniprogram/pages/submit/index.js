@@ -205,12 +205,14 @@ Page({
       intro: form.intro,
       personalityTags: form.tags,
     };
-    if (this.data.isAdmin) {
-      payload.location = form.location;
+    // 三个状态位：提交新猫时所有人都能填；编辑时只有管理员能改（服务端同样兜底）
+    if (!this.editId || this.data.isAdmin) {
       payload.isNeutered = form.isNeutered;
       payload.isAdopted = form.isAdopted;
       payload.isInCatStar = form.isInCatStar;
     }
+    // 出没地点始终只有管理员能填
+    if (this.data.isAdmin) payload.location = form.location;
 
     this.setData({ busy: true });
     try {

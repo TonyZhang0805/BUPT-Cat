@@ -86,16 +86,16 @@
       <input class="input" value="{{form.location}}" data-field="location" bindinput="onInput" />
     </view>
 
-    <view class="switches">
-      <view class="switch-row" data-field="isNeutered" bindtap="onToggle">
+    <view class="switches" wx:if="{{!isEdit || isAdmin}}">
+      <view class="switch-row" id="switch-neutered" data-field="isNeutered" bindtap="onToggle">
         <text>{{txt.neutered}}</text>
         <text class="switch {{form.isNeutered ? 'on' : ''}}">{{form.isNeutered ? '✓' : ''}}</text>
       </view>
-      <view class="switch-row" data-field="isAdopted" bindtap="onToggle">
+      <view class="switch-row" id="switch-adopted" data-field="isAdopted" bindtap="onToggle">
         <text>{{txt.adopted}}</text>
         <text class="switch {{form.isAdopted ? 'on' : ''}}">{{form.isAdopted ? '✓' : ''}}</text>
       </view>
-      <view class="switch-row" data-field="isInCatStar" bindtap="onToggle">
+      <view class="switch-row" id="switch-catstar" data-field="isInCatStar" bindtap="onToggle">
         <text>{{txt.inCatStar}}</text>
         <text class="switch {{form.isInCatStar ? 'on' : ''}}">{{form.isInCatStar ? '✓' : ''}}</text>
       </view>
