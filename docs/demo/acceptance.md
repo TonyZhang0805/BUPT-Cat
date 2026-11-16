@@ -124,3 +124,24 @@
 - PR #19 补回常量并新增 `seed()` handler 单测（fake db 跑完整 seed），重新部署后实跑 `seed` 返回 `{cats:10, comments:25}`
 - 部署后核对：10 只种子猫 `photos=[]` / `coverPhotoId=null`、seeded 评论 25 条、`config.seededAt` 已写；owner 自建猫「西特乐」2 张照片与 `isAdmin` 均正常（`deploy-check-detail-empty.jpg`）
 - 部署后顺便验证 PR #16 的标签去重：`updateCat` 传 `['shy','shy','nervous']` → 落库 `['shy','nervous']`
+
+## 功能变更（第五轮真机反馈，2026-11-17）
+
+### F9 点赞支持「取消赞」+ 三连点赞控件
+
+**需求**：只有点赞不能取消 → 增加取消赞；点赞控件三连排布（左爱心 +1 / 中间数字 / 右心碎 -1，左右深色、中间浅色）；用户点过赞时左爱心变「沉粉色」，取消到自己点过的数量后恢复；列表页与详情页都要有；保持「点几次最多取消几次」，不能把赞扣成负数。
+
+**服务端（`handlers/cats.js`）**
+- `listCats` / `getCat` 为登录用户补 `myLikeCount`（该用户在这只猫上的点赞次数），一次 `where in` 批量查 `cat_likes`，避免 N+1
+- `unlike`：只能减自己点过的量；没点过直接返回 0；并发扣成负数时钉回 0 且不扣总数；喵星猫点赞/取消赞都返回 `VALIDATION err.cat.inCatStar`
+
+**客户端**
+- 新增图标（`scripts/gen-assets.py` 几何绘制，无字体依赖）：`like-heart.png`（白）、`like-heart-active.png`（沉粉 #C85A82）、`unlike-heart.png`（心碎白）
+- `cat-card` 组件：`row-meta` 右侧改为三连控件，组件只 `triggerEvent('like'/'unlike')`，由页面负责网络与状态同步；去掉原来的「N 赞」文本
+- 列表页：`onCardLike` / `onCardUnlike` → `like`/`unlike` 接口 → 同步 `rawCats` / `allCats` / `cats` 三处数据（刷新语言、过滤都基于同一份）
+- 详情页：`meta-row` 右侧改为三连控件，删除页面下方大点赞按钮；点赞/取消后同步 `likeTotal` 与 `cat.myLikeCount`
+- 状态：`myLikeCount > 0` → 左图标用沉粉版；`myLikeCount === 0` → 右心碎置灰（`.seg-disabled`）；喵星猫整个控件置灰（`.pill-disabled`）
+
+**单测**：新增 `tests/like-unlike.test.js` 8 条（内存版云数据库 fake）：首次点赞、重复点赞累加、取消一次、取消到 0 后再取消不扣成负数、没点过时不变、喵星猫双向拒绝、`getCat`/`listCats` 的 `myLikeCount`。全套 **107/107**。
+
+**验证（模拟器）**：详情页三花点赞 12→13、左心变粉（`likefix-detail-liked.jpg`）；再点心碎 13→12、图标恢复白色；连点心碎到 0 后再点无变化；列表卡片同样三连控件与粉色态（`likefix-list.jpg`、`likefix-list-liked.jpg`）。

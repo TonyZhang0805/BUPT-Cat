@@ -6,7 +6,7 @@
 """
 import os
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "miniprogram", "images")
@@ -65,12 +65,69 @@ def draw_placeholder(size=600):
     return img
 
 
+WHITE = (255, 255, 255, 255)
+PINK = (200, 90, 130, 255)      # #C85A82 「沉粉色」：点过赞的心
+
+
+def _heart_mask(size):
+    """爱心遮罩：两个圆 + 一个倒三角，全部用几何形状画，不依赖字体。"""
+    mask = Image.new("L", (size, size), 0)
+    d = ImageDraw.Draw(mask)
+    cx, cy = size * 0.5, size * 0.34
+    r = size * 0.235
+    for dx in (-0.92, 0.92):
+        ox = cx + r * dx
+        d.ellipse([ox - r, cy - r, ox + r, cy + r], fill=255)
+    d.polygon(
+        [(cx - r * 1.85, cy + r * 0.42), (cx + r * 1.85, cy + r * 0.42), (cx, size * 0.90)],
+        fill=255,
+    )
+    return mask
+
+
+def draw_heart(color, size=96):
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    img.paste(color, mask=_heart_mask(size))
+    return img
+
+
+def draw_broken_heart(color, size=96):
+    """心碎：爱心中间劈开一道锯齿裂缝（用遮罩相减，不画字）。"""
+    mask = _heart_mask(size)
+    gap = Image.new("L", (size, size), 255)
+    d = ImageDraw.Draw(gap)
+    w = max(3, int(size * 0.075))
+    cx = size * 0.5
+    zigzag = [
+        (cx, size * 0.12),
+        (cx - size * 0.09, size * 0.34),
+        (cx + size * 0.09, size * 0.50),
+        (cx - size * 0.07, size * 0.66),
+        (cx + size * 0.03, size * 0.95),
+    ]
+    d.line(zigzag, fill=0, width=w, joint="curve")
+    mask = ImageChops.multiply(mask, gap)
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    img.paste(color, mask=mask)
+    return img
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     draw_male().save(os.path.join(OUT, "sex-male.png"))
     draw_female().save(os.path.join(OUT, "sex-female.png"))
     draw_placeholder().save(os.path.join(OUT, "cat-placeholder.png"), optimize=True)
-    for name in ("sex-male.png", "sex-female.png", "cat-placeholder.png"):
+    draw_heart(WHITE).save(os.path.join(OUT, "like-heart.png"))
+    draw_heart(PINK).save(os.path.join(OUT, "like-heart-active.png"))
+    draw_broken_heart(WHITE).save(os.path.join(OUT, "unlike-heart.png"))
+    for name in (
+        "sex-male.png",
+        "sex-female.png",
+        "cat-placeholder.png",
+        "like-heart.png",
+        "like-heart-active.png",
+        "unlike-heart.png",
+    ):
         path = os.path.join(OUT, name)
         print(f"{name}: {os.path.getsize(path)} bytes")
 
