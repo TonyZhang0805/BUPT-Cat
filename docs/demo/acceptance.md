@@ -145,3 +145,14 @@
 **单测**：新增 `tests/like-unlike.test.js` 8 条（内存版云数据库 fake）：首次点赞、重复点赞累加、取消一次、取消到 0 后再取消不扣成负数、没点过时不变、喵星猫双向拒绝、`getCat`/`listCats` 的 `myLikeCount`。全套 **107/107**。
 
 **验证（模拟器）**：详情页三花点赞 12→13、左心变粉（`likefix-detail-liked.jpg`）；再点心碎 13→12、图标恢复白色；连点心碎到 0 后再点无变化；列表卡片同样三连控件与粉色态（`likefix-list.jpg`、`likefix-list-liked.jpg`）。
+
+### F9 部署后复验（2026-11-17 04:2x）
+
+- 云函数 `api` 重新部署：36 files / 40.8 KB，状态 `Active`
+- 冷启动/刷新后点赞状态持久化：
+  - 详情页三花点赞 → `13 / mine=1`，`reLaunch` 重进详情 → 仍 `13 / 1`（截图 `likefix-detail-persisted.jpg`）
+  - 取消赞 → `12 / 0`，`reLaunch` 重进 → 仍 `12 / 0`
+  - 再点取消 → 仍 `12 / 0`（不能取消比点过的更多）
+- 列表页持久化：给橘座点赞后重进首页 → 卡片显示 `13` + 沉粉爱心（截图 `likefix-list-persisted.jpg`）；取消后回到 `12` + 白色
+- 喵星猫（老黄）：`like` / `unlike` 均返回 `VALIDATION err.cat.inCatStar`，前端控件整体置灰
+- 数据复原：测试点赞都已取消（`cat_likes` 里只剩两条 `count: 0` 的历史记录，不影响展示）
