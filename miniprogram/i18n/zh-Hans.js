@@ -208,7 +208,7 @@ module.exports = {
 
   // 图片
   'photo.uploadSuccess': '上传成功',
-  'photo.tooLarge': '图片不能超过 150KB',
+  'photo.tooLarge': '图片过大（压缩后仍超过 5MB），请换一张或裁剪后再传',
   'photo.deleted': '照片已删除',
   'photo.pendingReview': '照片待审核',
   'photo.coverBadge': '封面',
@@ -272,7 +272,7 @@ module.exports = {
   'err.cat.notFound': '猫咪不存在',
   'err.comment.notFound': '评论不存在',
   'err.user.notFound': '用户不存在',
-  'err.photo.tooLarge': '图片不能超过 150KB',
+  'err.photo.tooLarge': '图片过大（压缩后仍超过 5MB），请换一张或裁剪后再传',
   'err.photo.notFound': '照片不存在',
   'err.network': '网络异常，请重试',
 };
