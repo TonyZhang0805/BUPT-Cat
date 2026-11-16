@@ -2,8 +2,7 @@ const { t } = require('../../utils/i18n');
 const { callApi, getToken } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
 const { PLACEHOLDER, resolveCoverPhoto, resolveTempUrls, displayNickname } = require('../../utils/cats');
-
-const TAG_KEYS = { gentle: 'tag.gentle', nervous: 'tag.nervous', friendly: 'tag.friendly', shy: 'tag.shy', foodie: 'tag.foodie' };
+const { tagLabel } = require('../../utils/tags');
 const ROLE_ADMIN = (user) => user && (user.role === 'admin' || user.role === 'owner');
 
 function buildText() {
@@ -89,7 +88,7 @@ Page({
   },
 
   decorate(cat) {
-    const tags = (cat.personalityTags || []).map((key) => t(TAG_KEYS[key] || key));
+    const tags = (cat.personalityTags || []).map((key) => tagLabel(key));
     const user = getApp().globalData.user;
     const cover = resolveCoverPhoto(cat);
     this.setData({
@@ -104,7 +103,9 @@ Page({
       labels: {
         inCatStar: t('cat.inCatStar'),
         neutered: t('cat.neutered'),
+        notNeutered: t('cat.notNeutered'),
         adopted: t('cat.adopted'),
+        notAdopted: t('cat.notAdopted'),
       },
     });
   },

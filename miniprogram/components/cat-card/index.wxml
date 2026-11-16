@@ -17,9 +17,17 @@
       <text class="likes">{{cat.likeLabel}}</text>
     </view>
 
-    <view class="row-tags" wx:if="{{cat.isNeutered || cat.isAdopted}}">
+    <view class="row-tags">
       <text class="tag" wx:if="{{cat.isNeutered}}">{{labels.neutered}}</text>
-      <text class="tag tag-adopt" wx:if="{{cat.isAdopted && !cat.isInCatStar}}">{{labels.adopted}}</text>
+      <text class="tag tag-muted" wx:else>{{labels.notNeutered}}</text>
+      <block wx:if="{{!cat.isInCatStar}}">
+        <text class="tag tag-adopt" wx:if="{{cat.isAdopted}}">{{labels.adopted}}</text>
+        <text class="tag tag-muted" wx:else>{{labels.notAdopted}}</text>
+      </block>
+    </view>
+
+    <view class="row-tags" wx:if="{{cat.tagLabels.length}}">
+      <text class="tag tag-personal" wx:for="{{cat.tagLabels}}" wx:key="*this">{{item}}</text>
     </view>
   </view>
 </view>

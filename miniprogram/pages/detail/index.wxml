@@ -21,9 +21,13 @@
         <text class="likes">{{likeTotal}}</text>
       </view>
 
-      <view class="chips" wx:if="{{cat.isNeutered || cat.isAdopted}}">
+      <view class="chips">
         <text class="chip" wx:if="{{cat.isNeutered}}">{{labels.neutered}}</text>
-        <text class="chip chip-warn" wx:if="{{cat.isAdopted}}">{{labels.adopted}}</text>
+        <text class="chip chip-muted" wx:else>{{labels.notNeutered}}</text>
+        <block wx:if="{{!cat.isInCatStar}}">
+          <text class="chip chip-warn" wx:if="{{cat.isAdopted}}">{{labels.adopted}}</text>
+          <text class="chip chip-muted" wx:else>{{labels.notAdopted}}</text>
+        </block>
       </view>
 
       <view class="section" wx:if="{{cat.intro}}">

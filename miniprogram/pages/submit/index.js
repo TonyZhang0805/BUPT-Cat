@@ -1,8 +1,7 @@
 const { t } = require('../../utils/i18n');
 const { callApi } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
-
-const TAG_KEYS = ['gentle', 'nervous', 'friendly', 'shy', 'foodie'];
+const { tagOptions } = require('../../utils/tags');
 const CAMPUSES = ['xitucheng', 'shahe'];
 const SEX_VALUES = [null, 'male', 'female'];
 const YEARS = [];
@@ -19,6 +18,7 @@ function buildText() {
     birthMonth: t('form.birthMonth'),
     intro: t('form.intro'),
     personality: t('form.personality'),
+    tagHint: t('form.tagHint'),
     sex: t('form.sex'),
     location: t('form.location'),
     neutered: t('form.neutered'),
@@ -27,7 +27,6 @@ function buildText() {
     submit: t('btn.submit'),
     hint: t('submit.photoHint'),
     sexHint: t('form.sexHint'),
-    tags: TAG_KEYS.map((k) => t(`tag.${k}`)),
   };
 }
 
@@ -49,6 +48,7 @@ Page({
     },
     campusLabels: [],
     sexLabels: [],
+    tagOptions: [],
     years: YEARS,
     months: MONTHS,
     isAdmin: false,
@@ -63,6 +63,7 @@ Page({
       isAdmin,
       campusLabels: [t('submit.campusXitucheng'), t('submit.campusShahe')],
       sexLabels: [t('cat.sex.unknown'), t('cat.sex.male'), t('cat.sex.female')],
+      tagOptions: tagOptions([]),
     });
     this.refreshLang();
     if (this.editId) this.loadForEdit();
@@ -89,6 +90,7 @@ Page({
           isAdopted: !!cat.isAdopted,
           isInCatStar: !!cat.isInCatStar,
         },
+        tagOptions: tagOptions(cat.personalityTags || []),
       });
       const nav = this.selectComponent('#nav');
       if (nav && nav.refreshLang) nav.refreshLang();
@@ -102,6 +104,7 @@ Page({
       titleKey: this.editId ? 'submit.editTitle' : 'submit.title',
       txt: buildText(),
       sexLabels: [t('cat.sex.unknown'), t('cat.sex.male'), t('cat.sex.female')],
+      tagOptions: tagOptions(this.data.form.tags),
     });
     const nav = this.selectComponent('#nav');
     if (nav && nav.refreshLang) nav.refreshLang();
@@ -122,13 +125,15 @@ Page({
     this.setData({ [`form.${field}`]: !this.data.form[field] });
   },
 
+  // 点一下选中（深色），再点一下取消（浅色）
   onToggleTag(e) {
     const key = e.currentTarget.dataset.key;
+    if (!key) return;
     const tags = this.data.form.tags.slice();
     const idx = tags.indexOf(key);
     if (idx >= 0) tags.splice(idx, 1);
     else tags.push(key);
-    this.setData({ 'form.tags': tags });
+    this.setData({ 'form.tags': tags, tagOptions: tagOptions(tags) });
   },
 
   async onSubmit() {

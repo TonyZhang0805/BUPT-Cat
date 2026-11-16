@@ -21,6 +21,18 @@ test('validateCatFields：简介 ≤500 字，标签必须来自枚举', () => {
   assert.equal(validateCatFields('user', 'submitCat', { name: 'a', personalityTags: ['evil'] }).ok, false);
 });
 
+test('validateCatFields：personalityTags 去重，上限跟随注册表长度', () => {
+  const dup = validateCatFields('user', 'submitCat', { name: 'a', personalityTags: ['gentle', 'gentle', 'shy'] });
+  assert.equal(dup.ok, true);
+  assert.deepEqual(dup.value.personalityTags, ['gentle', 'shy']);
+  const all = validateCatFields('user', 'submitCat', {
+    name: 'a',
+    personalityTags: ['gentle', 'nervous', 'friendly', 'shy', 'foodie'],
+  });
+  assert.equal(all.ok, true);
+  assert.equal(all.value.personalityTags.length, 5);
+});
+
 test('validateCatFields：去掉未知字段，返回清洗后的值', () => {
   const out = validateCatFields('user', 'submitCat', { name: ' 橘座 ', likeTotal: 999, status: 'approved', intro: ' 胖 ' });
   assert.equal(out.ok, true);

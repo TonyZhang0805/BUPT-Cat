@@ -68,3 +68,23 @@
 | F3 | 找不到「修改封面」的入口 | 「设为封面」藏在长按的 ActionSheet 里，不可发现 | 管理员每张非封面照片下方常显「设为封面」；封面照片左上角「封面」角标；格子改 2 列放大点击区；删除加二次确认 | `fix-gallery-admin.jpg`、`fix-gallery-delete-confirm.png` | 模拟器：点「设为封面」→ 角标移到该张、`coverPhotoId` 变更（验证后已改回原封面）；非管理员 3 列无按钮（`fix-gallery-nonadmin.jpg`）；EN 版 `fix-gallery-en.jpg` |
 
 回归：`node --test` 98/98、`check-i18n` 233 keys OK、模拟器 console 无 error/warn。
+
+## 缺陷修复记录（第二轮真机反馈，2026-11-17）
+
+| # | owner 描述 | 根因 | 修复 | 证据 |
+|---|-----------|------|------|------|
+| F4 | 性格标签点不动、加不上去 | ① WXML 用 `data-key="{{['gentle',…][idx]}}"` 取 key，这种数组字面量在 WXML 里取不到值 → `dataset.key` 为空；② 标签没有选中态样式，即使状态变了也看不出来 | 标签改为 JS 侧 `tagOptions: [{key,label,active}]`（新增 `utils/tags.js` 注册表），`class="chip {{item.active ? 'chip-active' : ''}}"`；点一下选中（深绿）、再点一下取消 | `tagfix-form-before.jpg` / `tagfix-form-tap1.jpg` / `tagfix-form-edit.jpg` |
+| F5 | 「已领养/待领养」「已绝育」应改成「是否…」，主页按勾选显示已绝育/未绝育、已领养/待领养；「已回喵星」改「返回喵星」 | 表单开关用的是状态词而非是否问句；列表/详情只在为 true 时显示（false 什么都不显示）；喵星文案是「已回喵星」 | 表单标签：`是否绝育` / `是否领养` / `返回喵星`（勾选=是）；列表卡片与详情页状态标签双向显示：`已绝育/未绝育`、`已领养/待领养`；喵星猫不显示领养标签；`cat.inCatStar` 与 `form.inCatStar` 文案统一为「返回喵星」 | `tagfix-list.jpg` / `tagfix-list-2.jpg` / `tagfix-detail-after-save.jpg` / `tagfix-memorial.jpg` / `tagfix-memorial-list.jpg` |
+| F6 | 标签保存后列表与详情都要能正确显示；标签保留扩展接口、暂时还是 5 个 | 列表卡片原本完全不显示性格标签；标签 key→文案映射散落在各页面 | 新增 `miniprogram/utils/tags.js` 注册表（`TAG_DEFS`），页面统一用 `tagLabel()` / `tagOptions()`；列表卡片新增性格标签行；服务端上限改为跟随 `TAG_KEYS.length` 并去重 | `tagfix-list.jpg` / `tagfix-detail-after-save.jpg` |
+
+**语义约定（按 PROJECT-HANDOFF §字段表）**：`isNeutered=true` → 已绝育 / `false` → 未绝育；`isAdopted=true` → 已领养 / `false` → 待领养；`isInCatStar=true` → 返回喵星且不显示领养标签。
+
+**验证（模拟器，owner 账号）**
+- 标签切换：点「温顺」→ `form.tags=["gentle"]` + chip 变深；再点 → `[]` + 变浅（截图 `tagfix-form-tap1.jpg`）
+- 保存链路：编辑「西特乐」加「温顺」→ 提交 → DB `personalityTags=["friendly","foodie","gentle"]` → 详情显示三个标签（`tagfix-detail-after-save.jpg`）→ 再取消「温顺」提交 → DB 复原 `["friendly","foodie"]`
+- 列表：西土城「橘座」= 已绝育 / 待领养 + 贪吃/亲人；「大白」= 未绝育 / 待领养（`tagfix-list-2.jpg`）；纪念墙老黄/阿黑 = 返回喵星 + 只有绝育标签
+- 回归：`node --test` **99/99**、`check-i18n` **236 keys OK**、console 无 error/warn
+
+**顺带清理的数据漂移**：`seed-cat-2 小灰` 在云库里 `isInCatStar=true`（与 seed 定义不符，早前测试留下的脏数据），已按 seed 定义改回 `false`，避免演示时把活猫显示成「返回喵星」。
+
+**待同步（文档阶段）**：设计文档 v1.7 里「系统标签（已绝育 / 待领养 / 返回喵星）」的措辞需与本次语义调整对齐（已领养=isAdopted true）。

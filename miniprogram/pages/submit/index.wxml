@@ -44,15 +44,15 @@
 
     <view class="field">
       <text class="label">{{txt.personality}}</text>
+      <view class="hint">{{txt.tagHint}}</view>
       <view class="chips">
         <view
-          wx:for="{{txt.tags}}"
-          wx:key="*this"
-          wx:for-index="idx"
-          class="chip"
-          data-key="{{['gentle','nervous','friendly','shy','foodie'][idx]}}"
+          wx:for="{{tagOptions}}"
+          wx:key="key"
+          class="chip {{item.active ? 'chip-active' : ''}}"
+          data-key="{{item.key}}"
           bindtap="onToggleTag"
-        >{{item}}</view>
+        >{{item.label}}</view>
       </view>
     </view>
 
