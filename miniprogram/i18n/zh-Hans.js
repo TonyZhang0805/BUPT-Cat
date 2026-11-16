@@ -80,7 +80,8 @@ module.exports = {
   'comment.empty': '还没有评论',
   'comment.tooLong': '评论最多 200 字',
   'comment.delete': '删除评论',
-  'comment.deleteConfirm': '删除这条评论？',
+  'comment.deleteConfirm': '删除后不可恢复，确定删除这条评论？',
+  'comment.deleteTitle': '删除评论',
   'comment.muted': '你已被禁言，暂时不能评论',
 
   // 按钮
