@@ -37,12 +37,14 @@ async function ensurePlaceholder({ db, cloud }) {
 
 // 云数据库单次 remove 有条数上限，循环删
 async function removeWhere(db, collection, where) {
+  let total = 0;
   for (let i = 0; i < 20; i += 1) {
     const res = await db.collection(collection).where(where).remove();
     const removed = (res && res.stats && res.stats.removed) || 0;
-    if (!removed) return i * 100 + removed;
+    total += removed;
+    if (!removed) return total;
   }
-  return -1;
+  return total;
 }
 
 async function seed(ctx) {
@@ -76,7 +78,14 @@ async function reset(ctx) {
 
   const cats = await removeWhere(db, CATS, {});
   const comments = await removeWhere(db, COMMENTS, {});
-  const likes = await removeWhere(db, LIKES, {});
+  // 空 where 在 cat_likes 上会被云数据库拒绝，用 exists 构造非空条件
+  const exists = db.command && db.command.exists ? db.command.exists(true) : true;
+  let likes = 0;
+  try {
+    likes = await removeWhere(db, LIKES, { catId: exists });
+  } catch (e) {
+    likes = -1; // 清理失败不影响 reset 主流程（猫与评论已清空）
+  }
   return { removed: { cats, comments, likes } };
 }
 
