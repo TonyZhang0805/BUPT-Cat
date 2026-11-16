@@ -1,7 +1,7 @@
 const { t } = require('../../utils/i18n');
 const { callApi, getToken } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
-const { PLACEHOLDER, resolveCoverFileId, resolveTempUrls, displayNickname } = require('../../utils/cats');
+const { PLACEHOLDER, resolveCoverPhoto, resolveTempUrls, displayNickname } = require('../../utils/cats');
 
 const TAG_KEYS = { gentle: 'tag.gentle', nervous: 'tag.nervous', friendly: 'tag.friendly', shy: 'tag.shy', foodie: 'tag.foodie' };
 const ROLE_ADMIN = (user) => user && (user.role === 'admin' || user.role === 'owner');
@@ -25,7 +25,11 @@ function buildText() {
     cancel: t('common.cancel'),
     uploadPhoto: t('btn.uploadPhoto'),
     setCover: t('btn.setCover'),
+    coverBadge: t('photo.coverBadge'),
+    pendingBadge: t('photo.pendingBadge'),
+    deletePhotoConfirm: t('photo.deleteConfirm'),
     deletePhoto: t('common.delete'),
+    deletedPhoto: t('photo.deleted'),
     editCat: t('detail.editCat'),
     deleteCat: t('detail.deleteCat'),
     deleteConfirm: t('detail.deleteConfirm'),
@@ -87,6 +91,7 @@ Page({
   decorate(cat) {
     const tags = (cat.personalityTags || []).map((key) => t(TAG_KEYS[key] || key));
     const user = getApp().globalData.user;
+    const cover = resolveCoverPhoto(cat);
     this.setData({
       cat,
       tags,
@@ -95,10 +100,7 @@ Page({
       birthLabel:
         cat.birthYear && cat.birthMonth ? t('cat.birth', { y: cat.birthYear, m: cat.birthMonth }) : '',
       isAdmin: ROLE_ADMIN(user),
-      uploaderNickname: displayNickname(
-        ((cat.photos || []).filter((p) => p && p.status === 'approved' && p.fileId === resolveCoverFileId(cat))[0] || {})
-          .uploaderNickname || null
-      ),
+      uploaderNickname: displayNickname((cover && cover.uploaderNickname) || null),
       labels: {
         inCatStar: t('cat.inCatStar'),
         neutered: t('cat.neutered'),
@@ -114,12 +116,18 @@ Page({
     }
     try {
       const { cat } = await callApi('getCat', { id: this.data.id });
-      const coverFileId = resolveCoverFileId(cat);
+      const coverPhoto = resolveCoverPhoto(cat);
+      const coverFileId = coverPhoto ? coverPhoto.fileId : null;
       const allFileIds = (cat.photos || []).map((p) => p.fileId);
       const urlMap = await resolveTempUrls(allFileIds.concat([coverFileId]));
       this.setData({
         coverUrl: (coverFileId && urlMap[coverFileId]) || PLACEHOLDER,
-        photoUrls: (cat.photos || []).map((p) => ({ photoId: p.photoId, url: urlMap[p.fileId] || PLACEHOLDER })),
+        photoUrls: (cat.photos || []).map((p) => ({
+          photoId: p.photoId,
+          url: urlMap[p.fileId] || PLACEHOLDER,
+          isCover: !!coverPhoto && coverPhoto.photoId === p.photoId,
+          pending: p.status !== 'approved',
+        })),
       });
       this.decorate(cat);
     } catch (e) {
@@ -184,13 +192,24 @@ Page({
     this.setData({ commentDraft: e.detail.value });
   },
 
-  // 点封面：有图就预览，没图直接进入上传（用户反馈「背景点不动」）
-  onHeroTap() {
+  // 整屏预览：缩略图与封面共用（用户反馈「照片格子点不动」）
+  previewAt(currentUrl) {
     const urls = (this.data.photoUrls || []).map((p) => p.url).filter(Boolean);
-    if (urls.length) {
-      wx.previewImage({ urls, current: urls[0] });
-      return;
-    }
+    if (!urls.length) return false;
+    wx.previewImage({ urls, current: urls.indexOf(currentUrl) >= 0 ? currentUrl : urls[0] });
+    return true;
+  },
+
+  onPreviewPhoto(e) {
+    const index = Number(e.currentTarget.dataset.index);
+    const photo = this.data.photoUrls[index];
+    if (photo) this.previewAt(photo.url);
+  },
+
+  // 点封面：有图就从封面开始预览，没图直接进入上传
+  onHeroTap() {
+    const cover = (this.data.photoUrls || []).filter((p) => p.isCover)[0];
+    if (this.previewAt(cover && cover.url)) return;
     this.onUploadPhoto();
   },
 
@@ -233,24 +252,66 @@ Page({
     });
   },
 
-  onPhotoLongPress(e) {
-    const photoId = e.currentTarget.dataset.id;
+  // 显式入口：每张照片下方的「设为封面」（用户反馈长按入口找不到）
+  onSetCoverTap(e) {
+    this.setCoverOf(e.currentTarget.dataset.id);
+  },
+
+  onDeletePhotoTap(e) {
+    this.deletePhotoOf(e.currentTarget.dataset.id);
+  },
+
+  setCoverOf(photoId) {
     if (!photoId) return;
     const that = this;
+    wx.showLoading({ title: that.data.txt.setCover, mask: true });
+    callApi('setCover', { catId: that.data.id, photoId })
+      .then(() => {
+        wx.hideLoading();
+        wx.showToast({ title: that.data.txt.setCover, icon: 'success' });
+        that.loadCat();
+      })
+      .catch((err) => {
+        wx.hideLoading();
+        wx.showToast({ title: t(keyForError(err)), icon: 'none' });
+      });
+  },
+
+  // 删照片不可逆，显式按钮加二次确认
+  deletePhotoOf(photoId) {
+    if (!photoId) return;
+    const that = this;
+    wx.showModal({
+      title: that.data.txt.deletePhoto,
+      content: that.data.txt.deletePhotoConfirm,
+      confirmText: that.data.txt.confirm,
+      cancelText: that.data.txt.cancel,
+      success(res) {
+        if (!res.confirm) return;
+        callApi('deletePhoto', { catId: that.data.id, photoId })
+          .then(() => {
+            wx.showToast({ title: that.data.txt.deletedPhoto, icon: 'success' });
+            that.loadCat();
+          })
+          .catch((err) => wx.showToast({ title: t(keyForError(err)), icon: 'none' }));
+      },
+    });
+  },
+
+  // 保留长按入口（老用户习惯），行为与新按钮一致；非管理员没有可执行操作，不弹菜单
+  onPhotoLongPress(e) {
+    const photoId = e.currentTarget.dataset.id;
+    if (!photoId || !this.data.isAdmin) return;
+    const that = this;
+    const index = Number(e.currentTarget.dataset.index);
+    const photo = this.data.photoUrls[index] || {};
     const items = [that.data.txt.deletePhoto];
-    if (that.data.isAdmin) items.push(that.data.txt.setCover);
+    if (!photo.pending) items.push(that.data.txt.setCover);
     wx.showActionSheet({
       itemList: items,
       success(res) {
-        if (res.tapIndex === 0) {
-          callApi('deletePhoto', { catId: that.data.id, photoId })
-            .then(() => that.loadCat())
-            .catch((err) => wx.showToast({ title: t(keyForError(err)), icon: 'none' }));
-        } else if (res.tapIndex === 1) {
-          callApi('setCover', { catId: that.data.id, photoId })
-            .then(() => that.loadCat())
-            .catch((err) => wx.showToast({ title: t(keyForError(err)), icon: 'none' }));
-        }
+        if (res.tapIndex === 0) that.deletePhotoOf(photoId);
+        else if (res.tapIndex === 1) that.setCoverOf(photoId);
       },
     });
   },
