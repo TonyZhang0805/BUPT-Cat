@@ -51,14 +51,14 @@ async function submitCat({ db, user, payload }) {
 async function updateCat({ db, user, payload }) {
   const cat = await findCat(db, payload.id);
   if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
-  if (cat.submittedBy !== user._id && !isAdmin(user.role)) {
+  if (cat.submittedBy !== user._id && !isAdmin(user)) {
     throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
   }
   const checked = validateCatFields(user.role, 'updateCat', payload.fields || payload);
   if (!checked.ok) throw new ApiError('VALIDATION', checked.errorKey);
 
   const now = Date.now();
-  if (isAdmin(user.role)) {
+  if (isAdmin(user)) {
     await db.collection(CATS).doc(cat._id).update({ data: { ...checked.value, updatedAt: now } });
     return { applied: true, pending: false };
   }
@@ -69,7 +69,7 @@ async function updateCat({ db, user, payload }) {
 }
 
 async function deleteCat({ db, user, payload }) {
-  if (!isAdmin(user.role)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+  if (!isAdmin(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
   const cat = await findCat(db, payload.id);
   if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
   await db.collection(CATS).doc(cat._id).update({ data: { deleted: true, updatedAt: Date.now() } });
