@@ -10,5 +10,14 @@ Component({
     onTap() {
       this.triggerEvent('select', { id: this.data.cat && this.data.cat._id });
     },
+
+    // 点赞 / 取消赞交给页面处理（组件不管网络与全局状态）
+    onLikeTap() {
+      this.triggerEvent('like', { id: this.data.cat && this.data.cat._id });
+    },
+
+    onUnlikeTap() {
+      this.triggerEvent('unlike', { id: this.data.cat && this.data.cat._id });
+    },
   },
 });

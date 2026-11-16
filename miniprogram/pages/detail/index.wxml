@@ -18,7 +18,22 @@
 
       <view class="meta-row">
         <text class="meta">{{birthLabel}}</text>
-        <text class="likes">{{likeTotal}}</text>
+        <view class="like-pill {{cat.isInCatStar ? 'pill-disabled' : ''}}">
+          <view class="like-seg like-up {{cat.myLikeCount > 0 ? 'is-liked' : ''}}" catchtap="onLikeTap">
+            <image
+              class="like-ico"
+              src="{{cat.myLikeCount > 0 ? '/images/like-heart-active.png' : '/images/like-heart.png'}}"
+              mode="aspectFit"
+            />
+          </view>
+          <view class="like-num">{{likeTotal}}</view>
+          <view
+            class="like-seg like-down {{cat.myLikeCount > 0 ? '' : 'seg-disabled'}}"
+            catchtap="onUnlikeTap"
+          >
+            <image class="like-ico" src="/images/unlike-heart.png" mode="aspectFit" />
+          </view>
+        </view>
       </view>
 
       <view class="chips">
@@ -71,8 +86,6 @@
         </view>
         <button class="btn-ghost" bindtap="onUploadPhoto">{{txt.uploadPhoto}}</button>
       </view>
-
-      <button class="like-btn" bindtap="onLike">♥ {{likeTotal}}</button>
 
       <view class="admin-actions" wx:if="{{isAdmin}}">
         <view class="admin-btn" bindtap="onEditCat">{{txt.editCat}}</view>

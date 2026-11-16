@@ -11,8 +11,6 @@ function buildText() {
     photos: t('cat.photos'),
     location: t('cat.location'),
     personality: t('cat.personality'),
-    like: t('like.like'),
-    liked: t('like.liked'),
     comments: t('comment.title'),
     commentPlaceholder: t('comment.placeholder'),
     send: t('comment.send'),
@@ -147,21 +145,33 @@ Page({
     }
   },
 
-  // 设计 §2.2：点赞可多次，每次点击都是 +1（不做 toggle）
-  async onLike() {
+  // 左爱心 = +1，右心碎 = -1；只能取消自己点过的数量（后端兜底，前端按 myLikeCount 置灰）
+  onLikeTap() {
+    this.changeLike('like');
+  },
+
+  onUnlikeTap() {
+    this.changeLike('unlike');
+  },
+
+  async changeLike(action) {
+    const cat = this.data.cat;
+    if (!cat) return;
     if (!getToken()) {
       wx.navigateTo({ url: '/pages/login/index' });
       return;
     }
-    const cat = this.data.cat;
-    if (!cat) return;
     if (cat.isInCatStar) {
       wx.showToast({ title: t('err.cat.inCatStar'), icon: 'none' });
       return;
     }
     try {
-      const res = await callApi('like', { catId: cat._id });
-      this.setData({ likeTotal: res.likeTotal });
+      const res = await callApi(action, { catId: cat._id });
+      this.setData({
+        likeTotal: res.likeTotal,
+        'cat.likeTotal': res.likeTotal,
+        'cat.myLikeCount': res.count,
+      });
     } catch (e) {
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
     }

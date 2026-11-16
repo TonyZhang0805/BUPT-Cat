@@ -14,7 +14,27 @@
 
     <view class="row-meta">
       <text class="meta">{{cat.birthLabel}}</text>
-      <text class="likes">{{cat.likeLabel}}</text>
+      <view class="like-pill {{cat.isInCatStar ? 'pill-disabled' : ''}}">
+        <view
+          class="like-seg like-up {{cat.myLikeCount > 0 ? 'is-liked' : ''}}"
+          data-id="{{cat._id}}"
+          catchtap="onLikeTap"
+        >
+          <image
+            class="like-ico"
+            src="{{cat.myLikeCount > 0 ? '/images/like-heart-active.png' : '/images/like-heart.png'}}"
+            mode="aspectFit"
+          />
+        </view>
+        <view class="like-num">{{cat.likeTotal}}</view>
+        <view
+          class="like-seg like-down {{cat.myLikeCount > 0 ? '' : 'seg-disabled'}}"
+          data-id="{{cat._id}}"
+          catchtap="onUnlikeTap"
+        >
+          <image class="like-ico" src="/images/unlike-heart.png" mode="aspectFit" />
+        </view>
+      </view>
     </view>
 
     <view class="row-tags">
