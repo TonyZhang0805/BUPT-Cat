@@ -25,3 +25,6 @@ jobs:
             count=$((count + 1))
           done
           echo "checked $count files"
+
+      - name: Check i18n dictionaries
+        run: node scripts/check-i18n.js

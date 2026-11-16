@@ -210,19 +210,19 @@ wechatide -c DeepSeek cloud_db_write_struct --appid wxb673807e038d01e3 --env clo
 
 **Interfaces:** `t(key, params)`；`getLang()`；`setLang(lang)`；`callApi(action, payload)`。
 
-- [ ] **Step 1: 写 `scripts/check-i18n.js`**：解析两份词典，`en` 的 key 必须是 `zh` 的超集；再扫描 `cloudfunctions/api/**/*.js` 里所有 `'err.` 字面量，必须存在于两份词典。先故意缺一条，确认退出码 1。
+- [x] **Step 1: 写 `scripts/check-i18n.js`**：解析两份词典，`en` 的 key 必须是 `zh` 的超集；再扫描 `cloudfunctions/api/**/*.js` 里所有 `'err.` 字面量，必须存在于两份词典。先故意缺一条，确认退出码 1。
 
-- [ ] **Step 2: 写词典**（约 120 条，含 `err.<CODE>` 7 个 + `err.<domain>.<reason>` 若干 + 5 个性格标签 + 校区名）
+- [x] **Step 2: 写词典**（约 120 条，含 `err.<CODE>` 7 个 + `err.<domain>.<reason>` 若干 + 5 个性格标签 + 校区名）
 
-- [ ] **Step 3: `utils/i18n.js`**：`t()` 支持 `{n}`；缺 key → `console.error` + `getApp().globalData.i18nMisses.push(key)`；初始化顺序 `storage.lang` → `wx.getAppBaseInfo().language`。
+- [x] **Step 3: `utils/i18n.js`**：`t()` 支持 `{n}`；缺 key → `console.error` + `getApp().globalData.i18nMisses.push(key)`；初始化顺序 `storage.lang` → `wx.getAppBaseInfo().language`。
 
-- [ ] **Step 4: `utils/api.js` + `utils/errors.js`**：`callApi` 自动带 token；`UNAUTHORIZED` 时清 token 并跳登录页；`errors.js` 只存 key。
+- [x] **Step 4: `utils/api.js` + `utils/errors.js`**：`callApi` 自动带 token；`UNAUTHORIZED` 时清 token 并跳登录页；`errors.js` 只存 key。
 
-- [ ] **Step 5: CI 加步骤**：`node scripts/check-i18n.js`
+- [x] **Step 5: CI 加步骤**：`node scripts/check-i18n.js`
 
-- [ ] **Step 6: 验证** — `node scripts/check-i18n.js` 退出码 0；`node --test` 不受影响。
+- [x] **Step 6: 验证** — `node scripts/check-i18n.js` 退出码 0；`node --test` 不受影响。
 
-- [ ] **Step 7: Commit** `feat(i18n): 双语骨架 + 词典 + CI 校验`
+- [x] **Step 7: Commit** `feat(i18n): 双语骨架 + 词典 + CI 校验`
 
 ---
 
