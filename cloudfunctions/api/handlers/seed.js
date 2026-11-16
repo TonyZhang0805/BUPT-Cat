@@ -76,10 +76,11 @@ async function reset(ctx) {
   const { db, user } = ctx;
   if (!isOwner(user)) throw new ApiError('FORBIDDEN', 'err.owner.only');
 
-  const cats = await removeWhere(db, CATS, {});
-  const comments = await removeWhere(db, COMMENTS, {});
-  // 空 where 在 cat_likes 上会被云数据库拒绝，用 exists 构造非空条件
+  // 云数据库不接受空 where 的 remove，用 db.command.exists(true) 构造非空条件
   const exists = db.command && db.command.exists ? db.command.exists(true) : true;
+  const all = { _id: exists };
+  const cats = await removeWhere(db, CATS, all);
+  const comments = await removeWhere(db, COMMENTS, all);
   let likes = 0;
   try {
     likes = await removeWhere(db, LIKES, { catId: exists });
