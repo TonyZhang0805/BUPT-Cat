@@ -1,0 +1,132 @@
+const { t } = require('../../utils/i18n');
+const { callApi } = require('../../utils/api');
+const { keyForError } = require('../../utils/errors');
+
+const TAG_KEYS = ['gentle', 'nervous', 'friendly', 'shy', 'foodie'];
+const CAMPUSES = ['xitucheng', 'shahe'];
+const SEX_VALUES = [null, 'male', 'female'];
+const YEARS = [];
+for (let y = 2026; y >= 2010; y -= 1) YEARS.push(y);
+const MONTHS = [];
+for (let m = 1; m <= 12; m += 1) MONTHS.push(m);
+
+function buildText() {
+  return {
+    title: t('submit.title'),
+    name: t('form.name'),
+    campus: t('form.campus'),
+    birthYear: t('form.birthYear'),
+    birthMonth: t('form.birthMonth'),
+    intro: t('form.intro'),
+    personality: t('form.personality'),
+    sex: t('form.sex'),
+    location: t('form.location'),
+    neutered: t('form.neutered'),
+    adopted: t('form.adopted'),
+    inCatStar: t('form.inCatStar'),
+    submit: t('btn.submit'),
+    hint: t('submit.photoHint'),
+    sexHint: t('form.sexHint'),
+    tags: TAG_KEYS.map((k) => t(`tag.${k}`)),
+  };
+}
+
+Page({
+  data: {
+    txt: {},
+    form: {
+      name: '',
+      campusIndex: 0,
+      birthYearIndex: 0,
+      birthMonthIndex: 0,
+      sexIndex: 0,
+      intro: '',
+      tags: [],
+      location: '',
+      isNeutered: false,
+      isAdopted: false,
+      isInCatStar: false,
+    },
+    campusLabels: [],
+    sexLabels: [],
+    years: YEARS,
+    months: MONTHS,
+    isAdmin: false,
+    busy: false,
+  },
+
+  onLoad() {
+    const user = getApp().globalData.user;
+    const isAdmin = !!user && (user.role === 'admin' || user.role === 'owner');
+    this.setData({
+      isAdmin,
+      campusLabels: [t('submit.campusXitucheng'), t('submit.campusShahe')],
+      sexLabels: [t('cat.sex.unknown'), t('cat.sex.male'), t('cat.sex.female')],
+    });
+    this.refreshLang();
+  },
+
+  refreshLang() {
+    this.setData({
+      txt: buildText(),
+      sexLabels: [t('cat.sex.unknown'), t('cat.sex.male'), t('cat.sex.female')],
+    });
+    const nav = this.selectComponent('#nav');
+    if (nav && nav.refreshLang) nav.refreshLang();
+  },
+
+  onInput(e) {
+    const field = e.currentTarget.dataset.field;
+    this.setData({ [`form.${field}`]: e.detail.value });
+  },
+
+  onPicker(e) {
+    const field = e.currentTarget.dataset.field;
+    this.setData({ [`form.${field}`]: Number(e.detail.value) });
+  },
+
+  onToggle(e) {
+    const field = e.currentTarget.dataset.field;
+    this.setData({ [`form.${field}`]: !this.data.form[field] });
+  },
+
+  onToggleTag(e) {
+    const key = e.currentTarget.dataset.key;
+    const tags = this.data.form.tags.slice();
+    const idx = tags.indexOf(key);
+    if (idx >= 0) tags.splice(idx, 1);
+    else tags.push(key);
+    this.setData({ 'form.tags': tags });
+  },
+
+  async onSubmit() {
+    if (this.data.busy) return;
+    const form = this.data.form;
+    const payload = {
+      name: form.name,
+      campus: CAMPUSES[form.campusIndex],
+      birthYear: YEARS[form.birthYearIndex],
+      birthMonth: MONTHS[form.birthMonthIndex],
+      sex: SEX_VALUES[form.sexIndex],
+      intro: form.intro,
+      personalityTags: form.tags,
+    };
+    if (this.data.isAdmin) {
+      payload.location = form.location;
+      payload.isNeutered = form.isNeutered;
+      payload.isAdopted = form.isAdopted;
+      payload.isInCatStar = form.isInCatStar;
+    }
+
+    this.setData({ busy: true });
+    try {
+      await callApi('submitCat', payload);
+      this.setData({ busy: false });
+      wx.showToast({ title: t('form.submitSuccess'), icon: 'success' });
+      setTimeout(() => wx.navigateBack(), 800);
+    } catch (e) {
+      this.setData({ busy: false });
+      wx.showToast({ title: t(keyForError(e)), icon: 'none' });
+    }
+  },
+});

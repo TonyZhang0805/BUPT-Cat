@@ -24,6 +24,9 @@ function buildText() {
     boundWechat: t('me.boundWechat'),
     saveSuccess: t('me.saveSuccess'),
     more: t('btn.more'),
+    mySubmissions: t('me.mySubmissionsTitle'),
+    auditEntry: t('me.auditEntry'),
+    usersEntry: t('me.usersEntry'),
   };
 }
 
@@ -73,6 +76,11 @@ Page({
       clearToken();
       this.setData({ loggedIn: false, user: null });
     }
+  },
+
+  goPage(e) {
+    const url = e.currentTarget.dataset.url;
+    if (url) wx.navigateTo({ url });
   },
 
   goLogin() {

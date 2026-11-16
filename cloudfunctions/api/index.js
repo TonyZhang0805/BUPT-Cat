@@ -9,8 +9,14 @@ const { createRouter } = require('./lib/router');
 const { requireUser } = require('./lib/auth');
 const { getConfig, initCollections } = require('./lib/bootstrap');
 const auth = require('./handlers/auth');
+const cats = require('./handlers/cats');
+const comments = require('./handlers/comments');
+const seedHandlers = require('./handlers/seed');
+const catsAdmin = require('./handlers/cats-admin');
+const photos = require('./handlers/photos');
+const { ApiError } = require('./lib/respond');
 
-// auth: true 的 action 先解析 token → user，再进 handler
+// auth: true = 必须登录；'optional' = 带 token 就解析用户（用于字段裁剪）；false = 不解析
 const ACTIONS = {
   ping: { auth: false, run: async () => ({ pong: true, serverTime: Date.now() }) },
   getConfig: { auth: false, run: async ({ db }) => getConfig(db) },
@@ -24,6 +30,38 @@ const ACTIONS = {
   setProfile: { auth: true, run: auth.setProfile },
   getMe: { auth: true, run: auth.getMe },
   logout: { auth: true, run: auth.logout },
+
+  listCats: { auth: 'optional', run: cats.listCats },
+  getCat: { auth: 'optional', run: cats.getCat },
+  like: { auth: true, run: cats.like },
+  unlike: { auth: true, run: cats.unlike },
+
+  listComments: { auth: 'optional', run: comments.listComments },
+  addComment: { auth: true, run: comments.addComment },
+  deleteComment: { auth: true, run: comments.deleteComment },
+  muteUser: { auth: true, run: comments.muteUser },
+
+  submitCat: { auth: true, run: catsAdmin.submitCat },
+  updateCat: { auth: true, run: catsAdmin.updateCat },
+  deleteCat: { auth: true, run: catsAdmin.deleteCat },
+  listPending: { auth: true, run: catsAdmin.listPending },
+  approve: { auth: true, run: catsAdmin.approve },
+  reject: { auth: true, run: catsAdmin.reject },
+  listMySubmissions: { auth: true, run: catsAdmin.listMySubmissions },
+
+  uploadPhoto: { auth: true, run: photos.uploadPhoto },
+  setCover: { auth: true, run: photos.setCover },
+  deletePhoto: { auth: true, run: photos.deletePhoto },
+
+  aiAsk: {
+    auth: 'optional',
+    run: async () => {
+      throw new ApiError('AI_NOT_CONFIGURED', 'err.AI_NOT_CONFIGURED');
+    },
+  },
+
+  seed: { auth: true, run: seedHandlers.seed },
+  reset: { auth: true, run: seedHandlers.reset },
 };
 
 const handlers = {};
@@ -35,8 +73,18 @@ for (const action of Object.keys(ACTIONS)) {
       cloud,
       event: event || {},
       payload: (event && event.payload) || {},
+      user: null,
     };
-    if (def.auth) ctx.user = await requireUser(db, ctx.event.token);
+    if (def.auth === true) {
+      ctx.user = await requireUser(db, ctx.event.token);
+    } else if (def.auth === 'optional') {
+      try {
+        ctx.user = await requireUser(db, ctx.event.token);
+      } catch (e) {
+        if (e.code !== 'UNAUTHORIZED') throw e;
+        ctx.user = null;
+      }
+    }
     return def.run(ctx);
   };
 }

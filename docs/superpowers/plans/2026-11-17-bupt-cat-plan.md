@@ -254,17 +254,17 @@ wechatide -c DeepSeek cloud_db_write_struct --appid wxb673807e038d01e3 --env clo
 
 **Interfaces:** `login` `logout` `register` `loginByPassword` `bindWechat` `setProfile` `getMe`；`hashPassword(pw, salt)`。
 
-- [ ] **Step 1: 测试** `hashPassword` 稳定；`requireUser` 空 token → `UNAUTHORIZED`。
+- [x] **Step 1: 测试** `hashPassword` 稳定；`requireUser` 空 token → `UNAUTHORIZED`。
 
-- [ ] **Step 2: 实现认证**：`login` 用 `OPENID`，无 user 且 `config.ownerClaimed=false` → 创建 `owner` 并回写 config；`register` 用户名唯一；`bindWechat` 冲突 `CONFLICT/err.auth.wechatBound`。
+- [x] **Step 2: 实现认证**：`login` 用 `OPENID`，无 user 且 `config.ownerClaimed=false` → 创建 `owner` 并回写 config；`register` 用户名唯一；`bindWechat` 冲突 `CONFLICT/err.auth.wechatBound`。
 
-- [ ] **Step 3: 登录页 + 我的页**：启动优先级按 spec §3.5；我的页显示昵称/角色/绑定状态。
+- [x] **Step 3: 登录页 + 我的页**：启动优先级按 spec §3.5；我的页显示昵称/角色/绑定状态。
 
-- [ ] **Step 4: 头像昵称填写**：`<button open-type="chooseAvatar">` + `<input type="nickname">` → `setProfile` 写 `nickname`、`nicknameSet=true`。
+- [x] **Step 4: 头像昵称填写**：`<button open-type="chooseAvatar">` + `<input type="nickname">` → `setProfile` 写 `nickname`、`nicknameSet=true`。
 
-- [ ] **Step 5: 验证**：首次打开 → 静默登录进列表；我的页显示 owner；设昵称后 `nicknameSet=true`；退出 → 登录页 → 账号密码注册登录 → 再微信登录回原账号。
+- [x] **Step 5: 验证**：首次打开 → 静默登录进列表；我的页显示 owner；设昵称后 `nicknameSet=true`；退出 → 登录页 → 账号密码注册登录 → 再微信登录回原账号。
 
-- [ ] **Step 6: Commit** `feat(auth): 登录/注册/绑定/昵称`
+- [x] **Step 6: Commit** `feat(auth): 登录/注册/绑定/昵称`
 
 ---
 
@@ -272,13 +272,13 @@ wechatide -c DeepSeek cloud_db_write_struct --appid wxb673807e038d01e3 --env clo
 
 **Files:** Create `handlers/seed.js`、`scripts/gen-placeholder.js`
 
-- [ ] **Step 1: 生成一张 600×600 占位 PNG**（Node `zlib` 手写 PNG，无依赖）。**上传走云函数**：在 `seed` 里用 `cloud.uploadFile({cloudPath, fileContent})` 传一次，fileId 缓存进 `config/app.placeholderFileId`，避免云存储写弹窗；失败再退回 `cloud_manage_storage --action upload`（弹确认，放进人工窗口做）。
+- [x] **Step 1: 生成一张 600×600 占位 PNG**（Node `zlib` 手写 PNG，无依赖）。**上传走云函数**：在 `seed` 里用 `cloud.uploadFile({cloudPath, fileContent})` 传一次，fileId 缓存进 `config/app.placeholderFileId`，避免云存储写弹窗；失败再退回 `cloud_manage_storage --action upload`（弹确认，放进人工窗口做）。
 
-- [ ] **Step 2: `seed` 实现**：西土城 5 + 沙河 5；9 只有 `sex`，沙河 1 只 `sex=null`；2 只 `isInCatStar`；每只 2–3 条评论；`likeTotal` 各不相同（含并列）；`photos[]` 按最终结构写（含 `uploaderNickname` 快照）；`personalityTags` 用枚举 key。**同时实现 owner-only 的 `reset`**（清 `cats`/`comments`/`cat_likes` 并重置 `config/app`）——批次 B 之后所有写库都靠云函数，`reset` 是唯一的重来入口。
+- [x] **Step 2: `seed` 实现**：西土城 5 + 沙河 5；9 只有 `sex`，沙河 1 只 `sex=null`；2 只 `isInCatStar`；每只 2–3 条评论；`likeTotal` 各不相同（含并列）；`photos[]` 按最终结构写（含 `uploaderNickname` 快照）；`personalityTags` 用枚举 key。**同时实现 owner-only 的 `reset`**（清 `cats`/`comments`/`cat_likes` 并重置 `config/app`）——批次 B 之后所有写库都靠云函数，`reset` 是唯一的重来入口。
 
-- [ ] **Step 3: 执行并验证**：调 `seed`，用 `cloud_db_read_doc` 抽查 3 条，确认字段结构正确。
+- [x] **Step 3: 执行并验证**：调 `seed`，用 `cloud_db_read_doc` 抽查 3 条，确认字段结构正确。
 
-- [ ] **Step 4: Commit** `chore(seed): 种子数据与占位图`
+- [x] **Step 4: Commit** `chore(seed): 种子数据与占位图`
 
 ---
 
@@ -292,16 +292,16 @@ wechatide -c DeepSeek cloud_db_write_struct --appid wxb673807e038d01e3 --env clo
 - `resolveCover(photos, coverPhotoId)` → `photoId | null`
 - `like({catId})` / `unlike({catId})` → `{count, likeTotal}`；`_id = ${userId}_${catId}`
 
-- [ ] **Step 1: 测试** `resolveCover`：空 `coverPhotoId` → 最早 approved；指向不存在 → 回退；只有 pending → `null`。
-- [ ] **Step 2: 实现读接口 + `resolveCover`**（复用 `projectCat`）。
-- [ ] **Step 3: `cat-card` 补全**：封面（`grayscale` if 喵星）、昵称浮层（null 不渲染）、名字、赞数、出生年月、`sex` PNG 图标（null 不占位）、绝育/领养、喵星灰标签。
-- [ ] **Step 4: 列表页接真数据**：三 tab、搜索（前端 `includes`）、排序（赞最多/最新）。
-- [ ] **Step 5: 详情页**：顶部大图 + 浮层 + 全字段 + 简介 + 照片墙占位 + 评论占位。
-- [ ] **Step 6: 点赞**：`like`/`unlike` 接口 + 按钮；喵星猫置灰。
-- [ ] **Step 7: 图片 URL 解析**：`wx.cloud.getTempFileURL` 批量化（列表一次、详情一次），失败回退占位图。
-- [ ] **Step 8: AI 空接口**：`aiAsk` → `AI_NOT_CONFIGURED`；入口受 `config.aiEnabled` 控制，默认不渲染。
-- [ ] **Step 9: 验证**：两校区各 5 张、纪念墙 2 只、搜索"橘"生效、排序生效、性别 null 不占位；console 打印 `getCat` 返回体**不含 `location`**（普通用户）。
-- [ ] **Step 10: Commit** `feat(cats): 列表/详情/纪念墙/搜索/排序/点赞`
+- [x] **Step 1: 测试** `resolveCover`：空 `coverPhotoId` → 最早 approved；指向不存在 → 回退；只有 pending → `null`。
+- [x] **Step 2: 实现读接口 + `resolveCover`**（复用 `projectCat`）。
+- [x] **Step 3: `cat-card` 补全**：封面（`grayscale` if 喵星）、昵称浮层（null 不渲染）、名字、赞数、出生年月、`sex` PNG 图标（null 不占位）、绝育/领养、喵星灰标签。
+- [x] **Step 4: 列表页接真数据**：三 tab、搜索（前端 `includes`）、排序（赞最多/最新）。
+- [x] **Step 5: 详情页**：顶部大图 + 浮层 + 全字段 + 简介 + 照片墙占位 + 评论占位。
+- [x] **Step 6: 点赞**：`like`/`unlike` 接口 + 按钮；喵星猫置灰。
+- [x] **Step 7: 图片 URL 解析**：`wx.cloud.getTempFileURL` 批量化（列表一次、详情一次），失败回退占位图。
+- [x] **Step 8: AI 空接口**：`aiAsk` → `AI_NOT_CONFIGURED`；入口受 `config.aiEnabled` 控制，默认不渲染。
+- [x] **Step 9: 验证**：两校区各 5 张、纪念墙 2 只、搜索"橘"生效、排序生效、性别 null 不占位；console 打印 `getCat` 返回体**不含 `location`**（普通用户）。
+- [x] **Step 10: Commit** `feat(cats): 列表/详情/纪念墙/搜索/排序/点赞`
 
 ---
 
@@ -310,11 +310,11 @@ wechatide -c DeepSeek cloud_db_write_struct --appid wxb673807e038d01e3 --env clo
 **Files:** Create `handlers/comments.js`；Modify `pages/detail/*`、`pages/users/*`（禁言入口）
 **Interfaces:** `addComment`（≤200 字；禁言返回 `MUTED`）、`deleteComment`（软删）、`listComments`、`muteUser({userId, days})`（0=解禁，**本任务实现**）。
 
-- [ ] **Step 1: 测试** `canComment(user, now)`：禁言中 false、过期 true、admin true。
-- [ ] **Step 2: 实现接口**（昵称快照写入评论）。
-- [ ] **Step 3: 详情页评论区** + 管理员长按删除。
-- [ ] **Step 4: 验证**：发评论成功；`muteUser(30)` 后发评论返回 `MUTED` 且 toast 英文/中文正确；删除后列表消失、文档仍在。
-- [ ] **Step 5: Commit** `feat(comment): 评论/软删/禁言`
+- [x] **Step 1: 测试** `canComment(user, now)`：禁言中 false、过期 true、admin true。
+- [x] **Step 2: 实现接口**（昵称快照写入评论）。
+- [x] **Step 3: 详情页评论区** + 管理员长按删除。
+- [x] **Step 4: 验证**：发评论成功；`muteUser(30)` 后发评论返回 `MUTED` 且 toast 英文/中文正确；删除后列表消失、文档仍在。
+- [x] **Step 5: Commit** `feat(comment): 评论/软删/禁言`
 
 ---
 
@@ -323,11 +323,11 @@ wechatide -c DeepSeek cloud_db_write_struct --appid wxb673807e038d01e3 --env clo
 **Files:** Create `handlers/review.js`、`pages/submit/*`、`pages/audit/*`；Modify `pages/me/*`（我的提交）
 **Interfaces:** `submitCat` `updateCat` `approve` `reject` `listPending` `listMySubmissions` `deleteCat`
 
-- [ ] **Step 1: 测试** `applyPendingEdit` 只合并白名单字段且不含 `location`；`deleteCat` 只写 `deleted=true`。
-- [ ] **Step 2: 实现接口**（同名 `CONFLICT/err.cat.nameTaken`；`approve` 用 `$set` 合并；`reject` 清 `pendingEdit`）。
-- [ ] **Step 3: 提交页 / 审批页 / 我的提交**（我的提交显示状态与 `rejectReason`）。
-- [ ] **Step 4: 验证**：普通用户提交 → 待审 → 管理员通过 → 列表出现；驳回后我的页显示理由。
-- [ ] **Step 5: Commit** `feat(review): 提交/审批闭环`
+- [x] **Step 1: 测试** `applyPendingEdit` 只合并白名单字段且不含 `location`；`deleteCat` 只写 `deleted=true`。
+- [x] **Step 2: 实现接口**（同名 `CONFLICT/err.cat.nameTaken`；`approve` 用 `$set` 合并；`reject` 清 `pendingEdit`）。
+- [x] **Step 3: 提交页 / 审批页 / 我的提交**（我的提交显示状态与 `rejectReason`）。
+- [x] **Step 4: 验证**：普通用户提交 → 待审 → 管理员通过 → 列表出现；驳回后我的页显示理由。
+- [x] **Step 5: Commit** `feat(review): 提交/审批闭环`
 
 ---
 
@@ -336,11 +336,11 @@ wechatide -c DeepSeek cloud_db_write_struct --appid wxb673807e038d01e3 --env clo
 **Files:** Create `handlers/photos.js`；Modify `pages/detail/*`
 **Interfaces:** `uploadPhoto({catId, fileId})`（校验前缀）、`setCover`、`deletePhoto`；纯函数 `removePhoto(photos, coverPhotoId, photoId)`
 
-- [ ] **Step 1: 测试** `removePhoto`：删的不是封面 → 原样；删的是封面 → `coverPhotoId` 置 null。
-- [ ] **Step 2: 实现接口**；`uploaderNickname` 取 `nicknameSet ? nickname : null`。
-- [ ] **Step 3: 照片墙 + 上传**（`chooseMedia` → `compressImage` 重试至 ≤150KB → `uploadFile` → `uploadPhoto`）。
-- [ ] **Step 4: 验证**：传 2 张 → 封面为最早一张；管理员改封面 → 卡片变；删封面 → 回退另一张；昵称浮层出现/不出现。
-- [ ] **Step 5: Commit** `feat(photo): 传图/封面/删图`
+- [x] **Step 1: 测试** `removePhoto`：删的不是封面 → 原样；删的是封面 → `coverPhotoId` 置 null。
+- [x] **Step 2: 实现接口**；`uploaderNickname` 取 `nicknameSet ? nickname : null`。
+- [x] **Step 3: 照片墙 + 上传**（`chooseMedia` → `compressImage` 重试至 ≤150KB → `uploadFile` → `uploadPhoto`）。
+- [x] **Step 4: 验证**：传 2 张 → 封面为最早一张；管理员改封面 → 卡片变；删封面 → 回退另一张；昵称浮层出现/不出现。
+- [x] **Step 5: Commit** `feat(photo): 传图/封面/删图`
 
 ---
 

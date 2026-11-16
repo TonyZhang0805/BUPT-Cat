@@ -1,0 +1,65 @@
+.page {
+  min-height: 100vh;
+  background: var(--color-bg, #f4f5f3);
+  padding: 16rpx 24rpx 64rpx;
+  box-sizing: border-box;
+}
+
+.empty {
+  padding: 120rpx 0;
+  text-align: center;
+  font-size: 26rpx;
+  color: var(--color-text-muted, #6f7773);
+}
+
+.item {
+  margin-bottom: 20rpx;
+  padding: 28rpx;
+  background: var(--color-surface, #ffffff);
+  border-radius: var(--radius-card, 20rpx);
+}
+
+.name-row {
+  display: flex;
+  align-items: center;
+}
+
+.name {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: var(--color-text, #1f2421);
+}
+
+.status {
+  margin-left: 12rpx;
+  padding: 4rpx 14rpx;
+  font-size: 20rpx;
+  border-radius: 8rpx;
+}
+
+.status-pending {
+  color: var(--color-warn, #b4762e);
+  background: var(--color-warn-soft, #f6ecdd);
+}
+
+.status-approved {
+  color: var(--color-primary, #2f6b4f);
+  background: var(--color-primary-soft, #e6efe9);
+}
+
+.status-rejected {
+  color: var(--color-danger, #b4453c);
+  background: #fbeceb;
+}
+
+.meta {
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  color: var(--color-text-muted, #6f7773);
+}
+
+.reason {
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  color: var(--color-danger, #b4453c);
+}

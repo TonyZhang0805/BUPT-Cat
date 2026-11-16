@@ -2,7 +2,11 @@
   "pages": [
     "pages/index/index",
     "pages/me/index",
+    "pages/detail/index",
     "pages/login/index",
+    "pages/submit/index",
+    "pages/audit/index",
+    "pages/my/index",
     "pages/example/index"
   ],
   "window": {

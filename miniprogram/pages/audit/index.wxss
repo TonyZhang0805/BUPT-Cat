@@ -1,0 +1,70 @@
+.page {
+  min-height: 100vh;
+  background: var(--color-bg, #f4f5f3);
+  padding-bottom: 64rpx;
+}
+
+.group {
+  margin: 16rpx 24rpx;
+  padding: 24rpx 28rpx;
+  background: var(--color-surface, #ffffff);
+  border-radius: var(--radius-card, 20rpx);
+}
+
+.group-title {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--color-text, #1f2421);
+  margin-bottom: 12rpx;
+}
+
+.empty {
+  padding: 20rpx 0;
+  font-size: 24rpx;
+  color: var(--color-text-muted, #6f7773);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid #f0f1ee;
+}
+
+.item-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.item-name {
+  font-size: 30rpx;
+  color: var(--color-text, #1f2421);
+}
+
+.item-meta {
+  margin-left: 12rpx;
+  font-size: 22rpx;
+  color: var(--color-text-muted, #6f7773);
+}
+
+.item-actions {
+  display: flex;
+  gap: 12rpx;
+}
+
+.btn-sm {
+  padding: 10rpx 22rpx;
+  font-size: 24rpx;
+  border-radius: 10rpx;
+}
+
+.btn-approve {
+  color: #ffffff;
+  background: var(--color-primary, #2f6b4f);
+}
+
+.btn-reject {
+  color: var(--color-danger, #b4453c);
+  background: #fbeceb;
+}
