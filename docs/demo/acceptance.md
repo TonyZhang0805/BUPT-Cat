@@ -33,6 +33,24 @@
 - 备用演示视频：真机录屏 1 版（**待 owner 录制**）
 - 截图：本目录 `task*-*.jpg`、`rehearsal-*.jpg`
 
+## 导航栏布局数值验证（模拟器，替代部分真机检查）
+
+`automation_evaluate` + `SelectorQuery` 实测（窗口 390×844，状态栏 47）：
+
+```json
+{
+  "menu": {"left": 296, "top": 51, "height": 32},
+  "navBar": {"top": 47, "height": 40},
+  "langCapsule": {"left": 255, "right": 288, "top": 56, "bottom": 78},
+  "gapToWechatCapsule": 8
+}
+```
+
+判据：
+- 语言胶囊右边界 288 ≤ 微信胶囊左边界 296 − 8 → **不重叠**
+- 语言胶囊垂直中心 67 = 微信胶囊垂直中心 67 → **垂直居中**
+- 语言胶囊右偏移由 `窗口宽 − menu.left + 8` 计算，任何屏宽下都保持 8px 间隙 → 小屏不会重叠（标题会被 `padding: 0 140rpx` + 省略号压缩）
+
 ## 诚实标注的未完成项
 
 - **真机验证**（Task 2b Step 4 / Task 10 Step 4）：模拟器已过，真机需 owner 扫码确认刘海屏/安卓标题不被胶囊遮挡。
