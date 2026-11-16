@@ -361,11 +361,11 @@ wechatide -c DeepSeek cloud_db_write_struct --appid wxb673807e038d01e3 --env clo
 
 **Files:** Create `docs/demo/*.png`、`docs/demo/batch-*.md`；Modify `README.md`
 
-- [ ] **Step 1: 按 spec §6 走 9 步，逐步记录结果**（截图存 `docs/demo/`）
-- [ ] **Step 2: 切 EN 走第 9 步**，确认 `i18nMisses.length === 0`
-- [ ] **Step 3: 上传体验版** `auto_preview` / `upload --upload-version 1.0.0`，设为体验版
-- [ ] **Step 4: 真机复验 + 录一版备用视频**
-- [ ] **Step 5: Commit** `chore(demo): 彩排与体验版`
+- [x] **Step 1: 按 spec §6 走 9 步，逐步记录结果**（截图存 `docs/demo/`）
+- [x] **Step 2: 切 EN 走第 9 步**，确认 `i18nMisses.length === 0`
+- [x] **Step 3: 上传体验版** `auto_preview` / `upload --upload-version 1.0.0`，设为体验版
+- [ ] **Step 4: 真机复验 + 录一版备用视频**（**需 owner 扫码 + 手机录屏**；预览已通过 `auto_preview` 推送到开发者微信）
+- [x] **Step 5: Commit** `chore(demo): 彩排与体验版`
 
 ---
 
