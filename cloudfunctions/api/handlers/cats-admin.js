@@ -80,12 +80,10 @@ async function updateCat({ db, user, payload }) {
   }
 
   const pendingEdit = { fields: checked.value, editBy: user._id, editAt: now };
-  try {
-    await db.collection(CATS).doc(cat._id).update({ data: { pendingEdit, updatedAt: now } });
-  } catch (e) {
-    // 临时诊断（下次部署删除）：把底层错误暴露到 msgKey
-    throw new ApiError('CONFLICT', 'DEBUG: ' + ((e && (e.errMsg || e.message)) || String(e)).slice(0, 120));
-  }
+  // pendingEdit 初始值是 null，直接写子文档会被 Mongo 拒绝（Cannot create field ... in element {pendingEdit: null}），
+  // 必须用 db.command.set 整体替换该字段。
+  const setter = db.command && db.command.set ? db.command.set(pendingEdit) : pendingEdit;
+  await db.collection(CATS).doc(cat._id).update({ data: { pendingEdit: setter, updatedAt: now } });
   return { applied: false, pending: true };
 }
 

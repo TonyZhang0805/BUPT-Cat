@@ -8,6 +8,7 @@ function fakeDb(cat) {
   return {
     writes,
     added,
+    command: { set: (value) => ({ __set: value }) },
     collection(name) {
       return {
         doc(id) {
@@ -40,7 +41,8 @@ test('updateCat：普通用户改自己的猫 → 写入 pendingEdit', async () 
   const out = await updateCat({ db, user, payload: { id: 'c1', fields: { name: '新名' } } });
   assert.equal(out.pending, true);
   assert.equal(db.writes.length, 1);
-  assert.deepEqual(db.writes[0].data.pendingEdit.fields.name, '新名');
+  // 必须用 db.command.set 整体替换（pendingEdit 原值为 null，直接写子文档会被 Mongo 拒绝）
+  assert.deepEqual(db.writes[0].data.pendingEdit.__set.fields.name, '新名');
 });
 
 test('updateCat：管理员直接写入本体', async () => {
