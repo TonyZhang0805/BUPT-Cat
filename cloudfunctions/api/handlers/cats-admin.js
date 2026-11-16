@@ -54,7 +54,23 @@ async function updateCat({ db, user, payload }) {
   if (cat.submittedBy !== user._id && !isAdmin(user)) {
     throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
   }
-  const checked = validateCatFields(user.role, 'updateCat', payload.fields || payload);
+  // 局部编辑：与现有字段合并后再校验（否则只改简介会因缺 name 被拒）
+  const patch = payload.fields || payload;
+  const merged = {
+    name: cat.name,
+    campus: cat.campus,
+    birthYear: cat.birthYear,
+    birthMonth: cat.birthMonth,
+    intro: cat.intro,
+    personalityTags: cat.personalityTags,
+    sex: cat.sex,
+    location: cat.location,
+    isNeutered: cat.isNeutered,
+    isAdopted: cat.isAdopted,
+    isInCatStar: cat.isInCatStar,
+    ...patch,
+  };
+  const checked = validateCatFields(user.role, 'updateCat', merged);
   if (!checked.ok) throw new ApiError('VALIDATION', checked.errorKey);
 
   const now = Date.now();
@@ -64,7 +80,12 @@ async function updateCat({ db, user, payload }) {
   }
 
   const pendingEdit = { fields: checked.value, editBy: user._id, editAt: now };
-  await db.collection(CATS).doc(cat._id).update({ data: { pendingEdit, updatedAt: now } });
+  try {
+    await db.collection(CATS).doc(cat._id).update({ data: { pendingEdit, updatedAt: now } });
+  } catch (e) {
+    // 临时诊断（下次部署删除）：把底层错误暴露到 msgKey
+    throw new ApiError('CONFLICT', 'DEBUG: ' + ((e && (e.errMsg || e.message)) || String(e)).slice(0, 120));
+  }
   return { applied: false, pending: true };
 }
 
