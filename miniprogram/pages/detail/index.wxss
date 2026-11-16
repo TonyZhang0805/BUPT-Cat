@@ -240,3 +240,9 @@
   color: var(--color-danger, #b4453c);
   background: #fbeceb;
 }
+
+.no-photos {
+  padding: 28rpx 0;
+  font-size: 24rpx;
+  color: var(--color-text-muted, #6f7773);
+}
