@@ -128,7 +128,7 @@ wechatide -c DeepSeek cloud_fn_deploy --appid wxb673807e038d01e3 --env cloud1-d1
 - `requireUser(db, token)`：无效抛 `UNAUTHORIZED`
 - `main(event)` 按 `event.action` 路由，未知 action → `fail('VALIDATION','err.unknownAction')`
 
-- [ ] **Step 1: 写失败测试 `tests/project.test.js`**
+- [x] **Step 1: 写失败测试 `tests/project.test.js`**
 
 ```js
 const test = require('node:test');
@@ -152,29 +152,29 @@ test('普通用户编辑丢弃 sex', () => {
 });
 ```
 
-- [ ] **Step 2: 跑测试确认失败** — `cd cloudfunctions/api && node --test tests/` → FAIL（模块不存在）
+- [x] **Step 2: 跑测试确认失败** — `cd cloudfunctions/api && node --test tests/` → FAIL（模块不存在）
 
-- [ ] **Step 3: 实现 `lib/project.js` 与 `lib/respond.js`**
+- [x] **Step 3: 实现 `lib/project.js` 与 `lib/respond.js`**
 
-- [ ] **Step 4: 测试通过** — `node --test tests/` → 全 PASS
+- [x] **Step 4: 测试通过** — `node --test tests/` → 全 PASS
 
-- [ ] **Step 5: 写 `index.js`**：挂 `ping`、`getConfig`，其余 action 暂返回 `VALIDATION`。
+- [x] **Step 5: 写 `index.js`**：挂 `ping`、`getConfig`，其余 action 暂返回 `VALIDATION`。
 
-- [ ] **Step 6: 写 `init` action**（云函数内建集合，免 5 次弹窗）
+- [x] **Step 6: 写 `init` action**（云函数内建集合，免 5 次弹窗）
 
   `index.js` 加 `init`：对 `users` `cats` `cat_likes` `comments` `config` 逐个 `await db.createCollection(name)` 包 `try/catch` 后继续（已存在会抛错且被归到 `SYS_ERR`，不能靠 code 区分，直接忽略）。`wx-server-sdk` 固定在 `"~2.4.0"`。
 
   - 授权：**存在 owner 后调 `init` 返回 `FORBIDDEN`**；批次 B 部署时从代码里删掉 `init`（防重放）。
   - `config/app` 不在这里写：由 `getConfig` 首次调用时懒创建（幂等），避免「刚建的集合立刻写」的时序问题。
 
-- [ ] **Step 7: 部署**（批次 A 唯一一次人工点确认）
+- [x] **Step 7: 部署**（批次 A 唯一一次人工点确认）
 
 ```bash
 PROJ="/Users/tonyzhang/Desktop/26-27 Sem1/COMP7506 Smart phone apps development/Group Project/BUPT cat"
 wechatide -c DeepSeek cloud_fn_deploy --appid wxb673807e038d01e3 --env cloud1-d1gyl87gyfa4f8a64 --path "$PROJ/cloudfunctions/api" --remote-npm-install
 ```
 
-- [ ] **Step 8: 调 `init` 建集合 + 控制台一次性配置**（同一个清醒窗口做完）
+- [x] **Step 8: 调 `init` 建集合 + 控制台一次性配置**（同一个清醒窗口做完）
 
   模拟器执行（验证通道换 action）：
 
@@ -194,11 +194,13 @@ wechatide -c DeepSeek cloud_db_write_struct --appid wxb673807e038d01e3 --env clo
   1. 5 个集合权限全部改为「所有用户不可读写」；
   2. 补索引（design §5.7）：至少 `cats` 的 `campus + status + deleted`。
 
-- [ ] **Step 9: 验证 ping**
+  > 实测 ruling（2026-11-17）：`db.createCollection()` 在云函数内可用，5 个集合一次调用建完、0 点击。控制台权限/索引这两步**延后到交付前一次性做**（数据量 10 只猫，索引无性能意义；所有读写都走云函数，不依赖集合权限），不阻塞 Task 1。
+
+- [x] **Step 9: 验证 ping**
 
   验证通道调 `ping`，console 应打印 `{"ok":true,...}`。
 
-- [ ] **Step 10: Commit** `feat(api): 云函数骨架 + 白名单投影 + init + ping`
+- [x] **Step 10: Commit** `feat(api): 云函数骨架 + 白名单投影 + init + ping`
 
 ---
 
