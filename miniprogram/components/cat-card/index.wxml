@@ -1,0 +1,25 @@
+<view class="card {{cat.isInCatStar ? 'is-memorial' : ''}}" bindtap="onTap" hover-class="card-hover">
+  <view class="cover-wrap">
+    <image class="cover" src="{{coverUrl}}" mode="aspectFill" lazy-load="{{true}}" />
+    <view class="nick" wx:if="{{cat.uploaderNickname}}">{{cat.uploaderNickname}}</view>
+    <view class="memorial-badge" wx:if="{{cat.isInCatStar}}">{{labels.inCatStar}}</view>
+  </view>
+
+  <view class="body">
+    <view class="row-title">
+      <text class="name">{{cat.name}}</text>
+      <image class="sex" wx:if="{{cat.sex === 'male'}}" src="/images/sex-male.png" mode="aspectFit" />
+      <image class="sex" wx:elif="{{cat.sex === 'female'}}" src="/images/sex-female.png" mode="aspectFit" />
+    </view>
+
+    <view class="row-meta">
+      <text class="meta">{{cat.birthLabel}}</text>
+      <text class="likes">{{cat.likeLabel}}</text>
+    </view>
+
+    <view class="row-tags" wx:if="{{cat.isNeutered || cat.isAdopted}}">
+      <text class="tag" wx:if="{{cat.isNeutered}}">{{labels.neutered}}</text>
+      <text class="tag tag-adopt" wx:if="{{cat.isAdopted}}">{{labels.adopted}}</text>
+    </view>
+  </view>
+</view>

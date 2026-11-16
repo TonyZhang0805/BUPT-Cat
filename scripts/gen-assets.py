@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""生成小程序内置图形资源（图标 / 占位图）。
+
+不依赖字体：图形全部用几何形状绘制，避免不同设备字体缺字。
+运行：python3 scripts/gen-assets.py
+"""
+import os
+
+from PIL import Image, ImageDraw
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "miniprogram", "images")
+
+MALE = (60, 110, 159, 255)      # #3C6E9F
+FEMALE = (168, 92, 122, 255)    # #A85C7A
+BG = (233, 234, 230, 255)       # #E9EAE6
+INK = (201, 204, 196, 255)      # #C9CCC4
+EYE = (255, 255, 255, 255)
+
+
+def draw_male(size=96):
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    w = max(4, size // 14)
+    cx, cy, r = size * 0.42, size * 0.60, size * 0.26
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=MALE, width=w)
+    # 箭头：从圆心指向右上
+    x1, y1 = cx + r * 0.72, cy - r * 0.72
+    x2, y2 = size * 0.88, size * 0.12
+    d.line([x1, y1, x2, y2], fill=MALE, width=w)
+    head = size * 0.16
+    d.line([x2, y2, x2 - head, y2 + head * 0.15], fill=MALE, width=w)
+    d.line([x2, y2, x2 - head * 0.15, y2 + head], fill=MALE, width=w)
+    return img
+
+
+def draw_female(size=96):
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    w = max(4, size // 14)
+    cx, cy, r = size * 0.50, size * 0.38, size * 0.26
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=FEMALE, width=w)
+    d.line([cx, cy + r, cx, size * 0.90], fill=FEMALE, width=w)
+    d.line([cx - size * 0.16, size * 0.74, cx + size * 0.16, size * 0.74], fill=FEMALE, width=w)
+    return img
+
+
+def draw_placeholder(size=600):
+    img = Image.new("RGBA", (size, size), BG)
+    d = ImageDraw.Draw(img)
+    cx, cy = size / 2, size / 2
+    # 猫头
+    r = size * 0.20
+    d.ellipse([cx - r, cy - r * 0.9, cx + r, cy + r * 1.1], fill=INK)
+    # 两只耳朵
+    ear = size * 0.10
+    d.polygon([(cx - r * 0.85, cy - r * 0.55), (cx - r * 0.95, cy - r * 0.55 - ear),
+               (cx - r * 0.25, cy - r * 0.75)], fill=INK)
+    d.polygon([(cx + r * 0.85, cy - r * 0.55), (cx + r * 0.95, cy - r * 0.55 - ear),
+               (cx + r * 0.25, cy - r * 0.75)], fill=INK)
+    # 眼睛
+    eye = size * 0.022
+    for dx in (-0.42, 0.42):
+        d.ellipse([cx + r * dx - eye, cy - eye, cx + r * dx + eye, cy + eye], fill=EYE)
+    return img
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    draw_male().save(os.path.join(OUT, "sex-male.png"))
+    draw_female().save(os.path.join(OUT, "sex-female.png"))
+    draw_placeholder().save(os.path.join(OUT, "cat-placeholder.png"), optimize=True)
+    for name in ("sex-male.png", "sex-female.png", "cat-placeholder.png"):
+        path = os.path.join(OUT, name)
+        print(f"{name}: {os.path.getsize(path)} bytes")
+
+
+if __name__ == "__main__":
+    main()
