@@ -136,10 +136,12 @@ test('unlike：没点过赞时直接返回 0，不动 likeTotal', async () => {
   assert.equal(catOf(db).likeTotal, 5);
 });
 
-test('喵星猫：点赞与取消赞都返回 VALIDATION err.cat.inCatStar', async () => {
+test('喵星猫：同样可以点赞与取消赞（owner 需求：纪念墙的猫也想给它点赞）', async () => {
   const db = makeDb({ cats: [{ ...CAT, isInCatStar: true, likeTotal: 21 }], cat_likes: [] });
-  await assert.rejects(() => like({ db, user: USER, payload: { catId: 'cat-1' } }), (e) => e.code === 'VALIDATION' && e.msgKey === 'err.cat.inCatStar');
-  await assert.rejects(() => unlike({ db, user: USER, payload: { catId: 'cat-1' } }), (e) => e.code === 'VALIDATION' && e.msgKey === 'err.cat.inCatStar');
+  const liked = await like({ db, user: USER, payload: { catId: 'cat-1' } });
+  assert.deepEqual(liked, { count: 1, likeTotal: 22 });
+  const unliked = await unlike({ db, user: USER, payload: { catId: 'cat-1' } });
+  assert.deepEqual(unliked, { count: 0, likeTotal: 21 });
 });
 
 test('getCat：登录用户拿到 myLikeCount，未登录为 0', async () => {

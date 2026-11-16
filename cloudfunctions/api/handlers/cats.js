@@ -111,10 +111,10 @@ async function bumpLikeCount(db, userId, catId, delta) {
 }
 
 // 多次点赞：每次 +1，天然按 _id 去重成"一人一份计数"
+// 喵星猫同样可以点赞（owner 需求：同学想起去世的猫还是想给它点赞）
 async function like({ db, user, payload }) {
   const cat = await findCat(db, payload.catId);
   if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
-  if (cat.isInCatStar) throw new ApiError('VALIDATION', 'err.cat.inCatStar');
 
   const count = await bumpLikeCount(db, user._id, cat._id, 1);
   const likeTotal = await bumpLikeTotal(db, cat._id, 1);
@@ -122,10 +122,10 @@ async function like({ db, user, payload }) {
 }
 
 // 取消赞：只能取消自己点过的数量（点几次最多取消几次），不允许把 likeTotal 扣成负数
+// 喵星猫同样可以取消赞
 async function unlike({ db, user, payload }) {
   const cat = await findCat(db, payload.catId);
   if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
-  if (cat.isInCatStar) throw new ApiError('VALIDATION', 'err.cat.inCatStar');
 
   const existing = await readLike(db, user._id, cat._id);
   if (!existing || !existing.count) return { count: 0, likeTotal: cat.likeTotal || 0 };
