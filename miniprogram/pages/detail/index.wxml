@@ -5,7 +5,7 @@
 
   <block wx:if="{{cat}}">
     <view class="hero">
-      <image class="hero-img {{cat.isInCatStar ? 'gray' : ''}}" src="{{coverUrl}}" mode="aspectFill" />
+      <image class="hero-img {{cat.isInCatStar ? 'gray' : ''}}" src="{{coverUrl}}" mode="aspectFill" bindtap="onHeroTap" />
       <view class="hero-nick" wx:if="{{uploaderNickname}}">{{uploaderNickname}}</view>
       <view class="hero-badge" wx:if="{{cat.isInCatStar}}">{{labels.inCatStar}}</view>
     </view>
@@ -43,9 +43,10 @@
         <view class="intro">{{cat.location}}</view>
       </view>
 
-      <view class="section" wx:if="{{photoUrls.length}}">
+      <view class="section">
         <view class="section-title">{{txt.photos}}</view>
-        <view class="photo-wall">
+        <view class="no-photos" wx:if="{{!photoUrls.length}}">{{txt.noPhotos}}</view>
+        <view class="photo-wall" wx:if="{{photoUrls.length}}">
           <image
             wx:for="{{photoUrls}}"
             wx:key="photoId"

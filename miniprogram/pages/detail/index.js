@@ -56,7 +56,20 @@ Page({
   onLoad(query) {
     this.setData({ id: (query && query.id) || '', txt: buildText() });
     this.refreshLang();
-    this.loadAll();
+    // 冷启动直达详情时 globalData.user 可能还没就绪，先补一次身份（否则管理员看不到编辑/删除入口）
+    this.ensureUser().then(() => this.loadAll());
+  },
+
+  async ensureUser() {
+    const app = getApp();
+    if (app.globalData.user || !getToken()) return;
+    try {
+      const { user } = await callApi('getMe');
+      app.globalData.user = user;
+      if (this.data.cat) this.decorate(this.data.cat);
+    } catch (e) {
+      /* 未登录时忽略 */
+    }
   },
 
   refreshLang() {
@@ -169,6 +182,16 @@ Page({
 
   onCommentInput(e) {
     this.setData({ commentDraft: e.detail.value });
+  },
+
+  // 点封面：有图就预览，没图直接进入上传（用户反馈「背景点不动」）
+  onHeroTap() {
+    const urls = (this.data.photoUrls || []).map((p) => p.url).filter(Boolean);
+    if (urls.length) {
+      wx.previewImage({ urls, current: urls[0] });
+      return;
+    }
+    this.onUploadPhoto();
   },
 
   onUploadPhoto() {
