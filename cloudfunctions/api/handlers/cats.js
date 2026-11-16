@@ -46,7 +46,10 @@ async function listCats({ db, user, payload }) {
 
   const res = await db.collection(CATS).where(where).limit(MAX_LIMIT).get();
   const role = user && user.role;
-  const cats = sortCats(res && res.data ? res.data : [], sort).map((cat) => projectCat(cat, role));
+  const viewerId = user && user._id;
+  const cats = sortCats(res && res.data ? res.data : [], sort).map((cat) =>
+    projectCat(cat, role, viewerId)
+  );
   return { cats: await attachMyLikeCount(db, user && user._id, cats), tab, sort };
 }
 
@@ -56,7 +59,7 @@ async function getCat({ db, user, payload }) {
   if (!cat || cat.deleted || (cat.status !== 'approved' && !isAdmin)) {
     throw new ApiError('NOT_FOUND', 'err.cat.notFound');
   }
-  const projected = projectCat(cat, user && user.role);
+  const projected = projectCat(cat, user && user.role, user && user._id);
   const like = user ? await readLike(db, user._id, cat._id) : null;
   projected.myLikeCount = (like && like.count) || 0;
   return { cat: projected, coverPhotoId: resolveCover(projected.photos, cat.coverPhotoId) };

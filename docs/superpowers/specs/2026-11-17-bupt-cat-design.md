@@ -33,7 +33,7 @@
 - 真实 AI 问答（只留接口，见 §3.7）
 - 多图轮播、评论点赞、消息通知、分享、找回密码
 - 用户搜索、数据导出、多管理员协作编辑
-- 照片审核 UI（字段与开关预留，v1 不启用，见 §3.3）
+- ~~照片审核 UI~~（2026-11-17 已启用，见 §3.3）
 - **机器翻译**：猫名、简介、评论一律保持原文，不做翻译（见 §3.8）
 
 ### 1.4 已知约束
@@ -68,7 +68,8 @@
 | **修改（不含创建）猫的性别** | ❌ | ✅ | ✅ |
 | 删除猫 | ❌ | ✅ | ✅ |
 | 删评论 / 禁言用户 | ❌ | ✅ | ✅ |
-| 审批 | ❌ | ✅ | ✅ |
+| 审批（新提交 / 待审编辑 / 待审照片） | ❌ | ✅ | ✅ |
+| 开启/关闭照片审核、AI 开关 | ❌ | ❌（只读可见） | ✅ |
 | 加 / 解除管理员 | ❌ | ❌ | ✅ |
 | 移交总管理员 | ❌ | ❌ | ✅ |
 | 设置公示联系方式 | ❌ | ✅ | ✅ |
@@ -119,7 +120,10 @@
 - 任意登录用户可给已有猫追加图片，**直接生效**（`status = 'approved'`）。
 - **客户端直传**：`wx.cloud.uploadFile` → fileID → 调 `uploadPhoto` 只做**归属校验与元数据登记**（校验 fileID 前缀属于本环境；不接受任意字符串）。
 - **压缩**：`wx.compressImage` 的 quality 从 80 起每次 -10 重试，至 ≤150KB 或 3 次失败；失败给可读提示，不静默。
-- **审核开关（预留，不启用）**：`config.photoReviewRequired` 默认 `false`。为 `true` 时新图 `status='pending'`，仅上传者与管理员可见。**v1 不提供审核 UI**，开关保持 false；未来加 `approvePhoto` 即可，不改表结构。
+- **审核开关（已启用）**：`config.photoReviewRequired` 为 `true` 时新图 `status='pending'`，仅上传者与管理员可见（上传者本人能看到自己的待审图并带「待审」角标，其他人看不到）。
+  - 开关**仅 owner 可改**；admin 在「用户管理 → 功能开关」只读可见（点击提示「仅创建者可修改」）。
+  - 待审照片进「审核中心 → 待审照片」，审核员可点开看大图后通过（`approvePhoto`，无封面时自动成为封面）或驳回（`rejectPhoto`，直接从档案移除）。任一审员处理完即从共享队列消失，其他审员无需再审。
+- **提交新猫时可选填一张照片**：客户端压缩后直传云存储，`submitCat` 只登记 fileID（不合法/超过 5MB 直接拒）。照片随档案一起审：普通用户提交 → 图 `pending`；管理员提交 → 图 `approved`；**档案审批通过时，该档案的待审照片一并置 `approved` 并补封面**（否则通过后档案会「没有照片」）。
 
 ### 3.4 提交与审批
 
@@ -129,6 +133,12 @@
 - **审批通过用字段合并（`$set`）**，不整体替换；`location` 永远不会出现在 `pendingEdit` 里（普通用户无权填）。
 - **驳回即清空 `pendingEdit`**，写 `rejectReason`；提交者在"我的"看到状态与理由。
 - **列表只返回 `approved`**；待审/驳回只出现在"我的提交"与审批页。
+- **审核中心**（`pages/audit`）分三组：新提交 / 待审编辑 / 待审照片，组标题带数量角标，行内缩略图；**点任一行进「审核详情」页**（`pages/review`）看完整内容再审：
+  - 新提交：完整表单字段（名字/校区/性别/出生年月/简介/性格/地点/绝育/领养/喵星）+ 照片（待审带角标）；
+  - 待审编辑：「待审修改」区做 `旧 → 新` 对比，下面附「当前档案」全文；
+  - 待审照片：大图 + 所属猫 + 上传者。
+  - 通过/驳回为页内二次确认（驳回填原因），不弹系统框，便于自动化验证。
+- **「我的」审核中心右侧红点**显示待审总数（`countPending` = 新提交 + 待审编辑 + 待审照片），审核后随下拉刷新/返回自动更新，全部审完红点消失。通知为应用内红点（微信订阅消息需模板 ID，非本期范围）。
 - **性别**：创建时由提交者填写（**普通用户也可以**，可留空）；创建后只有 admin/owner 能改。服务端**静默剔除**非授权字段（不报错），未填一律写 `null`；前端用 `!cat.sex` 判空；被剔除的字段不在审批页展示。
 
 ### 3.5 登录 / 注册 / 绑定
@@ -244,7 +254,7 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
 
 ### 4.2 前端
 
-- 页面：`index`（列表/纪念墙）、`detail`、`submit`、`audit`、`me`、`users`、`my`、`login`、`credentials`（账号密码）。
+- 页面：`index`（列表/纪念墙）、`detail`、`submit`、`audit`、`me`、`users`、`my`、`login`、`credentials`（账号密码）、`review`（审核详情）。
 - 全局组件：`components/nav-bar`（自定义导航栏 + 语言切换）、`components/cat-card`（列表卡片，列表/纪念墙复用）。
 - 不引第三方框架；design tokens（主色/中性色/圆角/间距/字号）落在 `app.wxss` 变量。
 - 统一 `utils/api.js`（拼 action、带 token）+ `utils/errors.js`（code / msgKey → 文案）+ `utils/i18n.js`（语言与 `t()`）。
@@ -263,7 +273,7 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
 | 账号 | `setCredentials` `changePassword` `deleteAccount` |
 | 猫 | `listCats` `getCat` `submitCat` `updateCat` `deleteCat` |
 | 互动 | `like` `unlike` `addComment` `deleteComment` |
-| 审批 | `listPending` `approve` `reject` `listMySubmissions` |
+| 审批 | `listPending` `countPending` `approve` `reject` `approvePhoto` `rejectPhoto` `listMySubmissions` |
 | 图片 | `uploadPhoto` `setCover` `deletePhoto` |
 | 管理 | `listUsers` `muteUser` `setRole` `transferOwner` `updateContact` |
 | 配置 | `getConfig` `updateConfig`（仅 owner） |
@@ -283,6 +293,7 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
 - `listCats` / `getCat` 对**非 admin** 返回的字段**白名单**：`_id name campus birthYear birthMonth intro photos(仅 approved) coverPhotoId sex isNeutered isAdopted isInCatStar personalityTags likeTotal status createdAt`。
 - **新增任何展示字段，必须同时更新本节白名单**，否则普通用户永远看不到（第 2/4 步会直接挂）。
 - 非 admin 的返回体里**不得出现** `location`、`pendingEdit`、`rejectReason`、`photos[].uploaderId`。
+- **照片可见性**：`approved` 所有人可见；`pending` 仅管理员 + **上传者本人**可见（`projectCat(cat, role, viewerId)`），非上传者的普通用户拿不到别人的待审照片。
 - admin/owner 额外得到 `location`、`pendingEdit`、`rejectReason`。
 - AI 复用同一函数，不另开通道。
 
@@ -383,7 +394,7 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
 |---|---|---|
 | `ownerClaimed` | false | 首个登录者认领后置 true |
 | `ownerOpenid` | null | 认领者 openid（仅审计，不用于判权） |
-| `photoReviewRequired` | false | 传图审核开关（v1 不启用） |
+| `photoReviewRequired` | false | 传图审核开关（仅 owner 可改，admin 只读可见） |
 | `aiEnabled` | false | AI 入口开关 |
 
 只有 owner 能通过 `updateConfig` 修改；其余读取走 `getConfig`（不需要登录）。

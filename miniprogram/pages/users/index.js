@@ -18,6 +18,7 @@ function buildText() {
     adminHint: t('users.adminHint'),
     ownerHint: t('users.ownerHint'),
     configTitle: t('users.configTitle'),
+    ownerOnly: t('config.ownerOnly'),
     photoReview: t('config.photoReview'),
     ai: t('config.ai'),
     saveSuccess: t('users.saveSuccess'),
@@ -165,6 +166,11 @@ Page({
   },
 
   onToggleConfig(e) {
+    // 照片审核/AI 开关仅创建者可改，管理员只读可见
+    if (!this.data.isOwner) {
+      wx.showToast({ title: this.data.txt.ownerOnly, icon: 'none' });
+      return;
+    }
     const field = e.currentTarget.dataset.field;
     const config = this.data.config || {};
     const payload = {};

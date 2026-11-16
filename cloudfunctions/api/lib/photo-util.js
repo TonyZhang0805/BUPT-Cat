@@ -29,4 +29,15 @@ function canSetCover(user) {
   return !!user && isAdmin(user.role);
 }
 
-module.exports = { MAX_PHOTO_BYTES, photoStatus, canDeletePhoto, canSetCover, isValidFileId };
+function randomPhotoId() {
+  return `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+module.exports = {
+  MAX_PHOTO_BYTES,
+  photoStatus,
+  canDeletePhoto,
+  canSetCover,
+  isValidFileId,
+  randomPhotoId,
+};

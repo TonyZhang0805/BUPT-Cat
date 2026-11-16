@@ -4,6 +4,7 @@ const { ApiError } = require('../lib/respond');
 const { isAdmin } = require('../lib/auth');
 const { projectCat } = require('../lib/project');
 const { validateCatFields, canApprove } = require('../lib/cat-edit');
+const { isValidFileId, MAX_PHOTO_BYTES, randomPhotoId } = require('../lib/photo-util');
 
 const CATS = 'cats';
 const MAX_LIMIT = 100;
@@ -17,9 +18,34 @@ async function findCat(db, id) {
   }
 }
 
-async function submitCat({ db, user, payload }) {
+async function submitCat({ db, cloud, user, payload }) {
   const checked = validateCatFields(user.role, 'submitCat', payload);
   if (!checked.ok) throw new ApiError('VALIDATION', checked.errorKey);
+
+  // 选填一张照片：随提交一起进审核（管理员直接提交则立即通过）
+  const now0 = Date.now();
+  const envId = (cloud && cloud.getWXContext && cloud.getWXContext().ENV) || '';
+  const photos = [];
+  let coverPhotoId = null;
+  if (payload.photoFileId) {
+    if (!isValidFileId(payload.photoFileId, envId)) {
+      throw new ApiError('VALIDATION', 'err.photo.invalidFileId');
+    }
+    if (payload.photoSize && Number(payload.photoSize) > MAX_PHOTO_BYTES) {
+      throw new ApiError('VALIDATION', 'err.photo.tooLarge');
+    }
+    const photoStatus = isAdmin(user) ? 'approved' : 'pending';
+    const photo = {
+      photoId: randomPhotoId(),
+      fileId: payload.photoFileId,
+      uploaderId: user._id,
+      uploaderNickname: user.nicknameSet ? user.nickname : null,
+      status: photoStatus,
+      createdAt: now0,
+    };
+    photos.push(photo);
+    if (photoStatus === 'approved') coverPhotoId = photo.photoId;
+  }
 
   const campus = checked.value.campus || 'xitucheng';
   // 同校区同名查重（只与已通过的档案比较）
@@ -37,8 +63,8 @@ async function submitCat({ db, user, payload }) {
     ...checked.value,
     campus,
     intro: checked.value.intro || '',
-    photos: [],
-    coverPhotoId: null,
+    photos,
+    coverPhotoId,
     likeTotal: 0,
     sex: checked.value.sex === undefined ? null : checked.value.sex,
     isNeutered: !!checked.value.isNeutered,
@@ -111,7 +137,34 @@ async function deleteCat({ db, user, payload }) {
   return { deleted: true };
 }
 
-// 待审列表：新建待审 + 待审编辑
+// 把一只猫里的待审照片摊平成审核条目（审核中心「待审照片」分组）
+function flattenPendingPhotos(cats) {
+  const rows = [];
+  cats.forEach((cat) => {
+    (cat.photos || []).forEach((photo) => {
+      if (!photo || photo.status !== 'pending') return;
+      rows.push({
+        catId: cat._id,
+        catName: cat.name,
+        campus: cat.campus,
+        photoId: photo.photoId,
+        fileId: photo.fileId,
+        uploaderNickname: photo.uploaderNickname || null,
+        createdAt: photo.createdAt || 0,
+      });
+    });
+  });
+  return rows.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+function countPendingFrom(cats) {
+  const newCats = cats.filter((c) => c.status === 'pending').length;
+  const edits = cats.filter((c) => c.status === 'approved' && c.pendingEdit).length;
+  const photos = flattenPendingPhotos(cats).length;
+  return { newCats, edits, photos, total: newCats + edits + photos };
+}
+
+// 待审列表：新建待审 + 待审编辑 + 待审照片
 async function listPending({ db, user }) {
   if (!canApprove(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
   const res = await db
@@ -124,9 +177,18 @@ async function listPending({ db, user }) {
   const pendingNew = all.filter((c) => c.status === 'pending');
   const pendingEdits = all.filter((c) => c.status === 'approved' && c.pendingEdit);
   return {
-    pendingNew: pendingNew.map((c) => projectCat(c, user.role)),
-    pendingEdits: pendingEdits.map((c) => projectCat(c, user.role)),
+    pendingNew: pendingNew.map((c) => projectCat(c, user.role, user._id)),
+    pendingEdits: pendingEdits.map((c) => projectCat(c, user.role, user._id)),
+    pendingPhotos: flattenPendingPhotos(all),
+    counts: countPendingFrom(all),
   };
+}
+
+// 审核红点：审核中心入口显示待审总数（新提交 + 待审编辑 + 待审照片）
+async function countPending({ db, user }) {
+  if (!canApprove(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+  const res = await db.collection(CATS).where({ deleted: false }).limit(MAX_LIMIT).get();
+  return countPendingFrom((res && res.data) || []);
 }
 
 async function approve({ db, user, payload }) {
@@ -147,8 +209,17 @@ async function approve({ db, user, payload }) {
   }
 
   if (cat.status === 'pending') {
+    // 提交时带的照片随档案一起过审：否则通过后档案会「没有照片」
+    const photos = (cat.photos || []).map((p) =>
+      p && p.status === 'pending' ? { ...p, status: 'approved' } : p
+    );
+    let coverPhotoId = cat.coverPhotoId || null;
+    if (!coverPhotoId) {
+      const first = photos.filter((p) => p && p.status === 'approved')[0];
+      coverPhotoId = first ? first.photoId : null;
+    }
     await db.collection(CATS).doc(cat._id).update({
-      data: { status: 'approved', rejectReason: null, updatedAt: now },
+      data: { status: 'approved', rejectReason: null, photos, coverPhotoId, updatedAt: now },
     });
     return { approved: true, merged: false };
   }
@@ -177,6 +248,43 @@ async function reject({ db, user, payload }) {
   throw new ApiError('CONFLICT', 'err.audit.nothingPending');
 }
 
+// 照片审核：通过单张待审照片（没有封面时自动设为封面）
+async function approvePhoto({ db, user, payload }) {
+  if (!canApprove(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+  const cat = await findCat(db, payload.catId);
+  if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+
+  const photos = (cat.photos || []).slice();
+  const index = photos.findIndex((p) => p && p.photoId === payload.photoId);
+  if (index < 0) throw new ApiError('NOT_FOUND', 'err.photo.notFound');
+  if (photos[index].status === 'approved') throw new ApiError('CONFLICT', 'err.audit.nothingPending');
+
+  photos[index] = { ...photos[index], status: 'approved' };
+  const coverPhotoId = cat.coverPhotoId || photos[index].photoId;
+  await db.collection(CATS).doc(cat._id).update({
+    data: { photos, coverPhotoId, updatedAt: Date.now() },
+  });
+  return { approved: true, coverPhotoId };
+}
+
+// 照片驳回：直接把这张待审照片从档案里移除（若正好是封面则置空回退）
+async function rejectPhoto({ db, user, payload }) {
+  if (!canApprove(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+  const cat = await findCat(db, payload.catId);
+  if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+
+  const target = (cat.photos || []).filter((p) => p && p.photoId === payload.photoId)[0];
+  if (!target) throw new ApiError('NOT_FOUND', 'err.photo.notFound');
+  if (target.status !== 'pending') throw new ApiError('CONFLICT', 'err.audit.nothingPending');
+
+  const photos = (cat.photos || []).filter((p) => p && p.photoId !== payload.photoId);
+  const coverPhotoId = cat.coverPhotoId === payload.photoId ? null : cat.coverPhotoId || null;
+  await db.collection(CATS).doc(cat._id).update({
+    data: { photos, coverPhotoId, updatedAt: Date.now() },
+  });
+  return { rejected: true };
+}
+
 async function listMySubmissions({ db, user }) {
   const res = await db
     .collection(CATS)
@@ -196,4 +304,15 @@ async function listMySubmissions({ db, user }) {
   return { cats };
 }
 
-module.exports = { submitCat, updateCat, deleteCat, listPending, approve, reject, listMySubmissions };
+module.exports = {
+  submitCat,
+  updateCat,
+  deleteCat,
+  listPending,
+  countPending,
+  approve,
+  reject,
+  approvePhoto,
+  rejectPhoto,
+  listMySubmissions,
+};

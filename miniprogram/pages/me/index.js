@@ -55,12 +55,13 @@ Page({
     busy: false,
     credentialLabel: '', // 「用户名与密码 / 设置用户名密码」随账号状态切换
     confirmingDelete: false,
+    pendingCount: 0, // 审核中心红点：待审总数（新提交 + 待审编辑 + 待审照片）
   },
 
   onShow() {
     this.refreshLang();
     // 保留用户还没保存的昵称/头像，别被后台数据覆盖
-    this.loadMe({ keepDrafts: true });
+    this.loadMe({ keepDrafts: true }).then(() => this.loadPendingCount());
   },
 
   refreshLang() {
@@ -103,6 +104,21 @@ Page({
     } catch (e) {
       if (e && e.code === 'UNAUTHORIZED') clearToken();
       this.setData({ loggedIn: false, user: null });
+    }
+  },
+
+  // 审核中心红点：管理员/创建者才查；从审核页返回时 onShow 会重新拉，数字随审核实时变化
+  async loadPendingCount() {
+    const user = this.data.user;
+    if (!user || (user.role !== 'admin' && user.role !== 'owner')) {
+      this.setData({ pendingCount: 0 });
+      return;
+    }
+    try {
+      const res = await callApi('countPending');
+      this.setData({ pendingCount: (res && res.total) || 0 });
+    } catch (e) {
+      this.setData({ pendingCount: 0 });
     }
   },
 
@@ -266,6 +282,7 @@ Page({
     try {
       this.refreshLang();
       await this.loadMe({ keepDrafts: true });
+      await this.loadPendingCount();
     } finally {
       wx.stopPullDownRefresh();
     }
