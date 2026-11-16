@@ -116,3 +116,11 @@
 - 回归：`node --test` **97/97**（删掉 3 条占位照片相关断言，新增「种子猫不预置照片」断言）、`check-i18n` 236 keys、console 无 error/warn
 
 **待部署**：`seed`/`seed-data` 是云函数代码，需部署后才生效（未部署时若再跑 `seed`，占位照片会重新出现）。
+
+## 云函数部署记录（2026-11-17 04:05）
+
+- 部署 `api`：35 files / 38.1 KB，`cloud_fn_info` 状态 `Active`
+- 首次部署（PR #18 版本）后实跑 `seed` 返回 `VALIDATION err.validation`：`handlers/seed.js` 精简时误删 `const CONFIG`，而 `seed()` 末尾仍写 `config.seededAt` → ReferenceError
+- PR #19 补回常量并新增 `seed()` handler 单测（fake db 跑完整 seed），重新部署后实跑 `seed` 返回 `{cats:10, comments:25}`
+- 部署后核对：10 只种子猫 `photos=[]` / `coverPhotoId=null`、seeded 评论 25 条、`config.seededAt` 已写；owner 自建猫「西特乐」2 张照片与 `isAdmin` 均正常（`deploy-check-detail-empty.jpg`）
+- 部署后顺便验证 PR #16 的标签去重：`updateCat` 传 `['shy','shy','nervous']` → 落库 `['shy','nervous']`
