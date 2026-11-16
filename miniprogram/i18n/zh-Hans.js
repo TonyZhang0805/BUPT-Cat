@@ -208,6 +208,9 @@ module.exports = {
   'photo.tooLarge': '图片不能超过 150KB',
   'photo.deleted': '照片已删除',
   'photo.pendingReview': '照片待审核',
+  'photo.coverBadge': '封面',
+  'photo.pendingBadge': '待审',
+  'photo.deleteConfirm': '删除后不可恢复，确定删除这张照片？',
   'photo.failed': '上传失败，请重试',
 
   // AI（v1 仅保留接口）

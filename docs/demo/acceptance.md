@@ -58,3 +58,13 @@
 - **真机验证**（Task 2b Step 4 / Task 10 Step 4）：模拟器已过，真机需 owner 扫码确认刘海屏/安卓标题不被胶囊遮挡。
 - **`reset` 云端实测**：代码已按「云数据库拒绝空 where 的 remove」修复并通过单测，但为节省人工确认点击，未单独部署；演示 9 步不依赖它（`seed` 幂等可恢复数据）。
 - **集合权限 / 索引**：设计文档要求「所有用户不可读写」+ 索引，需在云开发控制台手点，延后为可选收尾（当前所有读写都走云函数，不受集合规则影响）。
+
+## 缺陷修复记录（owner 真机反馈，2026-11-17）
+
+| # | owner 描述 | 根因 | 修复 | 证据 | 验证方式 |
+|---|-----------|------|------|------|---------|
+| F1 | 详情页没有上传照片入口（无照片的猫） | 照片区块整段被 `wx:if="{{photoUrls.length}}"` 包住，没图连「上传照片」按钮一起不渲染 | 区块常显；空态显示「暂无照片」+ 上传按钮；点封面时无图直接进选图 | `fix-upload-entry2.jpg`、`fix-upload-entry3.jpg` | 模拟器：西特乐（`photos: []`）→ 空态 + 上传按钮；`isAdmin:true` |
+| F2 | 照片格子点不动，不能整屏看大图 | 缩略图只绑了 `bindlongpress`，没有 `bindtap` | 缩略图 `bindtap="onPreviewPhoto"`，按 `data-index` 调 `wx.previewImage`（urls/current 都传对）；封面点击也从封面那张开始预览 | `fix-gallery-preview.png` | 模拟器真实点击第 1 张 → 全屏「1/2」；补丁记录 `previewImage({n:2, idx:0})` |
+| F3 | 找不到「修改封面」的入口 | 「设为封面」藏在长按的 ActionSheet 里，不可发现 | 管理员每张非封面照片下方常显「设为封面」；封面照片左上角「封面」角标；格子改 2 列放大点击区；删除加二次确认 | `fix-gallery-admin.jpg`、`fix-gallery-delete-confirm.png` | 模拟器：点「设为封面」→ 角标移到该张、`coverPhotoId` 变更（验证后已改回原封面）；非管理员 3 列无按钮（`fix-gallery-nonadmin.jpg`）；EN 版 `fix-gallery-en.jpg` |
+
+回归：`node --test` 98/98、`check-i18n` 233 keys OK、模拟器 console 无 error/warn。

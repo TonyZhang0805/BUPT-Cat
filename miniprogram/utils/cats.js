@@ -6,16 +6,22 @@ function approvedPhotos(cat) {
   return ((cat && cat.photos) || []).filter((p) => p && p.status === 'approved');
 }
 
-// 封面 fileId：coverPhotoId（approved）→ 最早 approved → null
-function resolveCoverFileId(cat) {
+// 封面照片对象：coverPhotoId（approved）→ 最早 approved → null
+function resolveCoverPhoto(cat) {
   const approved = approvedPhotos(cat);
   if (!approved.length) return null;
   if (cat.coverPhotoId) {
     const hit = approved.filter((p) => p.photoId === cat.coverPhotoId)[0];
-    if (hit) return hit.fileId;
+    if (hit) return hit;
   }
   const earliest = approved.slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))[0];
-  return earliest ? earliest.fileId : null;
+  return earliest || null;
+}
+
+// 封面 fileId：便于直接给 image 的 src 用
+function resolveCoverFileId(cat) {
+  const cover = resolveCoverPhoto(cat);
+  return cover ? cover.fileId : null;
 }
 
 // 批量换临时 URL；失败的 fileID 不写进结果，调用方回退占位图
@@ -46,4 +52,11 @@ function displayNickname(nickname) {
   return t('nickname.default', { n: m[1] });
 }
 
-module.exports = { PLACEHOLDER, resolveCoverFileId, resolveTempUrls, approvedPhotos, displayNickname };
+module.exports = {
+  PLACEHOLDER,
+  resolveCoverPhoto,
+  resolveCoverFileId,
+  resolveTempUrls,
+  approvedPhotos,
+  displayNickname,
+};
