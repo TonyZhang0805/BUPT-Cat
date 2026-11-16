@@ -320,6 +320,7 @@ module.exports = {
   'err.cat.sexInvalid': '性别不合法',
   'err.cat.tagInvalid': '性格标签不合法',
   'err.audit.reasonRequired': '请填写驳回原因',
+  'err.audit.photoInPendingCat': '这张照片属于待审的新提交，请到「新提交」里和档案一起审核',
   'err.audit.nothingPending': '没有待审核的内容',
   'err.cat.nameTaken': '该校区已有同名猫咪',
   'err.cat.notApproved': '只有已通过的档案可以提交编辑',
