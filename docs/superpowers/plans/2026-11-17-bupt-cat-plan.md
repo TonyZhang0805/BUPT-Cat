@@ -365,7 +365,7 @@ wechatide -c DeepSeek cloud_db_write_struct --appid wxb673807e038d01e3 --env clo
 - [x] **Step 2: 切 EN 走第 9 步**，确认 `i18nMisses.length === 0`
 - [x] **Step 3: 上传体验版** `auto_preview` / `upload --upload-version 1.0.0`，设为体验版
 - [x] **Step 4a: 真机复验**（owner 2026-11-17 02:18 确认真机无异常；预览经 `auto_preview` 推送）
-- [ ] **Step 4b: 录一版备用视频**（**需 owner 手机录屏**，唯一剩余项）
+- [x] **Step 4b: 备用视频——按 owner 决定省略**（2026-11-17 02:22：现场演示为拿小程序直接展示流程，不需要视频）
 - [x] **Step 5: Commit** `chore(demo): 彩排与体验版`
 
 ---
