@@ -150,3 +150,26 @@
   font-size: 26rpx;
   color: var(--color-text-muted, #6f7773);
 }
+
+.entries {
+  padding: 8rpx 32rpx;
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 96rpx;
+  font-size: 28rpx;
+  color: var(--color-text, #1f2421);
+  border-bottom: 1rpx solid #f0f1ee;
+}
+
+.entry:last-child {
+  border-bottom: none;
+}
+
+.arrow {
+  font-size: 34rpx;
+  color: var(--color-text-muted, #6f7773);
+}

@@ -1,0 +1,83 @@
+<view class="page">
+  <nav-bar id="nav" title-key="submit.title" show-back="{{true}}"></nav-bar>
+
+  <view class="card">
+    <view class="field">
+      <text class="label">{{txt.name}} *</text>
+      <input class="input" value="{{form.name}}" data-field="name" bindinput="onInput" maxlength="20" />
+    </view>
+
+    <view class="field">
+      <text class="label">{{txt.campus}}</text>
+      <picker mode="selector" range="{{campusLabels}}" data-field="campusIndex" bindchange="onPicker">
+        <view class="picker">{{campusLabels[form.campusIndex]}}</view>
+      </picker>
+    </view>
+
+    <view class="row">
+      <view class="field half">
+        <text class="label">{{txt.birthYear}}</text>
+        <picker mode="selector" range="{{years}}" data-field="birthYearIndex" bindchange="onPicker">
+          <view class="picker">{{years[form.birthYearIndex]}}</view>
+        </picker>
+      </view>
+      <view class="field half">
+        <text class="label">{{txt.birthMonth}}</text>
+        <picker mode="selector" range="{{months}}" data-field="birthMonthIndex" bindchange="onPicker">
+          <view class="picker">{{months[form.birthMonthIndex]}}</view>
+        </picker>
+      </view>
+    </view>
+
+    <view class="field">
+      <text class="label">{{txt.sex}}</text>
+      <picker mode="selector" range="{{sexLabels}}" data-field="sexIndex" bindchange="onPicker">
+        <view class="picker">{{sexLabels[form.sexIndex]}}</view>
+      </picker>
+      <view class="hint">{{txt.sexHint}}</view>
+    </view>
+
+    <view class="field">
+      <text class="label">{{txt.intro}}</text>
+      <textarea class="textarea" value="{{form.intro}}" data-field="intro" bindinput="onInput" maxlength="500" />
+    </view>
+
+    <view class="field">
+      <text class="label">{{txt.personality}}</text>
+      <view class="chips">
+        <view
+          wx:for="{{txt.tags}}"
+          wx:key="*this"
+          wx:for-index="idx"
+          class="chip"
+          data-key="{{['gentle','nervous','friendly','shy','foodie'][idx]}}"
+          bindtap="onToggleTag"
+        >{{item}}</view>
+      </view>
+    </view>
+
+    <block wx:if="{{isAdmin}}">
+      <view class="field">
+        <text class="label">{{txt.location}}</text>
+        <input class="input" value="{{form.location}}" data-field="location" bindinput="onInput" />
+      </view>
+      <view class="switches">
+        <view class="switch-row" data-field="isNeutered" bindtap="onToggle">
+          <text>{{txt.neutered}}</text>
+          <text class="switch {{form.isNeutered ? 'on' : ''}}">{{form.isNeutered ? '✓' : ''}}</text>
+        </view>
+        <view class="switch-row" data-field="isAdopted" bindtap="onToggle">
+          <text>{{txt.adopted}}</text>
+          <text class="switch {{form.isAdopted ? 'on' : ''}}">{{form.isAdopted ? '✓' : ''}}</text>
+        </view>
+        <view class="switch-row" data-field="isInCatStar" bindtap="onToggle">
+          <text>{{txt.inCatStar}}</text>
+          <text class="switch {{form.isInCatStar ? 'on' : ''}}">{{form.isInCatStar ? '✓' : ''}}</text>
+        </view>
+      </view>
+    </block>
+
+    <button class="btn-primary" bindtap="onSubmit" disabled="{{busy}}">{{txt.submit}}</button>
+    <view class="hint center">{{txt.hint}}</view>
+  </view>
+</view>

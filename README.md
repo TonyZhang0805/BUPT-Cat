@@ -1,15 +1,23 @@
 # BUPT 校园猫
 
-北京邮电大学校园流浪猫档案 + 轻社区。微信小程序 + 微信云开发。
+北京邮电大学校园流浪猫档案 + 轻社区。微信小程序（原生）+ 微信云开发。
 
 - 课程：COMP7506A Smart phone apps development（HKU）Group Project
 - 演示：2026-11-19（最后一节课）
 - 交付：2026-11-30
 - 云开发环境：`cloud1-d1gyl87gyfa4f8a64`
 
-## 当前状态
+## 功能
 
-开发阶段（计划见 `docs/superpowers/plans/`）。设计文档 v1.7 已定稿，按 Task 0→10 推进。
+- **两校区猫列表**：西土城 / 沙河 两个 tab，按赞数或创建时间排序，按名字搜索
+- **猫详情**：封面大图（上传者昵称浮层）、性别图标、出生年月、简介、性格标签、照片墙、点赞（可连点多次）
+- **评论**：登录后评论（≤200 字），作者/管理员可删；管理员可禁言
+- **提交与审批**：普通用户提交新猫 / 编辑已通过档案 → 进入待审；管理员/owner 审批
+- **多用户传图**：任何登录用户可给猫上传照片（≤150KB），管理员设封面 / 删图
+- **纪念墙**：喵星猫灰化封面 + 徽标，详情顶部大图黑白、照片墙彩色
+- **中英双语**：右上角语言胶囊，系统文案全量翻译，用户内容（猫名/简介/评论/昵称）不翻译
+- **权限三级**：`user` < `admin` < `owner`；`location` 仅管理员可见，首个登录者自动成为 owner
+- **AI 问答**：保留接口（`aiAsk` → `AI_NOT_CONFIGURED`），默认不渲染入口
 
 ## 演示账号
 
@@ -22,20 +30,41 @@
 
 ## 怎么跑
 
-1. 用微信开发者工具「导入项目」，选择本目录，AppID 用 `wxb673807e038d01e3`。
-2. 云开发环境 ID 已配在 `miniprogram/envList.js` 与 `miniprogram/app.js`。
-3. 云函数目录 `cloudfunctions/`，部署时右键「上传并部署：云端安装依赖」。
+1. 用微信开发者工具「导入项目」，选择本目录，AppID 用 `wxb673807e038d01e3`（基础库 3.18.0）。
+2. 云环境 ID 已配在 `miniprogram/envList.js` 与 `miniprogram/app.js`。
+3. 云函数 `api`：`wechatide -c DeepSeek cloud_fn_deploy --appid wxb673807e038d01e3 --env cloud1-d1gyl87gyfa4f8a64 --path "<项目绝对路径>/cloudfunctions/api" --remote-npm-install`（或在开发者工具里右键「上传并部署」）。
+4. 首次初始化：登录后以 owner 调 `seed` 灌入 10 只种子猫（含 2 只喵星、1 只 `sex=null`）+ 25 条评论，占位图由云函数上传到云存储。
+5. 重置数据：owner 调 `reset`。
+
+## 验证
+
+```bash
+# 云函数单测（纯逻辑，不需要云环境）
+cd cloudfunctions/api && node --test tests/*.test.js
+
+# 双语词典 / key 引用完整性（CI 同款）
+node scripts/check-i18n.js
+
+# 生成内置图形资源（性别图标 / 占位图）
+python3 scripts/gen-assets.py
+```
+
+彩排清单见 `docs/demo/acceptance.md`（设计文档 §6 的 9 步演示脚本）。
 
 ## 文档
 
-- 设计文档（需求 / 架构 / 数据模型 / 权限 / 验收）：`docs/superpowers/specs/`
+- 设计文档（需求 / 架构 / 数据模型 / 权限 / 验收）：`docs/superpowers/specs/2026-11-17-bupt-cat-design.md`
+- 实施计划：`docs/superpowers/plans/2026-11-17-bupt-cat-plan.md`
+- 环境事实与部署确认行为：`docs/demo/env-notes.md`
+- 批次部署验证证据：`docs/demo/batch-b.md`
 - 项目交接与历史决策：`PROJECT-HANDOFF.md`
 - 协作规范：`CONTRIBUTING.md`
 
 ## 目录
 
 ```
-miniprogram/        小程序前端
-cloudfunctions/     云函数
-docs/               设计文档
+miniprogram/        小程序前端（pages / components / utils / i18n / images）
+cloudfunctions/api  唯一云函数（action 路由 + 白名单投影）
+scripts/            词典校验、图形资源生成
+docs/               设计文档 / 计划 / 演示证据
 ```
