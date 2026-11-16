@@ -126,3 +126,23 @@ test('待审照片：本人可见（带待审），其他人看不到，管理�
   const adminView = projectCat(withPending, 'admin');
   assert.equal(adminView.photos.length, 2);
 });
+
+test('可写字段：普通用户提交新猫可填绝育/领养/喵星，但仍不能填 location；编辑时不能改这些状态位', () => {
+  const submitted = pickWritable('user', 'submitCat', {
+    name: '猫',
+    isNeutered: true,
+    isAdopted: false,
+    isInCatStar: true,
+    location: '3号楼后',
+    likeTotal: 999,
+  });
+  assert.equal(submitted.isNeutered, true);
+  assert.equal(submitted.isAdopted, false);
+  assert.equal(submitted.isInCatStar, true);
+  assert.equal('location' in submitted, false, 'location 仍仅管理员可写');
+  assert.equal('likeTotal' in submitted, false);
+
+  const edited = pickWritable('user', 'updateCat', { name: '猫', isNeutered: true, isInCatStar: true });
+  assert.equal('isNeutered' in edited, false);
+  assert.equal('isInCatStar' in edited, false);
+});

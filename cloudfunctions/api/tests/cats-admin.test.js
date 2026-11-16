@@ -102,3 +102,18 @@ test('submitCat：客户端塞 likeTotal/location 会被丢弃（普通用户）
   assert.equal(db.added[0].location, '');
   assert.equal(db.added[0].status, 'pending');
 });
+
+test('submitCat：普通用户可填绝育/领养/喵星，但不能填 location（服务端剔除）', async () => {
+  const db = fakeDb(null, []);
+  await submitCat({
+    db,
+    user,
+    payload: { name: '状态猫', isNeutered: true, isAdopted: true, isInCatStar: true, location: '3号楼后' },
+  });
+  const doc = db.added[0];
+  assert.equal(doc.isNeutered, true);
+  assert.equal(doc.isAdopted, true);
+  assert.equal(doc.isInCatStar, true);
+  assert.equal(doc.location, '');
+  assert.equal(doc.status, 'pending');
+});

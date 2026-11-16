@@ -30,9 +30,12 @@ const ADMIN_PHOTO_FIELDS = ['uploaderId'];
 const BASE_WRITABLE = ['name', 'campus', 'birthYear', 'birthMonth', 'intro', 'personalityTags'];
 const ADMIN_WRITABLE = ['location', 'isNeutered', 'isAdopted', 'isInCatStar', 'sex'];
 
+// 提交新猫时普通用户也能填的状态位（owner 2026-11-17 要求：提交时即可标记绝育/领养/返回喵星）；
+// location 仍只有管理员能填；已提交后的修改仍按 updateCat 的规则（普通用户只能走 pendingEdit，且不含这些状态位）
+const SUBMIT_USER_WRITABLE = [...BASE_WRITABLE, 'sex', 'isNeutered', 'isAdopted', 'isInCatStar'];
+
 const WRITABLE = {
-  // 提交新猫：普通用户也能填性别；性别之后只有管理员能改
-  submitCat: { user: [...BASE_WRITABLE, 'sex'], admin: [...BASE_WRITABLE, 'sex', ...ADMIN_WRITABLE] },
+  submitCat: { user: SUBMIT_USER_WRITABLE, admin: [...BASE_WRITABLE, 'sex', ...ADMIN_WRITABLE] },
   updateCat: { user: [...BASE_WRITABLE], admin: [...BASE_WRITABLE, ...ADMIN_WRITABLE] },
 };
 
