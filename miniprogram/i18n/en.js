@@ -24,6 +24,7 @@ module.exports = {
   'common.no': 'No',
 
   // Campus & memorial
+  'tab.home': 'Home',
   'tab.xitucheng': 'Xitucheng',
   'tab.shahe': 'Shahe',
   'tab.memorial': 'Memorial',
@@ -162,6 +163,15 @@ module.exports = {
   'login.ownerClaimed': 'You are now the owner',
   'login.wechatUnavailable': 'WeChat login is unavailable',
 
+  'login.or': 'or',
+  'login.passwordLogin': 'Sign in with password',
+  'login.bindHint': 'Link WeChat after signing in for one-tap login',
+  'me.bindWechat': 'Link WeChat',
+  'me.boundWechat': 'WeChat linked',
+  'me.saveSuccess': 'Saved',
+  'me.chooseAvatar': 'Choose avatar',
+  'me.saveProfile': 'Save profile',
+
   // Users (admin)
   'users.title': 'Users',
   'users.setAdmin': 'Make admin',
@@ -193,6 +203,13 @@ module.exports = {
   'ai.reserved': 'Coming soon',
 
   // Errors (code fallbacks, never remove)
+  'err.auth.wechatUnavailable': 'WeChat login is unavailable, please try again later',
+  'err.auth.usernameInvalid': 'Username must be 3–20 letters, digits or underscores',
+  'err.auth.passwordTooWeak': 'Password must be at least 6 characters',
+  'err.auth.usernameTaken': 'That username is already taken',
+  'err.auth.wrongCredentials': 'Incorrect username or password',
+  'err.auth.wechatBound': 'This WeChat account is already linked to another account',
+  'err.user.nicknameInvalid': 'Nickname cannot be empty',
   'err.UNAUTHORIZED': 'Please log in',
   'err.FORBIDDEN': 'You do not have permission',
   'err.NOT_FOUND': 'Not found',

@@ -91,6 +91,7 @@ for (const file of walk(path.join(ROOT, 'miniprogram'), ['.js', '.wxml'])) {
   let m;
   while ((m = T_RE.exec(src))) {
     const key = m[1];
+    if (key.indexOf('${') >= 0) continue; // 动态拼接的 key，静态扫描无法判定
     if (!(key in zh)) fail(`${rel(file)}: t('${key}') 不在 zh-Hans 词典里`);
   }
 }
