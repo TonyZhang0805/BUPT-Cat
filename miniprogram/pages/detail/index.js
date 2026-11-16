@@ -5,6 +5,7 @@ const { PLACEHOLDER, resolveCoverPhoto, resolveTempUrls, displayNickname } = req
 const { tagLabel } = require('../../utils/tags');
 const { preparePhoto } = require('../../utils/image');
 const ROLE_ADMIN = (user) => user && (user.role === 'admin' || user.role === 'owner');
+const MAX_PICK_COUNT = 9; // 微信 chooseMedia 单次最多 9 张
 
 function buildText() {
   return {
@@ -228,37 +229,44 @@ Page({
     }
     const that = this;
     wx.chooseMedia({
-      count: 1,
+      count: MAX_PICK_COUNT,
       mediaType: ['image'],
       sizeType: ['compressed'],
       success(res) {
-        const file = res.tempFiles[0];
-        if (!file) return;
-        wx.showLoading({ title: that.data.txt.uploadPhoto, mask: true });
-        // 先按目标体积压缩（长边 1600 / 质量 80 → 60），再上传
-        preparePhoto(file)
-          .then((photo) =>
-            wx.cloud
-              .uploadFile({
-                cloudPath: `cats/${that.data.id}/${Date.now()}.jpg`,
-                filePath: photo.tempFilePath,
-              })
-              .then((up) =>
-                callApi('uploadPhoto', { catId: that.data.id, fileId: up.fileID, size: photo.size })
-              )
-          )
-          .then(() => {
-            wx.hideLoading();
-            wx.showToast({ title: that.data.txt.uploadSuccess, icon: 'success' });
-            that.loadCat();
-          })
-          .catch((err) => {
-            wx.hideLoading();
-            const key = err && err.code === 'PHOTO_TOO_LARGE' ? 'photo.tooLarge' : keyForError(err);
-            wx.showToast({ title: t(key), icon: 'none' });
-          });
+        const files = (res.tempFiles || []).filter(Boolean).slice(0, MAX_PICK_COUNT);
+        if (!files.length) return;
+        that.uploadPhotos(files);
       },
     });
+  },
+
+  // 逐张「压缩 → 上传 → 登记」：串行执行，避免 9 张图并发压缩/上传把内存和弱网打爆
+  async uploadPhotos(files) {
+    const total = files.length;
+    let ok = 0;
+    let fail = 0;
+    for (let i = 0; i < total; i += 1) {
+      wx.showLoading({ title: `${i + 1}/${total}`, mask: true });
+      try {
+        const photo = await preparePhoto(files[i]);
+        const up = await wx.cloud.uploadFile({
+          cloudPath: `cats/${this.data.id}/${Date.now()}_${i}.jpg`,
+          filePath: photo.tempFilePath,
+        });
+        await callApi('uploadPhoto', { catId: this.data.id, fileId: up.fileID, size: photo.size });
+        ok += 1;
+      } catch (err) {
+        fail += 1;
+        console.warn('[detail] 第 ' + (i + 1) + ' 张上传失败', err);
+      }
+    }
+    wx.hideLoading();
+    if (fail === 0) {
+      wx.showToast({ title: this.data.txt.uploadSuccess, icon: 'success' });
+    } else {
+      wx.showToast({ title: t('photo.uploadPartial', { ok, fail }), icon: 'none' });
+    }
+    if (ok > 0) this.loadCat();
   },
 
   // 显式入口：每张照片下方的「设为封面」（用户反馈长按入口找不到）
