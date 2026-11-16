@@ -242,17 +242,42 @@
   border-bottom: 1rpx solid #f0f1ee;
 }
 
+.comment-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
 .comment-nick {
+  flex: 1;
+  min-width: 0;
   font-size: 24rpx;
   font-weight: 600;
   color: var(--color-primary, #2f6b4f);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+.comment-del {
+  flex-shrink: 0;
+  margin-left: 16rpx;
+  padding: 2rpx 12rpx;
+  font-size: 22rpx;
+  color: var(--color-danger, #b03636);
+  background: rgba(176, 54, 54, 0.08);
+  border-radius: 8rpx;
+}
+
+/* 长评论（尤其是连续英文/无空格长串）必须换行，不能撑出屏幕 */
 .comment-content {
   margin-top: 8rpx;
   font-size: 28rpx;
   line-height: 1.6;
   color: var(--color-text, #1f2421);
+  white-space: pre-wrap;
+  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .empty-comments {

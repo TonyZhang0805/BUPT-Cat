@@ -19,7 +19,8 @@ function buildText() {
     emptyComments: t('comment.empty'),
     noPhotos: t('cat.noPhotos'),
     notFound: t('cat.notFound'),
-    deleteConfirm: t('comment.deleteConfirm'),
+    deleteCommentConfirm: t('comment.deleteConfirm'),
+    deleteCommentTitle: t('comment.deleteTitle'),
     confirm: t('common.confirm'),
     cancel: t('common.cancel'),
     uploadPhoto: t('btn.uploadPhoto'),
@@ -28,6 +29,7 @@ function buildText() {
     pendingBadge: t('photo.pendingBadge'),
     deletePhotoConfirm: t('photo.deleteConfirm'),
     deletePhoto: t('common.delete'),
+    deleteComment: t('common.delete'),
     deletedPhoto: t('photo.deleted'),
     editCat: t('detail.editCat'),
     deleteCat: t('detail.deleteCat'),
@@ -352,12 +354,23 @@ Page({
     }
   },
 
+  // 显式删除按钮：权限由服务端下发的 canDelete 决定
+  // （admin/owner 可删任何人的评论；普通用户只对「自己的评论」收到 canDelete，别人的评论没有按钮）
+  onDeleteCommentTap(e) {
+    this.deleteCommentById(e.currentTarget.dataset.id);
+  },
+
+  // 保留长按入口（与按钮行为一致）
   onLongPressComment(e) {
-    const id = e.currentTarget.dataset.id;
+    this.deleteCommentById(e.currentTarget.dataset.id);
+  },
+
+  deleteCommentById(id) {
     const comment = this.data.comments.filter((c) => c._id === id)[0];
     if (!comment || !comment.canDelete) return;
     wx.showModal({
-      title: this.data.txt.deleteConfirm,
+      title: this.data.txt.deleteCommentTitle,
+      content: this.data.txt.deleteCommentConfirm,
       confirmText: this.data.txt.confirm,
       cancelText: this.data.txt.cancel,
       success: async (res) => {

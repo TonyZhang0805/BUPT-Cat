@@ -244,3 +244,25 @@
 **改动**：`miniprogram/components/cat-card/index.wxss` 中 `.cover` 高度 `320rpx → 480rpx`（宽度仍 100%，`aspectFill` 裁切比例自适应）。纯样式改动，无逻辑影响。
 
 **验证**：模拟器列表页 — 占位封面卡片（`cardcover-480.jpg`）、真实照片卡片（`cardcover-480-photo.jpg`）封面均明显变高，卡片其它信息（名字/日期/状态标签/性格标签/点赞三连）布局不受影响。
+
+### F14 评论：显式删除按钮（按权限显示）+ 超长评论换行
+
+**需求（owner）**
+1. 评论没有删除按钮 → 在每条评论右侧加删除按钮；管理员/总管理员可删任何人的评论，普通用户只能删自己的，别人的评论位置不显示按钮
+2. 超长评论不换行、横向撑出屏幕 → 需要换行
+
+**实现**
+- WXML：评论头部改 `comment-head`（昵称左、删除按钮右），按钮 `wx:if="{{item.canDelete}}"` 控制显隐
+- 权限来源：服务端 `listComments` 的 `projectComment` 只给「可删」的人下发 `canDelete`（admin/owner 全部、普通用户仅自己的），服务端 `deleteComment` 二次校验 → 前端不自己判角色
+- 点击删除 → `wx.showModal` 二次确认（文案「删除评论 / 删除后不可恢复，确定删除这条评论？」）→ `deleteComment` → 列表移除；长按入口保留，走同一删除流程
+- 顺手修掉一个既有 bug：`buildText` 里 `deleteConfirm` 定义了两次（评论文案被「删除猫档案」覆盖），导致删评论弹窗显示错的文案；拆成 `deleteCommentConfirm` / `deleteCommentTitle`（新增 i18n `comment.deleteTitle`）
+- WXSS：`.comment-content` 加 `white-space: pre-wrap; word-break: break-all; overflow-wrap: anywhere;`（连续英文/无空格长串也能断行）；`.comment-nick` 加 `min-width: 0` + 省略号，昵称过长不挤掉删除按钮
+
+**验证**
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| owner 视角 | 4 条评论全部显示删除按钮 | `comment-del-owner.jpg` |
+| 点删除 | 弹出「删除评论 / 删除后不可恢复，确定删除这条评论？」 | `comment-del-confirm.png` |
+| 超长评论 | 连续无空格英文串自动换行，不再横向溢出 | `comment-del-owner.jpg`（第 1 条） |
+| 普通用户视角 | 只有自己的评论有删除按钮（模拟渲染） | `comment-del-normal-user.jpg` |
+| 服务端权限（演示账号 B） | B 看到 1 条可删（自己的）+ 3 条别人的无 canDelete；删别人的 → `FORBIDDEN`；删自己的 → 成功（已清理测试评论） | 运行时断言 |

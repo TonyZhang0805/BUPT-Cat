@@ -80,7 +80,8 @@ module.exports = {
   'comment.empty': 'No comments yet',
   'comment.tooLong': 'Comments are limited to 200 characters',
   'comment.delete': 'Delete comment',
-  'comment.deleteConfirm': 'Delete this comment?',
+  'comment.deleteConfirm': 'This cannot be undone. Delete this comment?',
+  'comment.deleteTitle': 'Delete comment',
   'comment.muted': 'You are muted and cannot comment',
 
   // Buttons
