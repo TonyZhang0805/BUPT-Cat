@@ -140,6 +140,8 @@
   - 通过/驳回为页内二次确认（驳回填原因），不弹系统框，便于自动化验证。
 - **「我的」审核中心右侧红点**显示待审总数（`countPending` = 新提交 + 待审编辑 + 待审照片），审核后随下拉刷新/返回自动更新，全部审完红点消失。通知为应用内红点（微信订阅消息需模板 ID，非本期范围）。
 - **性别**：创建时由提交者填写（**普通用户也可以**，可留空）；创建后只有 admin/owner 能改。服务端**静默剔除**非授权字段（不报错），未填一律写 `null`；前端用 `!cat.sex` 判空；被剔除的字段不在审批页展示。
+- **状态位（2026-11-17 owner 调整）**：提交新猫时**普通用户也能直接填**「是否绝育 / 是否领养 / 返回喵星」（提交表单里就是可点开关）；提交后这些状态位仍只有 admin/owner 能改（普通用户的编辑只走 `pendingEdit` 且不含这三位）。`location` 仍仅管理员可填。
+- **出生年月选填（所有角色）**：年/月两个选择器都有「不确定」选项（新建时默认「不确定」）；不填就写 `null`，详情页/卡片不显示出生行。服务端允许 `birthYear/birthMonth = null`；只有填了才做范围校验。
 
 ### 3.5 登录 / 注册 / 绑定
 
@@ -301,8 +303,8 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
 
 | 角色 / action | 允许写入 |
 |---|---|
-| 普通用户 `submitCat` | `name campus birthYear birthMonth intro personalityTags sex` |
-| 普通用户 `updateCat` | `name campus birthYear birthMonth intro personalityTags`（`sex` 剔除） |
+| 普通用户 `submitCat` | `name campus birthYear birthMonth intro personalityTags sex isNeutered isAdopted isInCatStar`（`location` 仍剔除） |
+| 普通用户 `updateCat` | `name campus birthYear birthMonth intro personalityTags`（`sex` 与三个状态位剔除） |
 | admin / owner | 上述 + `sex location isNeutered isAdopted isInCatStar` |
 
 `likeTotal` `status` `photos` `coverPhotoId` `deleted` `submittedBy` **永远不接受客户端传入**。

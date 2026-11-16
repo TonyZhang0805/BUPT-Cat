@@ -55,3 +55,17 @@ test('canApprove：只有 admin/owner 能审批，且不能审批自己的提交
   assert.equal(canApprove({ role: 'admin' }), true);
   assert.equal(canApprove({ role: 'owner' }), true);
 });
+
+test('validateCatFields：出生年月选填，null 可通过；越界仍拒绝', () => {
+  const unknown = validateCatFields('user', 'submitCat', { name: '未知生日猫', birthYear: null, birthMonth: null });
+  assert.equal(unknown.ok, true);
+  assert.equal(unknown.value.birthYear, null);
+  assert.equal(unknown.value.birthMonth, null);
+
+  const missing = validateCatFields('user', 'submitCat', { name: '没填生日猫' });
+  assert.equal(missing.ok, true);
+  assert.equal('birthYear' in missing.value, false);
+
+  assert.equal(validateCatFields('user', 'submitCat', { name: 'a', birthYear: 1800 }).ok, false);
+  assert.equal(validateCatFields('user', 'submitCat', { name: 'a', birthMonth: 13 }).ok, false);
+});

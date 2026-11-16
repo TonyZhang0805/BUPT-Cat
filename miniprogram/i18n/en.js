@@ -105,6 +105,8 @@ module.exports = {
   'form.name': 'Name',
   'form.campus': 'Campus',
   'form.birth': 'Birth (year/month)',
+  'form.birthUnknown': 'Not sure',
+  'form.birthHint': "Leave it as 'Not sure' if unknown — birth dates are often impossible to tell",
   'form.birthYear': 'Birth year',
   'form.birthMonth': 'Birth month',
   'form.intro': 'About',
