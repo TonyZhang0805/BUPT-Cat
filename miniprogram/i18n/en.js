@@ -320,6 +320,7 @@ module.exports = {
   'err.cat.sexInvalid': 'Invalid sex',
   'err.cat.tagInvalid': 'Invalid personality tag',
   'err.audit.reasonRequired': 'Please give a reason for rejection',
+  'err.audit.photoInPendingCat': 'This photo belongs to a pending submission; review it together with the submission',
   'err.audit.nothingPending': 'Nothing pending review',
   'err.cat.nameTaken': 'A cat with this name already exists on this campus',
   'err.cat.notApproved': 'Only approved profiles can be edited',
