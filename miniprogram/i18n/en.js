@@ -250,6 +250,7 @@ module.exports = {
   'users.saveSuccess': 'Saved',
   'users.transferOwnerConfirm': 'You will become an admin and this cannot be undone. Continue?',
   'users.muted': 'Muted',
+  'users.subWechat': 'WeChat',
   'submit.editTitle': 'Edit profile',
   'err.UNAUTHORIZED': 'Please log in',
   'err.FORBIDDEN': 'You do not have permission',

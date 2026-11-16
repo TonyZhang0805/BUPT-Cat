@@ -23,6 +23,7 @@ function buildText() {
     saveSuccess: t('users.saveSuccess'),
     reason: t('common.reason'),
     none: t('common.none'),
+    subWechat: t('users.subWechat'),
   };
 }
 
@@ -54,6 +55,7 @@ Page({
       ...u,
       roleLabel: t(ROLE_KEYS[u.role] || ROLE_KEYS.user),
       mutedLabel: u.mutedUntil && u.mutedUntil > Date.now() ? t('users.muted') : '',
+      actionable: u._id !== me._id && u.role !== 'owner',
     }));
     this.setData({ users });
   },

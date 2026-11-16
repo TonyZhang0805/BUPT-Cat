@@ -250,6 +250,7 @@ module.exports = {
   'users.saveSuccess': '已保存',
   'users.transferOwnerConfirm': '移交后你将变为管理员，且不可撤销，确定？',
   'users.muted': '已禁言',
+  'users.subWechat': '微信',
   'submit.editTitle': '编辑档案',
   'err.UNAUTHORIZED': '请先登录',
   'err.FORBIDDEN': '没有权限',
