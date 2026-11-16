@@ -1,6 +1,7 @@
 'use strict';
 
-const MAX_PHOTO_BYTES = 150 * 1024;
+// 客户端会把图压到 ~400KB 再传；这里是兜底硬上限（owner 允许放宽到 5MB）
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
 function isAdmin(role) {
   return role === 'admin' || role === 'owner';

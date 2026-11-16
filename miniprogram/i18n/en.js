@@ -208,7 +208,7 @@ module.exports = {
 
   // Photos
   'photo.uploadSuccess': 'Uploaded',
-  'photo.tooLarge': 'Images must be under 150KB',
+  'photo.tooLarge': 'Photo is still over 5MB after compression. Try another one or crop it.',
   'photo.deleted': 'Photo deleted',
   'photo.pendingReview': 'Photo awaiting review',
   'photo.coverBadge': 'Cover',
@@ -272,7 +272,7 @@ module.exports = {
   'err.cat.notFound': 'Cat not found',
   'err.comment.notFound': 'Comment not found',
   'err.user.notFound': 'User not found',
-  'err.photo.tooLarge': 'Images must be under 150KB',
+  'err.photo.tooLarge': 'Photo is still over 5MB after compression. Try another one or crop it.',
   'err.photo.notFound': 'Photo not found',
   'err.network': 'Network error, please try again',
 };

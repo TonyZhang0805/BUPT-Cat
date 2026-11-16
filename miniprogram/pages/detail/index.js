@@ -3,6 +3,7 @@ const { callApi, getToken } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
 const { PLACEHOLDER, resolveCoverPhoto, resolveTempUrls, displayNickname } = require('../../utils/cats');
 const { tagLabel } = require('../../utils/tags');
+const { preparePhoto } = require('../../utils/image');
 const ROLE_ADMIN = (user) => user && (user.role === 'admin' || user.role === 'owner');
 
 function buildText() {
@@ -233,18 +234,18 @@ Page({
       success(res) {
         const file = res.tempFiles[0];
         if (!file) return;
-        if (file.size > 150 * 1024) {
-          wx.showToast({ title: that.data.txt.tooLarge, icon: 'none' });
-          return;
-        }
         wx.showLoading({ title: that.data.txt.uploadPhoto, mask: true });
-        wx.cloud
-          .uploadFile({
-            cloudPath: `cats/${that.data.id}/${Date.now()}.jpg`,
-            filePath: file.tempFilePath,
-          })
-          .then((up) =>
-            callApi('uploadPhoto', { catId: that.data.id, fileId: up.fileID, size: file.size })
+        // 先按目标体积压缩（长边 1600 / 质量 80 → 60），再上传
+        preparePhoto(file)
+          .then((photo) =>
+            wx.cloud
+              .uploadFile({
+                cloudPath: `cats/${that.data.id}/${Date.now()}.jpg`,
+                filePath: photo.tempFilePath,
+              })
+              .then((up) =>
+                callApi('uploadPhoto', { catId: that.data.id, fileId: up.fileID, size: photo.size })
+              )
           )
           .then(() => {
             wx.hideLoading();
@@ -253,7 +254,8 @@ Page({
           })
           .catch((err) => {
             wx.hideLoading();
-            wx.showToast({ title: t(keyForError(err)), icon: 'none' });
+            const key = err && err.code === 'PHOTO_TOO_LARGE' ? 'photo.tooLarge' : keyForError(err);
+            wx.showToast({ title: t(key), icon: 'none' });
           });
       },
     });

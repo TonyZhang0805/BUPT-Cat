@@ -27,6 +27,6 @@ test('canSetCover：只有 admin/owner 能设封面', () => {
   assert.equal(canSetCover({ role: 'owner' }), true);
 });
 
-test('图片大小上限 150KB', () => {
-  assert.equal(MAX_PHOTO_BYTES, 150 * 1024);
+test('图片大小兜底上限 5MB（客户端压缩到 ~400KB，服务端放宽兜底）', () => {
+  assert.equal(MAX_PHOTO_BYTES, 5 * 1024 * 1024);
 });
