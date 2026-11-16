@@ -53,4 +53,12 @@ Page({
     const id = e.currentTarget.dataset.id;
     wx.navigateTo({ url: `/pages/detail/index?id=${id}` });
   },
+  // 下拉刷新：重新拉我的投稿列表
+  async onPullDownRefresh() {
+    try {
+      await this.load();
+    } finally {
+      wx.stopPullDownRefresh();
+    }
+  },
 });

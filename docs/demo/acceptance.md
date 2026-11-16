@@ -266,3 +266,32 @@
 | 超长评论 | 连续无空格英文串自动换行，不再横向溢出 | `comment-del-owner.jpg`（第 1 条） |
 | 普通用户视角 | 只有自己的评论有删除按钮（模拟渲染） | `comment-del-normal-user.jpg` |
 | 服务端权限（演示账号 B） | B 看到 1 条可删（自己的）+ 3 条别人的无 canDelete；删别人的 → `FORBIDDEN`；删自己的 → 成功（已清理测试评论） | 运行时断言 |
+
+### F15 全页面下拉刷新
+
+**需求**：滑到最顶端后再下拉能自动刷新，**所有页面**都要有。
+
+**实现**
+- 8 个页面的 `index.json` 全部开启 `enablePullDownRefresh: true`，并设 `backgroundTextStyle: "dark"`（浅色底上刷新点才看得见；`app.json` 的 window 同步改为 dark）
+- 每个页面实现 `onPullDownRefresh()`，刷新自己的数据源，结束统一 `wx.stopPullDownRefresh()`：
+
+| 页面 | 下拉刷新做的事 |
+|---|---|
+| `pages/index` 首页 | 重新拉当前 tab 列表（保留搜索词/排序） |
+| `pages/detail` 详情 | 重新拉猫咪详情 + 评论（含补身份） |
+| `pages/me` 我的 | 重新拉个人信息 |
+| `pages/users` 用户管理 | 重新拉用户列表与配置 |
+| `pages/audit` 审核队列 | 重新拉待审列表 |
+| `pages/my` 我的投稿 | 重新拉投稿列表 |
+| `pages/submit` 添加/编辑 | 编辑模式重新拉档案；新建模式无数据可刷，直接收起动画（不清空已填内容） |
+| `pages/login` 登录 | 无数据可刷，直接收起动画 |
+
+**验证（模拟器，原生 `wx.startPullDownRefresh` 触发）**
+| 场景 | 结果 |
+|---|---|
+| 首页：先外部把三花赞数 12→13，页面仍是 12，下拉后 | 页面变为 **13**（确实重新请求） |
+| 详情页：先外部把赞数 13→14，页面仍是 13，下拉后 | 页面变为 **14** |
+| 其余 6 个页面逐个触发下拉 | `startPullDownRefresh:ok`、`typeof onPullDownRefresh === 'function'`、console 无 error/warn |
+| 测试用点赞 | 已取消，三花恢复种子值 12 |
+
+截图：`pulldown-index.jpg`（下拉状态）。

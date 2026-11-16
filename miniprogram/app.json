@@ -11,7 +11,7 @@
   ],
   "window": {
     "backgroundColor": "#F4F5F3",
-    "backgroundTextStyle": "light",
+    "backgroundTextStyle": "dark",
     "navigationStyle": "custom",
     "navigationBarBackgroundColor": "#F4F5F3",
     "navigationBarTitleText": "校园猫",
