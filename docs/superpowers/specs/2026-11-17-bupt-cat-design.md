@@ -1,10 +1,10 @@
-# BUPT 校园猫 · 设计文档 v1.3
+# BUPT 校园猫 · 设计文档 v1.5
 
 | | |
 |---|---|
 | 状态 | **待 owner 批准**（批准后需求冻结） |
 | 日期 | 2026-11-17 |
-| 变更 | v1.1 采纳独立审核 12 条；v1.2 新增双语；v1.3 第二轮审核 8 条（见 §8） |
+| 变更 | v1.1 审核 12 条；v1.2 双语；v1.3 审核 8 条；v1.4 性别；v1.5 性别审核 6 条（见 §8） |
 | 范围 | COMP7506 Group Project：演示 2026-11-19，交付 2026-11-30 |
 | 配套 | `PROJECT-HANDOFF.md`（历史决策与工时）、`CONTRIBUTING.md`（协作规范） |
 
@@ -64,6 +64,7 @@
 | 评论 | ✅（未禁言） | ✅ | ✅ |
 | 提交新猫 | ✅ → 待审 | ✅ 直接生效 | ✅ |
 | 编辑猫信息 | ✅ → 待审 | ✅ 直接生效 | ✅ |
+| **修改（不含创建）猫的性别** | ❌ | ✅ | ✅ |
 | 删除猫 | ❌ | ✅ | ✅ |
 | 删评论 / 禁言用户 | ❌ | ✅ | ✅ |
 | 审批 | ❌ | ✅ | ✅ |
@@ -93,7 +94,9 @@
 - **校区 tab**：西土城 / 沙河 / 纪念墙。纪念墙只放 `isInCatStar = true` 且 `deleted = false`。
 - **搜索**：当前 tab 内按名字模糊匹配，边输边筛，**前端过滤**（数据量 ≤ 几十条）。
 - **排序**：切换"赞最多 / 最新"，默认赞最多；同分按 `createdAt` 降序。
-- **卡片**：封面 + 名字 + 点赞数 + 出生年月 + 绝育状态 + 领养状态 +（喵星灰标签）。
+- **卡片**：封面 + 名字 + 点赞数 + 出生年月 + **性别图标** + 绝育状态 + 领养状态 +（喵星灰标签）。
+  - 性别用 **♂ / ♀ 图标，只有图标没有文字**；`sex = null`（未识别）时**不显示**任何性别元素（不占位）。
+  - 图标用内置 **PNG**（`assets/sex-male.png` / `sex-female.png`，48×48，@3x），尺寸进 design tokens；**不用 Unicode 字符**（部分机型会渲染成彩色 emoji 或方框）。
   - `isInCatStar = true`：封面 `filter: grayscale(1)`，显示灰色"返回喵星"标签，**不显示"待领养"**。
   - 封面**底部**半透明浮层显示拍摄者昵称；`uploaderNickname` 为 null 时**整个浮层不渲染**。
 - 空态：无猫 → "这个校区还没有猫，去提交第一只吧"。
@@ -101,7 +104,7 @@
 ### 3.2 详情页
 
 - **顶部大图** = 封面（与卡片同一张），带昵称浮层；喵星猫这张变黑白。
-- **卡片上的全部字段**都要在详情页出现，另加**性格标签**（标签只在详情页显示，卡片不显示）。
+- **卡片上的全部字段**都要在详情页出现（含性别图标），另加**性格标签**（标签只在详情页显示，卡片不显示）。
 - 简介、活动地点（仅 admin/owner）、评论列表、评论输入框。
 - **照片墙**：网格展示 `photos` 中 `status = approved` 的图，**彩色**，不受黑白影响。
 - **喵星猫**：不显示"待领养"；点赞按钮置灰，点击提示"它已经回喵星了"。
@@ -122,6 +125,7 @@
 - **审批通过用字段合并（`$set`）**，不整体替换；`location` 永远不会出现在 `pendingEdit` 里（普通用户无权填）。
 - **驳回即清空 `pendingEdit`**，写 `rejectReason`；提交者在"我的"看到状态与理由。
 - **列表只返回 `approved`**；待审/驳回只出现在"我的提交"与审批页。
+- **性别**：创建时由提交者填写（**普通用户也可以**，可留空）；创建后只有 admin/owner 能改。服务端**静默剔除**非授权字段（不报错），未填一律写 `null`；前端用 `!cat.sex` 判空；被剔除的字段不在审批页展示。
 
 ### 3.5 登录 / 注册 / 绑定
 
@@ -157,6 +161,7 @@
 | 界面文案（tab、按钮、标题、空态、placeholder、错误提示） | 翻译。`i18n/zh-Hans.js` + `i18n/en.js` 两份 key-value，`utils/i18n.js` 提供 `t(key)` |
 | 系统标签（已绝育 / 待领养 / 返回喵星）、校区名 | 翻译。`xitucheng` → 西土城 / Xitucheng |
 | 性格标签 | **存枚举 key**（`gentle` `nervous` `friendly` `shy` `foodie`），显示时按语言映射；不存中文 |
+| 性别图标（PNG） | 纯图形，**无需翻译** |
 | 猫名、简介、评论、用户昵称 | **不翻译，原样显示**（用户生成内容） |
 
 **切换入口**：全局自定义导航栏组件 `components/nav-bar`，右上角「中 / EN」小胶囊，位于微信胶囊按钮**左侧**。`app.json` 全局 `"navigationStyle": "custom"`，各页统一用该组件。
@@ -249,10 +254,21 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
 
 ### 4.5 数据裁剪（白名单投影）
 
-- `listCats` / `getCat` 对**非 admin** 返回的字段**白名单**：`_id name campus birthYear birthMonth intro photos(仅 approved) coverPhotoId isNeutered isAdopted isInCatStar personalityTags likeTotal status createdAt`。
+- `listCats` / `getCat` 对**非 admin** 返回的字段**白名单**：`_id name campus birthYear birthMonth intro photos(仅 approved) coverPhotoId sex isNeutered isAdopted isInCatStar personalityTags likeTotal status createdAt`。
+- **新增任何展示字段，必须同时更新本节白名单**，否则普通用户永远看不到（第 2/4 步会直接挂）。
 - 非 admin 的返回体里**不得出现** `location`、`pendingEdit`、`rejectReason`、`photos[].uploaderId`。
 - admin/owner 额外得到 `location`、`pendingEdit`、`rejectReason`。
 - AI 复用同一函数，不另开通道。
+
+**可写字段白名单（服务端强制，`submitCat` / `updateCat` 共用同一份）**：
+
+| 角色 / action | 允许写入 |
+|---|---|
+| 普通用户 `submitCat` | `name campus birthYear birthMonth intro personalityTags sex` |
+| 普通用户 `updateCat` | `name campus birthYear birthMonth intro personalityTags`（`sex` 剔除） |
+| admin / owner | 上述 + `sex location isNeutered isAdopted isInCatStar` |
+
+`likeTotal` `status` `photos` `coverPhotoId` `deleted` `submittedBy` **永远不接受客户端传入**。
 
 ### 4.6 图片与删除语义
 
@@ -294,6 +310,7 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
 | `photos` | `Photo[]` | 见 5.3 |
 | `coverPhotoId` | string \| null | 管理员指定；空则取最早 approved |
 | `isNeutered` / `isAdopted` / `isInCatStar` | boolean | 三个独立布尔 |
+| `sex` | `'male' \| 'female' \| null` | ♂ / ♀ 图标；`null` = 未识别，不显示 |
 | `personalityTags` | string[] | **枚举 key**（`gentle` 等），按语言映射显示 |
 | `location` | string | **仅 admin/owner 可写、可读** |
 | `likeTotal` | number | 冗余计数，列表排序用 |
@@ -360,14 +377,14 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
 
 ## 6. 验收：9 步演示脚本
 
-前置：`seed` 灌入西土城 5 只、沙河 5 只（其中 2 只 `isInCatStar=true`），每只 2–3 条评论、`likeTotal` 已知。
+前置：`seed` 灌入西土城 5 只、沙河 5 只（其中 2 只 `isInCatStar=true`），每只 2–3 条评论、`likeTotal` 已知。**9 只填 `sex`，沙河留 1 只 `sex=null`** 专门验"不显示也不占位"。
 
 | # | 操作 | 通过判据 |
 |---|---|---|
 | 1 | 打开小程序 | 静默微信登录，直接进列表，无登录页 |
-| 2 | 切西土城 / 沙河 | 西土城 5 张卡、沙河 5 张；每张含名/赞数/出生年月/绝育/领养 |
+| 2 | 切西土城 / 沙河 | 西土城 5 张、沙河 5 张；9 张有性别图标，沙河 `sex=null` 那张**无图标且不占位**；每张含名/赞数/出生年月/绝育/领养 |
 | 3 | 搜索"橘" | 列表只剩名字含"橘"的猫（seed 里需有 ≥1 只） |
-| 4 | 进详情 | 卡片字段全在 + 简介 + 评论 + 照片墙（彩色） |
+| 4 | 进详情 | 卡片字段全在（含性别图标）+ 简介 + 评论 + 照片墙（彩色） |
 | 5 | 切管理员看同一只猫 | 普通用户 `getCat` 返回体**不含 `location` 字段**（控制台打印为证）；管理员返回体含 `location` |
 | 6 | 连点 3 次赞 | `likeTotal` 从 N → N+3；重进详情仍是 N+3 |
 | 7 | 普通用户提交新猫 → 管理员审批 | 列表出现新猫；"我的"里状态从待审变通过 |
@@ -394,7 +411,7 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
 
 | 口径 | 估算 | 说明 |
 |---|---|---|
-| **可演示 v1**（9 步能走完，含双语） | **≈16h** | 不含移交、禁言、照片审核 |
+| **可演示 v1**（9 步能走完，含双语） | **≈16.5h** | 不含移交、禁言、照片审核；性别 +0.3h |
 | 完整（含移交、禁言、全量词典） | ≈26h | 原 handoff 23h + 新增 3h |
 | 可用工时 | ≈22h | 11/17 10h + 11/18 10h + 11/19 上午 2h |
 
@@ -415,6 +432,10 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
 ---
 
 ## 8. 变更记录
+
+**v1.5（2026-11-17）** 性别字段第三轮审核修正：`sex` 补进 §4.5 非 admin 白名单；矩阵改为"修改（不含创建）"；新增**服务端可写字段白名单**（堵住客户端塞 `location`/`sex` 的路径）；seed 留 1 只 `sex=null`；图标定为 PNG 而非 Unicode；剔除规则与判空写法写死。
+
+**v1.4（2026-11-17）** 新增性别的 ♂ / ♀ 图标：`cats.sex` 字段、卡片与详情展示、创建时可填可不填、**仅 admin/owner 可改**（普通用户 `pendingEdit` 剔除该字段）、无需翻译。
 
 **v1.3（2026-11-17）** 第二轮审核后修正：
 
