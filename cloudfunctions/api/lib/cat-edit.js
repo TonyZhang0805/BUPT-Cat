@@ -61,10 +61,13 @@ function validateCatFields(role, action, payload) {
 
   if (raw.personalityTags !== undefined) {
     if (!Array.isArray(raw.personalityTags)) return { ok: false, errorKey: 'err.validation' };
+    // 标签上限跟随注册表长度（TAG_KEYS），加标签时只需扩枚举，不用改这里
+    const picked = [];
     for (const tag of raw.personalityTags) {
       if (TAG_KEYS.indexOf(tag) < 0) return { ok: false, errorKey: 'err.cat.tagInvalid' };
+      if (picked.indexOf(tag) < 0) picked.push(tag);
     }
-    value.personalityTags = raw.personalityTags.slice(0, 5);
+    value.personalityTags = picked.slice(0, TAG_KEYS.length);
   }
 
   for (const key of ['location', 'isNeutered', 'isAdopted', 'isInCatStar']) {
