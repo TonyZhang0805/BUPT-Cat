@@ -107,6 +107,11 @@
   border-radius: 8rpx;
 }
 
+.chip-muted {
+  color: var(--color-text-muted, #6f7773);
+  background: #f0f1ee;
+}
+
 .chip-warn {
   color: var(--color-warn, #b4762e);
   background: var(--color-warn-soft, #f6ecdd);

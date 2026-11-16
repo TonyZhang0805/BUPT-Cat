@@ -2,6 +2,7 @@ const { t } = require('../../utils/i18n');
 const { callApi, getToken, setToken } = require('../../utils/api');
 const { updateTabBar } = require('../../utils/tabbar');
 const { PLACEHOLDER, resolveCoverFileId, resolveTempUrls, displayNickname } = require('../../utils/cats');
+const { tagLabel } = require('../../utils/tags');
 
 const TABS = ['xitucheng', 'shahe', 'memorial'];
 const TAB_KEYS = { xitucheng: 'tab.xitucheng', shahe: 'tab.shahe', memorial: 'tab.memorial' };
@@ -10,7 +11,9 @@ function buildLabels() {
   return {
     inCatStar: t('cat.inCatStar'),
     neutered: t('cat.neutered'),
+    notNeutered: t('cat.notNeutered'),
     adopted: t('cat.adopted'),
+    notAdopted: t('cat.notAdopted'),
     like: t('cat.likes', { n: 0 }),
   };
 }
@@ -39,6 +42,7 @@ function decorate(cats, urlMap) {
       birthLabel:
         cat.birthYear && cat.birthMonth ? t('cat.birth', { y: cat.birthYear, m: cat.birthMonth }) : '',
       likeLabel: t('cat.likes', { n: cat.likeTotal || 0 }),
+      tagLabels: (cat.personalityTags || []).map((key) => tagLabel(key)),
     };
   });
 }

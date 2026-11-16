@@ -108,6 +108,17 @@
   border-radius: 8rpx;
 }
 
+.tag-personal {
+  color: var(--color-primary, #2f6b4f);
+  background: #ffffff;
+  border: 1rpx solid #cfe0d6;
+}
+
+.tag-muted {
+  color: var(--color-text-muted, #6f7773);
+  background: #f0f1ee;
+}
+
 .tag-adopt {
   color: var(--color-warn, #b4762e);
   background: var(--color-warn-soft, #f6ecdd);
