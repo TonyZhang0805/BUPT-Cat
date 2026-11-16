@@ -51,6 +51,10 @@
         <text>{{txt.mySubmissions}}</text>
         <text class="arrow">›</text>
       </view>
+      <view class="entry" wx:if="{{user.role === 'owner'}}" data-url="/pages/users/index" bindtap="goPage">
+        <text>{{txt.usersEntry}}</text>
+        <text class="arrow">›</text>
+      </view>
       <view class="entry" wx:if="{{user.role === 'admin' || user.role === 'owner'}}" data-url="/pages/audit/index" bindtap="goPage">
         <text>{{txt.auditEntry}}</text>
         <text class="arrow">›</text>

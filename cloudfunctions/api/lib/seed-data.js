@@ -181,7 +181,7 @@ function makePhoto(catSeed, fileId, owner) {
     photoId: `seed-photo-${catSeed.id}-1`,
     fileId,
     uploaderId: owner._id,
-    uploaderNickname: owner.nickname || null,
+    uploaderNickname: owner.nicknameSet ? owner.nickname : null,
     status: 'approved',
     createdAt: 1700000000000 + catSeed.id * 1000,
   };

@@ -1,0 +1,179 @@
+const { t } = require('../../utils/i18n');
+const { callApi } = require('../../utils/api');
+const { keyForError } = require('../../utils/errors');
+
+const ROLE_KEYS = { user: 'me.role.user', admin: 'me.role.admin', owner: 'me.role.owner' };
+
+function buildText() {
+  return {
+    title: t('users.title'),
+    role: t('me.role'),
+    mute: t('users.mute'),
+    unmute: t('users.unmute'),
+    setAdmin: t('users.setAdmin'),
+    removeAdmin: t('users.removeAdmin'),
+    transferOwner: t('users.transferOwner'),
+    transferConfirm: t('users.transferOwnerConfirm'),
+    empty: t('users.empty'),
+    adminHint: t('users.adminHint'),
+    ownerHint: t('users.ownerHint'),
+    configTitle: t('users.configTitle'),
+    photoReview: t('config.photoReview'),
+    ai: t('config.ai'),
+    saveSuccess: t('users.saveSuccess'),
+    reason: t('common.reason'),
+    none: t('common.none'),
+    subWechat: t('users.subWechat'),
+  };
+}
+
+Page({
+  data: {
+    txt: {},
+    users: [],
+    config: null,
+    myId: '',
+    isOwner: false,
+  },
+
+  onLoad() {
+    this.refreshLang();
+    this.load();
+  },
+
+  refreshLang() {
+    this.setData({ txt: buildText() });
+    this.decorate();
+    const nav = this.selectComponent('#nav');
+    if (nav && nav.refreshLang) nav.refreshLang();
+  },
+
+  decorate() {
+    const me = getApp().globalData.user || {};
+    this.setData({ myId: me._id || '', isOwner: me.role === 'owner' });
+    const users = (this.data.rawUsers || []).map((u) => ({
+      ...u,
+      roleLabel: t(ROLE_KEYS[u.role] || ROLE_KEYS.user),
+      mutedLabel: u.mutedUntil && u.mutedUntil > Date.now() ? t('users.muted') : '',
+      actionable: u._id !== me._id && u.role !== 'owner',
+    }));
+    this.setData({ users });
+  },
+
+  async load() {
+    try {
+      const res = await callApi('listUsers');
+      this.setData({ rawUsers: res.users || [], config: res.config || null });
+      this.decorate();
+    } catch (e) {
+      wx.showToast({ title: t(keyForError(e)), icon: 'none' });
+    }
+  },
+
+  onUserTap(e) {
+    const userId = e.currentTarget.dataset.id;
+    const target = (this.data.users || []).filter((u) => u._id === userId)[0];
+    if (!target) return;
+    const me = getApp().globalData.user || {};
+    if (target._id === me._id) return;
+    if (target.role === 'owner') return;
+
+    const items = [];
+    const actions = [];
+    const muted = target.mutedUntil && target.mutedUntil > Date.now();
+    items.push(muted ? this.data.txt.unmute : this.data.txt.mute);
+    actions.push(muted ? { kind: 'unmute' } : { kind: 'mute' });
+    if (this.data.isOwner) {
+      items.push(target.role === 'admin' ? this.data.txt.removeAdmin : this.data.txt.setAdmin);
+      actions.push({ kind: target.role === 'admin' ? 'removeAdmin' : 'setAdmin' });
+      items.push(this.data.txt.transferOwner);
+      actions.push({ kind: 'transferOwner' });
+    }
+
+    const that = this;
+    wx.showActionSheet({
+      itemList: items,
+      success(res) {
+        that.runAction(actions[res.tapIndex], target);
+      },
+    });
+  },
+
+  async runAction(action, target) {
+    if (!action) return;
+    try {
+      if (action.kind === 'mute') {
+        const days = await this.askDays();
+        if (!days) return;
+        await callApi('muteUser', { userId: target._id, days });
+      } else if (action.kind === 'unmute') {
+        await callApi('muteUser', { userId: target._id, days: 0 });
+      } else if (action.kind === 'setAdmin') {
+        await callApi('setRole', { userId: target._id, role: 'admin' });
+      } else if (action.kind === 'removeAdmin') {
+        await callApi('setRole', { userId: target._id, role: 'user' });
+      } else if (action.kind === 'transferOwner') {
+        const ok = await this.confirm(this.data.txt.transferConfirm);
+        if (!ok) return;
+        await callApi('transferOwner', { userId: target._id });
+        await this.relogin();
+        return;
+      }
+      this.load();
+    } catch (e) {
+      wx.showToast({ title: t(keyForError(e)), icon: 'none' });
+    }
+  },
+
+  askDays() {
+    return new Promise((resolve) => {
+      wx.showModal({
+        title: this.data.txt.mute,
+        editable: true,
+        placeholderText: this.data.txt.muteDays || 'days',
+        success(res) {
+          if (!res.confirm) return resolve(0);
+          const days = parseInt(res.content, 10);
+          resolve(days > 0 ? days : 0);
+        },
+        fail: () => resolve(0),
+      });
+    });
+  },
+
+  confirm(content) {
+    return new Promise((resolve) => {
+      wx.showModal({
+        title: this.data.txt.transferOwner,
+        content,
+        success: (res) => resolve(!!res.confirm),
+        fail: () => resolve(false),
+      });
+    });
+  },
+
+  // 移交后本人角色变化，重新取一次身份
+  async relogin() {
+    try {
+      const { user } = await callApi('getMe');
+      getApp().globalData.user = user;
+    } catch (e) {
+      /* ignore */
+    }
+    this.load();
+    this.decorate();
+  },
+
+  onToggleConfig(e) {
+    const field = e.currentTarget.dataset.field;
+    const config = this.data.config || {};
+    const payload = {};
+    payload[field] = !config[field];
+    callApi('updateConfig', payload)
+      .then(() => {
+        wx.showToast({ title: this.data.txt.saveSuccess, icon: 'success' });
+        this.load();
+      })
+      .catch((err) => wx.showToast({ title: t(keyForError(err)), icon: 'none' }));
+  },
+});

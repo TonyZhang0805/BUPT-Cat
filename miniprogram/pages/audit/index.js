@@ -44,6 +44,10 @@ Page({
 
   refreshLang() {
     this.setData({ txt: buildText() });
+    this.setData({
+      pendingNew: decorate(this.data.pendingNew),
+      pendingEdits: decorate(this.data.pendingEdits),
+    });
     const nav = this.selectComponent('#nav');
     if (nav && nav.refreshLang) nav.refreshLang();
   },

@@ -37,4 +37,13 @@ async function resolveTempUrls(fileIds) {
   return map;
 }
 
-module.exports = { PLACEHOLDER, resolveCoverFileId, resolveTempUrls, approvedPhotos };
+// 系统生成的默认昵称也要翻译（设计 §3.8）
+function displayNickname(nickname) {
+  if (!nickname) return null;
+  const m = /^铲屎官_(\d+)$/.exec(nickname);
+  if (!m) return nickname;
+  const { t } = require('./i18n');
+  return t('nickname.default', { n: m[1] });
+}
+
+module.exports = { PLACEHOLDER, resolveCoverFileId, resolveTempUrls, approvedPhotos, displayNickname };

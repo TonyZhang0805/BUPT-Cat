@@ -19,7 +19,7 @@
 
     <view class="row-tags" wx:if="{{cat.isNeutered || cat.isAdopted}}">
       <text class="tag" wx:if="{{cat.isNeutered}}">{{labels.neutered}}</text>
-      <text class="tag tag-adopt" wx:if="{{cat.isAdopted}}">{{labels.adopted}}</text>
+      <text class="tag tag-adopt" wx:if="{{cat.isAdopted && !cat.isInCatStar}}">{{labels.adopted}}</text>
     </view>
   </view>
 </view>

@@ -21,10 +21,21 @@ async function submitCat({ db, user, payload }) {
   const checked = validateCatFields(user.role, 'submitCat', payload);
   if (!checked.ok) throw new ApiError('VALIDATION', checked.errorKey);
 
+  const campus = checked.value.campus || 'xitucheng';
+  // 同校区同名查重（只与已通过的档案比较）
+  const dup = await db
+    .collection(CATS)
+    .where({ campus, name: checked.value.name, status: 'approved', deleted: false })
+    .limit(1)
+    .get();
+  if (dup && dup.data && dup.data.length) {
+    throw new ApiError('CONFLICT', 'err.cat.nameTaken');
+  }
+
   const now = Date.now();
   const doc = {
     ...checked.value,
-    campus: checked.value.campus || 'xitucheng',
+    campus,
     intro: checked.value.intro || '',
     photos: [],
     coverPhotoId: null,
@@ -35,7 +46,8 @@ async function submitCat({ db, user, payload }) {
     isInCatStar: !!checked.value.isInCatStar,
     location: checked.value.location || '',
     personalityTags: checked.value.personalityTags || [],
-    status: 'pending',
+    // 设计 §2.2：管理员提交直接生效，普通用户进待审
+    status: isAdmin(user) ? 'approved' : 'pending',
     rejectReason: null,
     pendingEdit: null,
     deleted: false,
@@ -54,6 +66,10 @@ async function updateCat({ db, user, payload }) {
   if (cat.submittedBy !== user._id && !isAdmin(user)) {
     throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
   }
+  if (!isAdmin(user) && cat.status !== 'approved') {
+    throw new ApiError('CONFLICT', 'err.cat.notApproved');
+  }
+
   // 局部编辑：与现有字段合并后再校验（否则只改简介会因缺 name 被拒）
   const patch = payload.fields || payload;
   const merged = {
@@ -120,8 +136,10 @@ async function approve({ db, user, payload }) {
 
   const now = Date.now();
   if (cat.pendingEdit) {
-    // 字段已在校验时清洗过，这里只做合并写回
-    const fields = cat.pendingEdit.fields || {};
+    // 纵深防御：合并前再跑一次白名单校验
+    const checked = validateCatFields('user', 'updateCat', cat.pendingEdit.fields || {});
+    if (!checked.ok) throw new ApiError('VALIDATION', checked.errorKey);
+    const fields = checked.value;
     await db.collection(CATS).doc(cat._id).update({
       data: { ...fields, pendingEdit: null, updatedAt: now },
     });
@@ -166,7 +184,15 @@ async function listMySubmissions({ db, user }) {
     .orderBy('createdAt', 'desc')
     .limit(MAX_LIMIT)
     .get();
-  const cats = ((res && res.data) || []).map((c) => projectCat(c, user.role));
+  const cats = ((res && res.data) || []).map((c) => {
+    const projected = projectCat(c, user.role);
+    // 提交者本人可见驳回理由与待审编辑摘要（设计 §3.4）
+    if (c.submittedBy === user._id) {
+      projected.rejectReason = c.rejectReason || null;
+      projected.pendingEdit = c.pendingEdit ? { editAt: c.pendingEdit.editAt, fields: c.pendingEdit.fields } : null;
+    }
+    return projected;
+  });
   return { cats };
 }
 

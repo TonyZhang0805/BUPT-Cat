@@ -1,5 +1,5 @@
 <view class="page">
-  <nav-bar id="nav" title-key="submit.title" show-back="{{true}}"></nav-bar>
+  <nav-bar id="nav" title-key="{{titleKey}}" show-back="{{true}}"></nav-bar>
 
   <view class="card">
     <view class="field">

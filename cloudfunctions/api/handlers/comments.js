@@ -90,8 +90,8 @@ async function muteUser({ db, user, payload }) {
     target = null;
   }
   if (!target) throw new ApiError('NOT_FOUND', 'err.user.notFound');
-  if (target.role === 'owner') throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
-  if (target.role === 'admin' && user.role !== 'owner') throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+  // 设计 §2.3.2：禁言只对普通用户生效
+  if (target.role !== 'user') throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
 
   const days = Number(payload.days) || 0;
   const mutedUntil = days > 0 ? Date.now() + days * 24 * 3600 * 1000 : null;

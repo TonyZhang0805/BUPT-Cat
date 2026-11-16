@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { updateCat, submitCat, approve, deleteCat } = require('../handlers/cats-admin');
 
-function fakeDb(cat) {
+function fakeDb(cat, dupRows) {
   const writes = [];
   const added = [];
   return {
@@ -20,6 +20,21 @@ function fakeDb(cat) {
             async update({ data }) {
               writes.push({ id, data });
               return { stats: { updated: 1 } };
+            },
+          };
+        },
+        where(where) {
+          return {
+            limit() {
+              return {
+                async get() {
+                  // 默认无同名猫；需要查重命中时用 fakeDb(cat, [dup])
+                  const hits = (arguments.length, dupRows || []).filter((row) =>
+                    Object.keys(where).every((k) => row[k] === where[k])
+                  );
+                  return { data: hits };
+                },
+              };
             },
           };
         },
@@ -57,6 +72,20 @@ test('updateCat：改别人的猫 → FORBIDDEN', async () => {
     () => updateCat({ db: fakeDb(cat), user: { _id: 'u9', role: 'user' }, payload: { id: 'c1', fields: { name: 'x' } } }),
     (e) => e.code === 'FORBIDDEN'
   );
+});
+
+test('submitCat：同校区同名 → CONFLICT', async () => {
+  const dup = { name: '橘座', campus: 'xitucheng', status: 'approved', deleted: false };
+  await assert.rejects(
+    () => submitCat({ db: fakeDb(null, [dup]), user, payload: { name: '橘座', campus: 'xitucheng' } }),
+    (e) => e.code === 'CONFLICT' && e.msgKey === 'err.cat.nameTaken'
+  );
+});
+
+test('submitCat：管理员提交直接 approved', async () => {
+  const db = fakeDb(null, []);
+  await submitCat({ db, user: owner, payload: { name: '管理员新猫' } });
+  assert.equal(db.added[0].status, 'approved');
 });
 
 test('submitCat：名字为空 → VALIDATION', async () => {

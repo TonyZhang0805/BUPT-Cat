@@ -1,0 +1,1 @@
+<view class="arrow" hidden="{{!item.actionable}}">x</view>

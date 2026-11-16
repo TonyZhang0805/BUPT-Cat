@@ -73,7 +73,7 @@ Page({
         roleLabel: t(roleKey(user.role)),
       });
     } catch (e) {
-      clearToken();
+      if (e && e.code === 'UNAUTHORIZED') clearToken();
       this.setData({ loggedIn: false, user: null });
     }
   },
@@ -142,7 +142,12 @@ Page({
     clearToken();
     setToken('');
     getApp().globalData.user = null;
+    try {
+      wx.setStorageSync('skipAutoLogin', '1'); // 主动退出后不要再被静默登录拉回去
+    } catch (e) {
+      /* ignore */
+    }
     this.setData({ loggedIn: false, user: null });
-    wx.reLaunch({ url: '/pages/index/index' });
+    wx.reLaunch({ url: '/pages/login/index' });
   },
 });
