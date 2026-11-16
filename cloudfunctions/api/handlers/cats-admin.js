@@ -137,10 +137,13 @@ async function deleteCat({ db, user, payload }) {
   return { deleted: true };
 }
 
-// 把一只猫里的待审照片摊平成审核条目（审核中心「待审照片」分组）
+// 把一只猫里的待审照片摊平成审核条目（审核中心「待审照片」分组）。
+// 注意：只收「已通过档案」的追加照片——新提交档案自带的照片跟着「新提交」一起审，
+// 不再单独出现在待审照片里（否则一次提交会在两个地方各通知一次）。
 function flattenPendingPhotos(cats) {
   const rows = [];
   cats.forEach((cat) => {
+    if (!cat || cat.deleted || cat.status !== 'approved') return;
     (cat.photos || []).forEach((photo) => {
       if (!photo || photo.status !== 'pending') return;
       rows.push({
@@ -253,6 +256,7 @@ async function approvePhoto({ db, user, payload }) {
   if (!canApprove(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
   const cat = await findCat(db, payload.catId);
   if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+  if (cat.status !== 'approved') throw new ApiError('CONFLICT', 'err.audit.photoInPendingCat');
 
   const photos = (cat.photos || []).slice();
   const index = photos.findIndex((p) => p && p.photoId === payload.photoId);
@@ -272,6 +276,7 @@ async function rejectPhoto({ db, user, payload }) {
   if (!canApprove(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
   const cat = await findCat(db, payload.catId);
   if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+  if (cat.status !== 'approved') throw new ApiError('CONFLICT', 'err.audit.photoInPendingCat');
 
   const target = (cat.photos || []).filter((p) => p && p.photoId === payload.photoId)[0];
   if (!target) throw new ApiError('NOT_FOUND', 'err.photo.notFound');
