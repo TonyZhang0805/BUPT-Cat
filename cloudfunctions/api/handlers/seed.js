@@ -7,6 +7,7 @@ const { buildSeedCats, buildSeedComments } = require('../lib/seed-data');
 const CATS = 'cats';
 const COMMENTS = 'comments';
 const LIKES = 'cat_likes';
+const CONFIG = 'config';
 
 // 云数据库单次 remove 有条数上限，循环删
 async function removeWhere(db, collection, where) {
