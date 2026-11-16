@@ -12,6 +12,7 @@ function buildText() {
     nickname: t('me.nickname'),
     nicknamePlaceholder: t('me.nicknamePlaceholder'),
     nicknameHint: t('me.nicknameHint'),
+    unsavedHint: t('me.unsavedHint'),
     role: t('me.role'),
     contact: t('me.contact'),
     loginFirst: t('me.loginFirst'),
@@ -37,13 +38,17 @@ Page({
     user: null,
     roleLabel: '',
     nicknameDraft: '',
-    avatarUrlDraft: '',
+    avatarPreview: '', // 页面展示用（本地临时图 或 云存储临时链接）
+    avatarFileId: '', // 服务端存的 fileID（cloud://...）
+    avatarTempPath: '', // 刚选中、还没上传的头像本地路径
+    dirty: false,
     busy: false,
   },
 
   onShow() {
     this.refreshLang();
-    this.loadMe();
+    // 保留用户还没保存的昵称/头像，别被后台数据覆盖
+    this.loadMe({ keepDrafts: true });
   },
 
   refreshLang() {
@@ -57,7 +62,8 @@ Page({
     updateTabBar();
   },
 
-  async loadMe() {
+  async loadMe(options) {
+    const keepDrafts = !!(options && options.keepDrafts);
     if (!getToken()) {
       this.setData({ loggedIn: false, user: null });
       return;
@@ -65,17 +71,46 @@ Page({
     try {
       const { user } = await callApi('getMe');
       getApp().globalData.user = user;
-      this.setData({
-        loggedIn: true,
-        user,
-        nicknameDraft: user.nickname,
-        avatarUrlDraft: user.avatarUrl,
-        roleLabel: t(roleKey(user.role)),
-      });
+      const dirty = this.data.dirty;
+      // 有未保存修改时只更新账号信息，不动草稿（下拉刷新不会把刚改的昵称/头像弄没）
+      const patch = { loggedIn: true, user, roleLabel: t(roleKey(user.role)) };
+      if (!keepDrafts || !dirty) {
+        patch.nicknameDraft = user.nickname;
+        patch.avatarFileId = user.avatarUrl || '';
+        patch.avatarTempPath = '';
+        patch.avatarPreview = await this.resolveAvatar(user.avatarUrl);
+        patch.dirty = false;
+      }
+      this.setData(patch);
     } catch (e) {
       if (e && e.code === 'UNAUTHORIZED') clearToken();
       this.setData({ loggedIn: false, user: null });
     }
+  },
+
+  // 云存储 fileID 不能直接给 <image>，要换成临时链接；普通网址原样用
+  async resolveAvatar(url) {
+    if (!url) return '';
+    if (url.indexOf('cloud://') !== 0) return url;
+    try {
+      const res = await wx.cloud.getTempFileURL({ fileList: [url] });
+      const item = (res.fileList || [])[0];
+      return item && item.tempFileURL ? item.tempFileURL : '';
+    } catch (e) {
+      return '';
+    }
+  },
+
+  // 头像有变化就上传到云存储，存 fileID（本地临时路径存库重启后必然失效）
+  async uploadAvatar() {
+    const tempPath = this.data.avatarTempPath;
+    if (!tempPath) return this.data.avatarFileId;
+    const userId = (this.data.user && this.data.user._id) || 'me';
+    const up = await wx.cloud.uploadFile({
+      cloudPath: `avatars/${userId}/${Date.now()}.jpg`,
+      filePath: tempPath,
+    });
+    return up.fileID;
   },
 
   goPage(e) {
@@ -88,11 +123,20 @@ Page({
   },
 
   onNicknameInput(e) {
-    this.setData({ nicknameDraft: e.detail.value });
+    const value = e.detail.value;
+    const saved = (this.data.user && this.data.user.nickname) || '';
+    this.setData({
+      nicknameDraft: value,
+      dirty: value !== saved || !!this.data.avatarTempPath,
+    });
   },
 
   onChooseAvatar(e) {
-    this.setData({ avatarUrlDraft: e.detail.avatarUrl });
+    this.setData({
+      avatarTempPath: e.detail.avatarUrl,
+      avatarPreview: e.detail.avatarUrl,
+      dirty: true,
+    });
   },
 
   async onSave() {
@@ -100,10 +144,19 @@ Page({
     this.setData({ busy: true });
     try {
       const payload = { nickname: this.data.nicknameDraft };
-      if (this.data.avatarUrlDraft) payload.avatarUrl = this.data.avatarUrlDraft;
+      if (this.data.avatarTempPath) payload.avatarUrl = await this.uploadAvatar();
       const { user } = await callApi('setProfile', payload);
       getApp().globalData.user = user;
-      this.setData({ user, busy: false, nicknameDraft: user.nickname, roleLabel: t(roleKey(user.role)) });
+      this.setData({
+        user,
+        busy: false,
+        nicknameDraft: user.nickname,
+        avatarFileId: user.avatarUrl || '',
+        avatarTempPath: '',
+        avatarPreview: await this.resolveAvatar(user.avatarUrl),
+        dirty: false,
+        roleLabel: t(roleKey(user.role)),
+      });
       wx.showToast({ title: this.data.txt.saveSuccess, icon: 'success' });
     } catch (e) {
       this.setData({ busy: false });
@@ -150,11 +203,11 @@ Page({
     this.setData({ loggedIn: false, user: null });
     wx.reLaunch({ url: '/pages/login/index' });
   },
-  // 下拉刷新：重新拉一次我的信息
+  // 下拉刷新：刷新账号信息，但保留未保存的昵称/头像修改
   async onPullDownRefresh() {
     try {
       this.refreshLang();
-      await this.loadMe();
+      await this.loadMe({ keepDrafts: true });
     } finally {
       wx.stopPullDownRefresh();
     }
