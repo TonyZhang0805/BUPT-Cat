@@ -28,8 +28,18 @@ function buildText() {
     mySubmissions: t('me.mySubmissionsTitle'),
     auditEntry: t('me.auditEntry'),
     usersEntry: t('me.usersEntry'),
+    deleteAccount: t('me.deleteAccount'),
+    deleteWarn: t('me.deleteWarn'),
+    deleteConfirm: t('me.deleteConfirm'),
+    deleteSuccess: t('me.deleteSuccess'),
+    ownerNoDelete: t('me.ownerNoDelete'),
+    wechatOnlyAvatar: t('me.wechatOnlyAvatar'),
+    cancel: t('btn.cancel'),
   };
 }
+
+const credentialKey = (user) =>
+  user && user.username ? 'me.credentialsEntry' : 'me.setCredentialsEntry';
 
 Page({
   data: {
@@ -43,6 +53,8 @@ Page({
     avatarTempPath: '', // 刚选中、还没上传的头像本地路径
     dirty: false,
     busy: false,
+    credentialLabel: '', // 「用户名与密码 / 设置用户名密码」随账号状态切换
+    confirmingDelete: false,
   },
 
   onShow() {
@@ -56,6 +68,7 @@ Page({
     this.setData({
       txt: buildText(),
       roleLabel: t(roleKey(role)),
+      credentialLabel: t(credentialKey(this.data.user)),
     });
     const nav = this.selectComponent('#nav');
     if (nav && nav.refreshLang) nav.refreshLang();
@@ -73,7 +86,12 @@ Page({
       getApp().globalData.user = user;
       const dirty = this.data.dirty;
       // 有未保存修改时只更新账号信息，不动草稿（下拉刷新不会把刚改的昵称/头像弄没）
-      const patch = { loggedIn: true, user, roleLabel: t(roleKey(user.role)) };
+      const patch = {
+        loggedIn: true,
+        user,
+        roleLabel: t(roleKey(user.role)),
+        credentialLabel: t(credentialKey(user)),
+      };
       if (!keepDrafts || !dirty) {
         patch.nicknameDraft = user.nickname;
         patch.avatarFileId = user.avatarUrl || '';
@@ -120,6 +138,10 @@ Page({
 
   goLogin() {
     wx.navigateTo({ url: '/pages/login/index' });
+  },
+
+  goCredentials() {
+    wx.navigateTo({ url: '/pages/credentials/index' });
   },
 
   onNicknameInput(e) {
@@ -203,6 +225,42 @@ Page({
     this.setData({ loggedIn: false, user: null });
     wx.reLaunch({ url: '/pages/login/index' });
   },
+  // 注销账号：总管理员禁止（服务端也拦），其余账号二次确认后删除
+  onDeleteTap() {
+    if (this.data.user && this.data.user.role === 'owner') {
+      wx.showToast({ title: this.data.txt.ownerNoDelete, icon: 'none' });
+      return;
+    }
+    this.setData({ confirmingDelete: true });
+  },
+
+  onDeleteCancel() {
+    this.setData({ confirmingDelete: false });
+  },
+
+  async onDeleteConfirm() {
+    if (this.data.busy) return;
+    this.setData({ busy: true });
+    try {
+      await callApi('deleteAccount');
+    } catch (e) {
+      this.setData({ busy: false, confirmingDelete: false });
+      wx.showToast({ title: t(keyForError(e)), icon: 'none' });
+      return;
+    }
+    clearToken();
+    setToken('');
+    getApp().globalData.user = null;
+    try {
+      wx.setStorageSync('skipAutoLogin', '1'); // 注销后不要被静默登录立刻重建账号
+    } catch (e) {
+      /* ignore */
+    }
+    this.setData({ busy: false, confirmingDelete: false, loggedIn: false, user: null });
+    wx.showToast({ title: this.data.txt.deleteSuccess, icon: 'success' });
+    wx.reLaunch({ url: '/pages/login/index' });
+  },
+
   // 下拉刷新：刷新账号信息，但保留未保存的昵称/头像修改
   async onPullDownRefresh() {
     try {

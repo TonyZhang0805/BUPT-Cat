@@ -9,6 +9,7 @@ const { createRouter } = require('./lib/router');
 const { requireUser } = require('./lib/auth');
 const { getConfig } = require('./lib/bootstrap');
 const auth = require('./handlers/auth');
+const account = require('./handlers/account');
 const cats = require('./handlers/cats');
 const comments = require('./handlers/comments');
 const seedHandlers = require('./handlers/seed');
@@ -27,6 +28,9 @@ const ACTIONS = {
   loginByPassword: { auth: false, run: auth.loginByPassword },
 
   bindWechat: { auth: true, run: auth.bindWechat },
+  setCredentials: { auth: true, run: account.setCredentials },
+  changePassword: { auth: true, run: account.changePassword },
+  deleteAccount: { auth: true, run: account.deleteAccount },
   setProfile: { auth: true, run: auth.setProfile },
   getMe: { auth: true, run: auth.getMe },
   logout: { auth: true, run: auth.logout },

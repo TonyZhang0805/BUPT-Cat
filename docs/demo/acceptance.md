@@ -320,3 +320,54 @@
 | 保存后下拉刷新 | 昵称、头像均保持不变（头像用云存储临时链接正常显示），`dirty=false`（`me-refresh-after-save.jpg`） |
 | 无修改时外部改昵称 → 下拉刷新 | 页面同步显示新昵称（`外部改名测试`），说明没挡住正常刷新 |
 | 数据还原 | 测试后昵称改回「乐乐饲养员」、`avatarUrl` 置空（云存储留一个测试头像文件，约几十 KB，不影响功能） |
+
+### F17 账号体系：用户名密码 / 绑定微信 / 注销
+
+**需求（owner 反馈）**
+- 微信注册的账号在「我的」里没地方设用户名密码 → 加按钮进入设置页；密码可显示/隐藏；可改密码。
+- 忘记密码可改用微信登录。
+- 绑定过微信的账号改密码免原密码；账号密码注册且未绑定微信的账号改密码必须先验原密码，这类账号也要能绑定微信。
+- 用户名唯一不可重复；一个微信号只能绑一个账号、一个账号只能绑一次微信；每个账号可注销，**总管理员禁止注销**。
+
+**实现**
+- 新页面 `pages/credentials`（导航标题「账号密码」）：
+  - 未设过 → 用户名 + 密码 + 确认密码（用户名 3–20 位字母/数字/下划线，设置后不可改，只作登录名）
+  - 已设过 → 用户名只读 + 改密码（未绑定微信时多一个「原密码」输入框，并显示提示）
+  - 每个密码输入框右侧「显示/隐藏」切换（隐藏时圆点）
+  - 未绑定微信的账号在本页也有「绑定微信」按钮
+- 服务端新增 action（`cloudfunctions/api/handlers/account.js`）：
+  - `setCredentials`：首次设置，用户名转小写 + 全站唯一查重；已设过 → `CONFLICT err.account.usernameSet`
+  - `changePassword`：绑定微信免原密码；未绑定必须原密码（`err.account.oldPasswordWrong`）；salt 每次重生成
+  - `deleteAccount`：owner 禁止（`FORBIDDEN err.account.ownerCannotDelete`）；注销 = 删 users 文档 + 删本人点赞并把 `likeTotal` 扣回（不低于 0）+ 本人评论软删 + 待审投稿撤回 + 已通过档案保留但 `submittedBy` 置空
+  - `bindWechat` 收紧：账号已绑过微信不允许换绑（`err.auth.wechatAlreadyBound`）；该微信已属他人 → `err.auth.wechatBound`（原逻辑保留）
+- `projectUser` 增加 `hasWechat` / `hasPassword`（前端据此决定文案与是否需要原密码），仍不返回 openid/hash/salt/token
+- 「我的」页：
+  - 新增入口「设置用户名密码 / 用户名与密码」（按是否已设切换文案），资料卡显示用户名
+  - 新增「注销账号」区（owner 不显示），点一次进入二次确认（取消 / 确认注销），成功后清 token 回登录页
+  - 未绑定微信的账号：头像按钮降级为静态头像 + 提示「绑定微信后可设置微信头像」，昵称输入不用 `type="nickname"`
+- 登录页：密码框下方「忘记密码？」→ 展开说明 +「改用微信登录」按钮（绑定过微信的账号可走微信一键登录；未绑定的账号无法找回，文案已说明）
+- i18n 中英同步（239 → 278 keys，`node scripts/check-i18n.js` 通过）；服务端单测 107 → 116（新增 `tests/account-handler.test.js`：设置/唯一性/改密两种鉴权/绑定约束/注销清理）
+- 已部署云函数（39 files / 46.4 KB）
+
+**验证（模拟器端到端，`main` 前的最新部署）**
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| owner（微信注册）在「我的」看到「设置用户名密码」 | 设置页为「设置用户名密码」模式 | `account-credentials-page.jpg` |
+| 设置用户名密码 `owner_test01` → 返回 | 资料卡显示用户名，入口变「用户名与密码」；DB `username`/`salt`/`passwordHash` 写入 | `account-me-after-set.jpg` |
+| 绑定微信的账号改密码 | 无「原密码」框，提示「已绑定微信，修改密码无需输入原密码」；只填新密码即改成功（DB hash 变化） | `account-change-password-wechat.jpg` |
+| 密码显示/隐藏 | 点「显示」→ 明文 `secret456`、按钮变「隐藏」；确认框仍为圆点 | `account-password-visible.jpg` |
+| 用账号密码登录 owner 账号 | `owner_test01/secret456` 登录成功，进入首页，「我的」显示身份「创建者」 | 运行时断言 |
+| 账号密码注册的账号（`tony_test01`，未绑微信）「我的」 | 静态头像 + 「绑定微信后可设置微信头像」；有「绑定微信」按钮与「注销账号」区 | `account-me-unbound.jpg` |
+| 未绑微信账号点「绑定微信」 | toast「该微信已绑定其他账号」（该微信已属 owner，符合一微信一账号） | `account-bind-wechat-conflict.jpg` |
+| 未绑微信账号改密码 | 多出「原密码」框 + 提示「未绑定微信，修改密码需先验证原密码」 | `account-change-password-unbound.jpg` |
+| 原密码输错 → 保存 | 页面内红字「原密码不正确」，不跳转、密码不变 | `account-old-password-wrong.jpg` |
+| 原密码正确 → 改密码 → 再改回 `secret123` | 两次都成功；最后用 `tony_test01/secret123` 重新登录成功 | 运行时断言 |
+| 注册临时账号 `temp_del9` → 注销 | 点「注销账号」出现「取消 / 确认注销」二次确认（含删除范围说明） | `account-delete-confirm.jpg` |
+| 确认注销 | 回登录页；DB 中该用户文档已消失（只剩 owner 与 tony_test01） | `account-deleted-to-login.jpg` |
+| 直接以 owner token 调 `deleteAccount` | `{ok:false, code:'FORBIDDEN', msgKey:'err.account.ownerCannotDelete'}`（服务端真的拦住） | 运行时断言 |
+| 测试数据还原 | owner 用户名/密码/salt 置回 `null`、`avatarUrl`/昵称未动；「我的」入口回到「设置用户名密码」；模拟器留在 owner 登录态 | `account-restored-owner.jpg` |
+
+**说明**
+- 用户名设为登录名，**设置后不可修改**（避免改了旧登录名直接登不上）；如需换名只能注销重注册，已写进设计文档 §3.5。
+- 「一个微信号不能注册多个账号」的落点是：`openid` 与账号 1:1（微信登录 / 绑定都查重，登录态与绑定都写同一字段），账号密码注册本身不写 openid（否则账号密码注册后再绑微信就自相矛盾）；因此同一台手机可以注册多个**未绑微信**的账号，但其中最多一个能绑定该微信。
+- 注销不删除云存储头像文件（与删猫一致，v1 接受）。
