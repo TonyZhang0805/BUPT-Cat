@@ -2,6 +2,12 @@ const { t } = require('../../utils/i18n');
 const { callApi } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
 
+const CAMPUS_KEYS = { xitucheng: 'tab.xitucheng', shahe: 'tab.shahe' };
+
+function decorate(cats) {
+  return (cats || []).map((cat) => ({ ...cat, campusLabel: t(CAMPUS_KEYS[cat.campus] || CAMPUS_KEYS.xitucheng) }));
+}
+
 function buildText() {
   return {
     title: t('audit.title'),
@@ -46,8 +52,8 @@ Page({
     try {
       const res = await callApi('listPending');
       this.setData({
-        pendingNew: res.pendingNew || [],
-        pendingEdits: res.pendingEdits || [],
+        pendingNew: decorate(res.pendingNew),
+        pendingEdits: decorate(res.pendingEdits),
       });
     } catch (e) {
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
