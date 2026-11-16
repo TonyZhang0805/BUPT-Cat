@@ -18,12 +18,22 @@ BUPT 校园猫 v1 的**功能开发与模拟器验收全部完成**，10 个 PR 
 | 6 | 评论 + 软删 + 禁言 | `MUTED`/解禁运行时验证、PR #8 |
 | 7 | 提交 / 编辑待审 / 审批 / 驳回 / 软删猫 / 我的提交 | 7 项运行时断言、`task7-submit/audit.jpg`、PR #8 |
 | 8 | 传图 / 设封面 / 删图（封面自动回退） | 6 项运行时断言、`task8-detail.jpg`、PR #8 |
-| 9 | 管理页（P2，按计划砍） | — |
+| 9 | 管理页（P2，owner 要求补做并完成）：用户列表 / 禁言 / 任命 / 移交 / 功能开关 | `task9-users.jpg`、PR #13 |
 | 10 | 彩排：模拟器 9 步全过 + 体验版 1.0.0/1.0.1 + 预览推送 | `acceptance.md`、`rehearsal-*.jpg` |
 
-**质量门**：`node --test` → 90/90；`node scripts/check-i18n.js` → OK（214/214）；CI（syntax + i18n）每个 PR 都通过。
+**质量门**：`node --test` → **98/98**；`node scripts/check-i18n.js` → OK（**230/230**）；CI（syntax + i18n）每个 PR 都通过。
 
-## 本轮抓到的 3 个真 bug（都有单测锁死）
+## 终审（独立 reviewer）发现的 BLOCKER 及修复
+
+| 编号 | 问题 | 修复 |
+|---|---|---|
+| B1 | 退出登录后被静默登回，双身份切换不可用 | 退出跳登录页 + `skipAutoLogin` 标记；已用运行时断言验证退出后不再自动登录 |
+| B2 | 点赞是 toggle 且非原子，连点 3 次只 +1 / 并发丢计数 | 每次点击 +1；`likeTotal`/`count` 改 `db.command.inc` |
+| B3 | 纪念猫详情照片墙被灰化（设计要求彩色） | 灰化只留顶部大图 |
+| S1/S2 | 校区 tab 漏掉喵星猫（沙河 3 张）；切 EN 卡片文案不刷新 | 校区 tab 含喵星猫（沙河 5 张）；`refreshLang()` 重算派生文案 |
+| S3-S13 | 我的提交无驳回理由、pending 照片 fileId 外泄、同名不查重、管理员提交仍待审、fileID 不校验、删图权限过宽等 | 全部修复，详见 PR #13 |
+
+## 更早抓到的 3 个真 bug（都有单测锁死）
 
 1. `isAdmin(user.role)` 应传 `user` → 管理员审批/编辑/删猫/禁言全部失效
 2. `pendingEdit` 从 `null` 写子文档被 Mongo 拒绝（`Cannot create field ... in element {pendingEdit: null}`）→ 改用 `db.command.set()`
