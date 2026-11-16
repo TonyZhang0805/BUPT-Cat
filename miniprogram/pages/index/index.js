@@ -105,7 +105,7 @@ Page({
   refreshLang() {
     this.setData({ txt: buildText(), labels: buildLabels() });
     if (this.data.rawCats && this.data.rawCats.length) {
-      this.setData({ cats: decorate(this.data.rawCats, this.data.urlMap) });
+      this.allCats = decorate(this.data.rawCats, this.data.urlMap);
       this.applyFilter();
     }
     const nav = this.selectComponent('#nav');
@@ -121,7 +121,7 @@ Page({
       const fileIds = cats.map((cat) => resolveCoverFileId(cat));
       const urlMap = await resolveTempUrls(fileIds);
       this.setData({ rawCats: cats || [], urlMap, loading: false });
-      this.setData({ cats: decorate(cats, urlMap) });
+      this.allCats = decorate(cats || [], urlMap);
       this.applyFilter();
     } catch (e) {
       this.setData({ loading: false });
@@ -129,10 +129,13 @@ Page({
     }
   },
 
+  // 过滤永远基于「全量已渲染列表」this.allCats，不能拿上一次过滤结果再过滤：
+  // 否则删掉搜索词后列表恢复不回来（曾出现「删空后只剩最后一次命中的猫」）。
   applyFilter() {
-    const { cats, search, activeTab } = this.data;
+    const { search, activeTab } = this.data;
+    const source = this.allCats || decorate(this.data.rawCats || [], this.data.urlMap);
     const q = (search || '').trim();
-    const list = q ? cats.filter((cat) => (cat.name || '').indexOf(q) >= 0) : cats;
+    const list = q ? source.filter((cat) => (cat.name || '').indexOf(q) >= 0) : source.slice();
     let emptyText = activeTab === 'memorial' ? t('list.memorialEmpty') : t('list.empty');
     if (q) emptyText = t('list.emptySearch', { q });
     this.setData({ cats: list, emptyText });
@@ -141,6 +144,7 @@ Page({
   onTabTap(e) {
     const tab = e.currentTarget.dataset.tab;
     if (tab === this.data.activeTab) return;
+    this.allCats = [];
     this.setData({ activeTab: tab, rawCats: [], cats: [] });
     this.loadCats();
   },
