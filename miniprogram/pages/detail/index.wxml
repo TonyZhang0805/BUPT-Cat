@@ -18,7 +18,7 @@
 
       <view class="meta-row">
         <text class="meta">{{birthLabel}}</text>
-        <view class="like-pill {{cat.isInCatStar ? 'pill-disabled' : ''}}">
+        <view class="like-pill">
           <view class="like-seg like-up {{cat.myLikeCount > 0 ? 'is-liked' : ''}}" catchtap="onLikeTap">
             <image
               class="like-ico"
