@@ -1,6 +1,7 @@
 const { t } = require('../../utils/i18n');
 const { callApi, getToken, setToken } = require('../../utils/api');
 const { updateTabBar } = require('../../utils/tabbar');
+const { keyForError } = require('../../utils/errors');
 const { PLACEHOLDER, resolveCoverFileId, resolveTempUrls, displayNickname } = require('../../utils/cats');
 const { tagLabel } = require('../../utils/tags');
 
@@ -41,7 +42,8 @@ function decorate(cats, urlMap) {
       ),
       birthLabel:
         cat.birthYear && cat.birthMonth ? t('cat.birth', { y: cat.birthYear, m: cat.birthMonth }) : '',
-      likeLabel: t('cat.likes', { n: cat.likeTotal || 0 }),
+      likeTotal: cat.likeTotal || 0,
+      myLikeCount: cat.myLikeCount || 0,
       tagLabels: (cat.personalityTags || []).map((key) => tagLabel(key)),
     };
   });
@@ -159,6 +161,37 @@ Page({
   onSearch(e) {
     this.setData({ search: e.detail.value });
     this.applyFilter();
+  },
+
+  // 点赞 / 取消赞（列表页也能操作）：后端并发控制 + 个人计数上限，前端只同步结果
+  onCardLike(e) {
+    this.changeLike(e.detail && e.detail.id, 'like');
+  },
+
+  onCardUnlike(e) {
+    this.changeLike(e.detail && e.detail.id, 'unlike');
+  },
+
+  async changeLike(catId, action) {
+    if (!catId) return;
+    if (!getToken()) {
+      wx.navigateTo({ url: '/pages/login/index' });
+      return;
+    }
+    try {
+      const res = await callApi(action, { catId });
+      this.applyLikeResult(catId, res.count, res.likeTotal);
+    } catch (e) {
+      wx.showToast({ title: t(keyForError(e)), icon: 'none' });
+    }
+  },
+
+  // 三处数据都要同步：rawCats（重新 decorate 用）、allCats（过滤源）、cats（当前渲染）
+  applyLikeResult(catId, myLikeCount, likeTotal) {
+    const patch = (list) =>
+      (list || []).map((cat) => (cat._id === catId ? Object.assign({}, cat, { myLikeCount, likeTotal }) : cat));
+    this.allCats = patch(this.allCats || []);
+    this.setData({ rawCats: patch(this.data.rawCats || []), cats: patch(this.data.cats || []) });
   },
 
   onCardSelect(e) {

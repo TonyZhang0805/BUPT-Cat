@@ -87,9 +87,46 @@
   color: var(--color-text-muted, #6f7773);
 }
 
-.likes {
-  font-size: 26rpx;
+/* 点赞三连：左爱心（+1）｜数字（浅底）｜右心碎（-1） */
+.like-pill {
+  display: flex;
+  align-items: stretch;
+  height: 64rpx;
+  border-radius: 999rpx;
+  overflow: hidden;
+}
+
+.like-seg {
+  width: 76rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-primary, #2f6b4f);
+}
+
+.like-num {
+  min-width: 92rpx;
+  padding: 0 12rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28rpx;
+  font-weight: 600;
   color: var(--color-primary, #2f6b4f);
+  background: var(--color-primary-soft, #e6efe9);
+}
+
+.like-ico {
+  width: 40rpx;
+  height: 40rpx;
+}
+
+.seg-disabled {
+  opacity: 0.38;
+}
+
+.pill-disabled {
+  opacity: 0.45;
 }
 
 .chips {
@@ -201,21 +238,6 @@
 
 .photo-tool.danger {
   background: rgba(176, 58, 58, 0.74);
-}
-
-.like-btn {
-  margin-top: 36rpx;
-  height: 88rpx;
-  line-height: 88rpx;
-  font-size: 30rpx;
-  color: #ffffff;
-  background: var(--color-primary, #2f6b4f);
-  border-radius: 12rpx;
-}
-
-.like-btn[disabled] {
-  background: #cfd4cf;
-  color: #ffffff;
 }
 
 .comment {

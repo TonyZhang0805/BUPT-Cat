@@ -33,6 +33,8 @@
       cover-url="{{item.coverUrl}}"
       labels="{{labels}}"
       bind:select="onCardSelect"
+      bind:like="onCardLike"
+      bind:unlike="onCardUnlike"
     ></cat-card>
   </view>
 

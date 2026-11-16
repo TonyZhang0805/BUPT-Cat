@@ -89,9 +89,46 @@
   color: var(--color-text-muted, #6f7773);
 }
 
-.likes {
+/* 点赞三连：左爱心（+1）｜数字（浅底）｜右心碎（-1） */
+.like-pill {
+  display: flex;
+  align-items: stretch;
+  height: 52rpx;
+  border-radius: 999rpx;
+  overflow: hidden;
+}
+
+.like-seg {
+  width: 64rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-primary, #2f6b4f);
+}
+
+.like-num {
+  min-width: 76rpx;
+  padding: 0 10rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 24rpx;
+  font-weight: 600;
   color: var(--color-primary, #2f6b4f);
+  background: var(--color-primary-soft, #e6efe9);
+}
+
+.like-ico {
+  width: 34rpx;
+  height: 34rpx;
+}
+
+.seg-disabled {
+  opacity: 0.38;
+}
+
+.pill-disabled {
+  opacity: 0.45;
 }
 
 .row-tags {
