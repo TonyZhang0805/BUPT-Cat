@@ -161,3 +161,8 @@
   font-size: 24rpx;
   color: var(--color-danger, #b4453c);
 }
+
+.status-reviewed {
+  color: var(--color-primary, #2f6b4f);
+  background: var(--color-primary-soft, #e6efe9);
+}

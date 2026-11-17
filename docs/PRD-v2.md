@@ -1,8 +1,8 @@
 # BUPT 校园猫 v2 PRD / 开发计划 / 测试验收
 
-- 版本：v2.7
-- 日期：2026-11-18（v2.7 我的提交照片分组：同一次上传合成一条提交，点开看每张「已通过/已驳回/待审」状态，未通过可多选删除、有已通过不能整组删；v2.6 审核修复：待审照片仅上传者可见、一次提交多张照片批量审核、审核/我的提交筛选 chips 高亮与切换修复、审核详情上传者昵称取真实上传者；v2.5 性能优化：重新提交/上传照片逐级压缩 + 选图后台上传 + 批量并发上传 + 全链路超时兜底 + 启动预热；v2.4 增补：待审提交照片单槽位「删光可重选」、提交者可删除待审/被驳回提交；v2.3 增补：我的提交查看/编辑/重新提交、审核中心扁平搜索筛选、集合初始化改为部署前自动完成）
-- 状态：v2.0–v2.7 已完成并合入
+- 版本：v2.8
+- 日期：2026-11-18（v2.8 我的提交照片状态只保留「待审核/已审核」两态：还有未审核照片 → 待审核，全部审完 → 已审核，审核完成的批量上传仍保留在列表；v2.7 我的提交照片分组：同一次上传合成一条提交，点开看每张「已通过/已驳回/待审」状态，未通过可多选删除、有已通过不能整组删；v2.6 审核修复：待审照片仅上传者可见、一次提交多张照片批量审核、审核/我的提交筛选 chips 高亮与切换修复、审核详情上传者昵称取真实上传者；v2.5 性能优化：重新提交/上传照片逐级压缩 + 选图后台上传 + 批量并发上传 + 全链路超时兜底 + 启动预热；v2.4 增补：待审提交照片单槽位「删光可重选」、提交者可删除待审/被驳回提交；v2.3 增补：我的提交查看/编辑/重新提交、审核中心扁平搜索筛选、集合初始化改为部署前自动完成）
+- 状态：v2.0–v2.8 已完成并合入
 - 范围：品种、猫际关系、失踪标签、筛选器、用户搜索/筛选、数据看板、收藏（含纪念墙/搜索/筛选/排序）、照片墙与拍摄月份、我的提交与审核中心、AI 取数接口（只预留，不做 AI 问答）
 - 基线：设计文档 v1.7；现有 203 条单测、i18n 308 key
 
@@ -159,6 +159,11 @@
   - **可删规则**：未审核/已驳回的照片可以单选、多选、全选后删除；已通过的照片不能删（点了直接看大图）。**只要这组有一张已通过，就不能整组删除**，只能逐张删未通过的；**完全没有已通过时**（全待审或待审+已驳回）可以直接「删除整条提交」。
   - **删除同步**：删掉待审照片后审核中心对应条目立即消失；删掉的已驳回照片连同云存储文件一起清理；整组删光后我的提交里这条提交消失。
   - **服务端语义调整**：审核「驳回」照片改为把状态置 `rejected`（不再直接删除照片/文件），这样上传者能看到「已驳回」并自行删除；已驳回照片不再进入任何公开页面与审核队列。
+- **我的提交照片状态两态（v2.8，owner 2026-11-18）**：
+  - 照片提交在「我的提交」列表**只有两种状态**：`待审核`（这条提交里还没被删的照片仍有未审核的）与 `已审核`（剩下的照片全部审核完，通过/驳回都算审核完）。不再显示「已驳回」。
+  - 批量上传的照片提交**审核完成后仍保留在列表**（显示「已审核」），不会因为全部通过而消失；历史单张上传（无 `batchId`）没有「一次提交」概念，只在还有待审/已驳回照片时展示，避免历史已通过照片堆满列表。
+  - 状态筛选新增「已审核」chip；「已通过 / 已驳回」仍只用于新猫提交与待审编辑。
+  - 状态角标颜色：待审核（琥珀）/ 已审核（绿）。
 
 ## 4. 数据模型
 
@@ -215,7 +220,7 @@ catStarAt: null | timestamp,
 | `replaceMyPendingPhoto` | true | `{catId, photoId, fileId, size?, takenMonth?}` | 同 photoId 原地替换待审照片 |
 | `deleteMySubmission` | true | `{catId, photoId?}` | 删除（撤回）本人待审/被驳回提交；按类型整条删 / 撤回编辑 / 删单张待审照片，返回 `{deleted, type}` |
 
-改动：`listCats` / `getCat` 补 `breed/isMissing/favoriteTotal/myFavorited`，`getCat` 补 `relations`；`submitCat` / `updateCat` 支持品种、失踪、关系与时间戳；`approve` / `reject` / `deleteCat` / `seed` / `reset` 处理新集合清理。v2.2：`uploadPhoto` 增加 `takenMonth`，`submitCat` 增加 `photoTakenMonth`，`projectPhoto` 暴露 `takenMonth`，新增 `backfillPhotoMonths`。v2.3：`listPending` 增加扁平 `items`（类型/提交者/缩略图/拍摄月）；`listMySubmissions` 增加 `items`（新猫/编辑/照片）；新增 `getMySubmission` / `updateMySubmission` / `replaceMyPendingPhoto`；`flattenPendingPhotos` 带 `uploaderId`。v2.4：`updateMySubmission` 照片改为「单槽位」规则（删光后可重新添加一张，保留原图又追加仍拒绝）；新增 `deleteMySubmission`；`listMySubmissions` / `getMySubmission` 下发 `canDelete`。v2.7：`photoVisible` 进一步隐藏 rejected（仅「我的提交 → 照片提交」可见）；照片审核「驳回」改为置 `status=rejected` 保留照片；`listMySubmissions` 照片提交改为按 `batchId` 分组（含每张状态计数 / `deletableIds` / `canDelete`）；新增 `getMyPhotoSubmission`；`deleteMySubmission` 支持 `photoIds` 批量删待审/已驳回照片（已通过拒绝、文件清理、封面回退）；`getMySubmission` 照片 `canDelete` 含 rejected。v2.6：`photoVisible` 改为 pending 仅上传者本人可见（管理员公开页面也不可见），`projectCat` 新增 `audit` 读取模式；`getCat` 支持 `audit: true`（仅管理员）并解析 `photo.uploaderName`；`uploadPhoto` 接收并保存 `batchId`；`listPending` 照片条目按 `batchId`（历史数据按猫+上传者）分组（`groupId/photoIds/photoCount`），`counts.photos` 按条目计数；新增 `getPhotoReview` 与 `reviewPhotos`（批量通过/驳回、未选中保留；v2.7 起驳回改为保留 rejected 状态）；旧 `approvePhoto`/`rejectPhoto` 复用同一实现保持兼容。
+改动：`listCats` / `getCat` 补 `breed/isMissing/favoriteTotal/myFavorited`，`getCat` 补 `relations`；`submitCat` / `updateCat` 支持品种、失踪、关系与时间戳；`approve` / `reject` / `deleteCat` / `seed` / `reset` 处理新集合清理。v2.2：`uploadPhoto` 增加 `takenMonth`，`submitCat` 增加 `photoTakenMonth`，`projectPhoto` 暴露 `takenMonth`，新增 `backfillPhotoMonths`。v2.3：`listPending` 增加扁平 `items`（类型/提交者/缩略图/拍摄月）；`listMySubmissions` 增加 `items`（新猫/编辑/照片）；新增 `getMySubmission` / `updateMySubmission` / `replaceMyPendingPhoto`；`flattenPendingPhotos` 带 `uploaderId`。v2.4：`updateMySubmission` 照片改为「单槽位」规则（删光后可重新添加一张，保留原图又追加仍拒绝）；新增 `deleteMySubmission`；`listMySubmissions` / `getMySubmission` 下发 `canDelete`。v2.7：`photoVisible` 进一步隐藏 rejected（仅「我的提交 → 照片提交」可见）；照片审核「驳回」改为置 `status=rejected` 保留照片；`listMySubmissions` 照片提交改为按 `batchId` 分组（含每张状态计数 / `deletableIds` / `canDelete`）；新增 `getMyPhotoSubmission`；`deleteMySubmission` 支持 `photoIds` 批量删待审/已驳回照片（已通过拒绝、文件清理、封面回退）；`getMySubmission` 照片 `canDelete` 含 rejected。v2.8：`listMySubmissions` 照片提交状态改为 `pending`（还有未审核）/ `reviewed`（全部审完）两态，批量上传的组审核完成后仍返回；历史单张组仍只在待审/已驳回时返回。v2.6：`photoVisible` 改为 pending 仅上传者本人可见（管理员公开页面也不可见），`projectCat` 新增 `audit` 读取模式；`getCat` 支持 `audit: true`（仅管理员）并解析 `photo.uploaderName`；`uploadPhoto` 接收并保存 `batchId`；`listPending` 照片条目按 `batchId`（历史数据按猫+上传者）分组（`groupId/photoIds/photoCount`），`counts.photos` 按条目计数；新增 `getPhotoReview` 与 `reviewPhotos`（批量通过/驳回、未选中保留；v2.7 起驳回改为保留 rejected 状态）；旧 `approvePhoto`/`rejectPhoto` 复用同一实现保持兼容。
 
 ### 5.2 投影与可写字段
 
@@ -273,6 +278,7 @@ getStats(scope) -> {
 - **看板**：新增 `pages/stats`（tab 页），范围 segmented、6 个模块、进度条 inline width、性别图标、本月 5 宫格、品种网格；下拉刷新。
 - **筛选**：首页底部面板（**6 组** chips + 重置/完成），`utils/filter.js` 纯函数；筛选按钮红点。面板装配抽到 `utils/filter-panel.js`，首页/收藏页共用。
 - **我的提交 / 审核中心（v2.3）**：`utils/submission-filter.js` 统一关键词 + 类型/状态/用户过滤；`pages/my` 混排三类提交 + 搜索/筛选；新增 `pages/my-submission` 提交详情/编辑入口；`pages/submit` 支持 `from=my` 全量编辑待审新猫（同一条记录重新提交）；`pages/photo-upload` 支持 `replacePhotoId` 原照片替换；`pages/audit` 改为扁平列表 + 类型/用户筛选。
+- **我的提交照片状态（v2.8）**：`pages/my` 状态字典/筛选增加 `reviewed`（已审核），照片提交行按「有未审核 → 待审核，否则 → 已审核」展示；`.status-reviewed` 样式。
 - **我的提交照片分组（v2.7）**：新增 `pages/my-photos`（照片提交详情：每张状态角标 / 多选 / 全选 / 删除所选 / 删除整条提交）；`utils/photo-review.js` 增加 `isDeletable` / `deletablePhotoIds`；`pages/my` 照片行改为分组条目（共 N 张）并跳新页，行内删除=删整组未通过照片；`pages/review` 照片墙角标区分「待审 / 已驳回」。
 - **审核修复（v2.6）**：新增 `utils/chips.js`（显式 active 的筛选 chips 纯函数）、`utils/photo-review.js`（批量多选/全选纯函数）、`utils/batch-id.js`（批量上传批次号）；`pages/audit` 照片条目按组展示「共 N 张照片」并跳转多选审核；`pages/review` 照片审核改为多选网格（放大/全选/批量通过驳回/部分审核后保留剩余），审核详情上传者取真实上传者；`pages/my` 筛选 chips 同步修复；`pages/photo-upload` 同批上传带同一 `batchId`。
 - **性能（v2.5）**：新增 `utils/async.js`（`withTimeout` / `mapWithConcurrency`）与 `utils/upload.js`（云存储上传超时兜底）；`utils/image.js` 改为逐级压缩（`submitPhotoOptions` / `galleryPhotoOptions`）；`utils/api.js` 增加 20s 调用超时；`app.js` 启动静默 `ping` 预热；`pages/submit` 选图后台上传 + 阶段提示 + 关系未改动不带 `relations`；`pages/photo-upload` 3 路并发上传。
@@ -305,6 +311,7 @@ getStats(scope) -> {
 9. **PR-I v2.5**（2026-11-17）：重新提交/上传照片性能优化——逐级压缩、选图后台上传、阶段提示、超时兜底、批量并发、启动预热、服务端并行校验；验收 F57。
 10. **PR-J v2.6**（2026-11-18）：审核修复——待审照片仅上传者可见（管理员只在审核中心看）、一次提交多张照片批量审核（多选/全选/放大/部分审核保留剩余）、审核中心与我的提交筛选 chips 高亮/切换修复、审核详情上传者昵称取真实上传者；验收 F58–F61。
 11. **PR-K v2.7**（2026-11-18）：我的提交照片分组——同一次上传合成一条、照片状态角标、未通过可多选删除、已通过不可删/不能整组删、删除后审核中心同步；驳回改为保留 rejected 状态；验收 F62–F63。
+12. **PR-L v2.8**（2026-11-18）：我的提交照片提交状态只保留「待审核/已审核」两态，全部审完仍保留在列表；筛选增加「已审核」；验收 F64。
 
 ### 顺序
 
@@ -314,9 +321,9 @@ PR-A 冻结契约 → PR-B 与 PR-C 并行 → 联调 → PR-D → 部署/验收
 
 ### 9.1 自动化
 
-- `cd cloudfunctions/api && node --test tests/*.test.js`：v2.0 后 350 条，v2.1 后 362 条，v2.2 后 378 条，v2.3 后 389 条，v2.4 后 406 条，v2.5 后 425 条，v2.6 后 447 条，v2.7 后 **456 条**全过（v2.2 新增 16 条照片相关；v2.3 新增 11 条：我的提交 items/详情/编辑重提/照片替换 + 客户端提交筛选 + 原有照片禁止新增的回归；v2.4 新增 17 条：删图后重选/槽位上限/删除提交三类归属与状态校验/客户端照片槽位纯函数；v2.5 新增 19 条：压缩逐级/不回调超时兜底、上传超时、云函数调用超时、并发执行；v2.6 新增 22 条：待审照片可见性（普通/管理员/上传者/audit 入口/用户表读失败兜底）、batchId 校验与分组、getPhotoReview/reviewPhotos 权限/部分审核/全审完/封面回退/文件清理、筛选 chips 高亮回归、批量多选纯逻辑、批次号格式；v2.7 新增 9 条：我的提交照片分组/状态计数/canDelete、getMyPhotoSubmission 权限与状态、批量删待审+已驳回、混入已通过整批拒绝、待审新猫照片不可单删、已驳回照片公开页不可见）。
+- `cd cloudfunctions/api && node --test tests/*.test.js`：v2.0 后 350 条，v2.1 后 362 条，v2.2 后 378 条，v2.3 后 389 条，v2.4 后 406 条，v2.5 后 425 条，v2.6 后 447 条，v2.7 后 456 条，v2.8 后 **457 条**全过（v2.2 新增 16 条照片相关；v2.3 新增 11 条：我的提交 items/详情/编辑重提/照片替换 + 客户端提交筛选 + 原有照片禁止新增的回归；v2.4 新增 17 条：删图后重选/槽位上限/删除提交三类归属与状态校验/客户端照片槽位纯函数；v2.5 新增 19 条：压缩逐级/不回调超时兜底、上传超时、云函数调用超时、并发执行；v2.6 新增 22 条：待审照片可见性（普通/管理员/上传者/audit 入口/用户表读失败兜底）、batchId 校验与分组、getPhotoReview/reviewPhotos 权限/部分审核/全审完/封面回退/文件清理、筛选 chips 高亮回归、批量多选纯逻辑、批次号格式；v2.7 新增 9 条：我的提交照片分组/状态计数/canDelete、getMyPhotoSubmission 权限与状态、批量删待审+已驳回、混入已通过整批拒绝、待审新猫照片不可单删、已驳回照片公开页不可见；v2.8 新增 1 条：照片提交两态与「已审核」筛选只命中 reviewed，不误命中已通过/已驳回）。
 - 新增单测：关系（pair/inverse/双向/校验/显示）、收藏（幂等/计数/列表/权限）、看板（口径/两套分母/月界/品种）、AI 快照、品种白名单/互斥/时间戳、投影、种子/reset、ensureCollections、客户端筛选/用户筛选纯函数。
-- `node scripts/check-i18n.js`：0 错误，zh/en 各 **529** key。
+- `node scripts/check-i18n.js`：0 错误，zh/en 各 **530** key。
 - `node scripts/check-breeds.js`：云端/客户端品种 key 完全一致，且每个 key 双语存在。
 - 全部 JS `node --check`；CI 加 check-breeds。
 - 开发者工具自动化：首页卡片、筛选、详情关系、编辑表单、看板范围、收藏页、用户搜索、照片槽位重选、删除提交与审核中心联动、筛选 chips 即时高亮、照片分组批量审核（全选/部分通过/剩余继续待审）、审核详情真实上传者；截图 `docs/demo/v2-*.jpg` / `docs/demo/v2-5-*.jpg` / `docs/demo/v2-7-*.jpg`。
@@ -363,12 +370,13 @@ PR-A 冻结契约 → PR-B 与 PR-C 并行 → 联调 → PR-D → 部署/验收
 | F61 | 审核详情上传者：显示照片真实上传者昵称（按 uploaderId 解析 users），不再出现「别人上传却显示当前管理员/乐乐饲养员」；用户未设昵称时显示系统生成的「铲屎官_xxxx」 |
 | F62 | 我的提交照片分组：一次上传的多张照片合成一条「添加照片 · 共 N 张照片」，点进去看每张；已通过/已驳回有漂浮角标，待审无角标；底部显示已通过与已驳回数量 |
 | F63 | 照片删除规则：未审核/已驳回可单选/多选/全选删除；已通过不可删（点击看大图）；只要有一张已通过则不能整组删、只能逐张删未通过；完全没有已通过时可直接删除整条提交；删除待审照片后审核中心条目同步消失，删除已驳回照片文件一并清理 |
+| F64 | 照片提交只有「待审核 / 已审核」两种状态：还有未审核照片 → 待审核；全部审核完（通过或驳回）→ 已审核；全部审完的批量上传仍保留在列表；历史单张已通过照片不堆列表；状态筛选有「已审核」且不会误命中原有的已通过/已驳回条目 |
 
 ### 9.3 完成定义
 
 - PR-A～D self-merge；CI 绿；单测/i18n/语法/品种一致性全过。
 - 云函数部署成功；两个集合创建；权限正确；日志无异常。
-- 自动化 + 手工 F26–F63 通过并截图。
+- 自动化 + 手工 F26–F64 通过并截图。
 - README / PROJECT-HANDOFF / acceptance / final-report 更新。
 - 体验版 1.0.5 上传并确认（上传前单独确认）。
 
@@ -382,6 +390,7 @@ PR-A 冻结契约 → PR-B 与 PR-C 并行 → 联调 → PR-D → 部署/验收
 - 体验版上传需 owner 在开发者工具确认。
 - 假设：关系目标含失踪/喵星、可跨校区；一对猫一条关系；收藏需登录；筛选客户端执行；收藏页排序支持 `likes`/`newest`（默认 likes）；未知品种不展示不统计；普通用户新建可填品种/关系/失踪。
 - v2.1 变更：首页筛选 4 → 6 组；收藏页新增纪念墙 tab、搜索、筛选、排序；`listFavorites` 增加 `sort` 入参；共享样式 `styles/list-toolbar.wxss`、筛选装配 `utils/filter-panel.js`、列表查询 `utils/cat-list.js`。
+- v2.8 变更：「我的提交」照片提交状态收敛为两态——`listMySubmissions` 照片组 `pending`（还有未审核）/`reviewed`（全部审完，且批量上传的组审核完成后仍返回）；历史单张组仍只在待审/已驳回时返回；`pages/my` 增加「已审核」状态与筛选 chip；新增 1 条筛选回归单测。
 - v2.7 变更：我的提交照片分组——`pages/my` 照片行按 batchId 合并（共 N 张）并跳转 `pages/my-photos`；详情页每张显示已通过/已驳回角标、多选/全选删除未通过照片、整组删除按钮在无已通过时可用；服务端 `listMySubmissions` 照片分组 + 新增 `getMyPhotoSubmission` + `deleteMySubmission` 支持 photoIds 批量删未通过照片（已通过拒绝、文件清理）；照片「驳回」改为置 rejected 保留给上传者处理；新增 9 条单测。
 - v2.6 变更：审核修复——待审照片仅上传者本人可见（`photoVisible` + `getCat({audit:true})` 管理员审计入口）；`uploadPhoto` 批次号 + `listPending` 照片分组 + `getPhotoReview`/`reviewPhotos` 批量审核；筛选 chips 显式 active（`utils/chips.js`）修「高亮慢一拍」；审核详情按 uploaderId 解析上传者昵称；新增 22 条单测。
 - v2.5 变更：重新提交/上传照片性能优化——`utils/image.js` 逐级压缩（提交单张 ≤1280/250KB/700KB，批量 ≤1600/350KB/800KB）、选图后台上传 + 阶段提示、`utils/async.js` 超时与并发、`utils/upload.js` 上传超时、`utils/api.js` 20s 调用超时、`app.js` 启动预热、`pages/photo-upload` 3 路并发、`submitCat` 查重与关系校验并行；新增 19 条单测。

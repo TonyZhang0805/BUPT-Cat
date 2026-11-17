@@ -126,6 +126,7 @@ module.exports = {
 
   // 提交状态
   'status.pending': '待审核',
+  'status.reviewed': '已审核',
   'status.approved': '已通过',
   'status.rejected': '已驳回',
 
