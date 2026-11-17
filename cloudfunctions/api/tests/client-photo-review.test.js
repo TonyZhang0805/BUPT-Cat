@@ -46,3 +46,21 @@ test('setAllSelected / selectedPhotoIds：全选与清空', () => {
   assert.deepEqual(selectedPhotoIds(none), []);
   assert.deepEqual(syncSelection(none).allSelected, false);
 });
+
+test('上传者删除权限：已通过照片不可删，待审/已驳回可删', () => {
+  const {
+    isDeletable,
+    deletablePhotoIds,
+  } = require('../../../miniprogram/utils/photo-review');
+  const photos = [
+    { photoId: 'p1', status: 'approved' },
+    { photoId: 'p2', status: 'pending' },
+    { photoId: 'p3', status: 'rejected' },
+  ];
+  assert.equal(isDeletable(photos[0]), false);
+  assert.equal(isDeletable(photos[1]), true);
+  assert.equal(isDeletable(photos[2]), true);
+  assert.equal(isDeletable(null), false);
+  assert.deepEqual(deletablePhotoIds(photos), ['p2', 'p3']);
+  assert.deepEqual(deletablePhotoIds(null), []);
+});

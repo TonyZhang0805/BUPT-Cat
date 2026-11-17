@@ -141,6 +141,20 @@ test('待审照片：本人可见（带待审），其他人和管理员公开�
   assert.equal(projectCat(withPending, 'user', 'u9', { audit: true }).photos.length, 1, 'audit 只对管理员生效');
 });
 
+test('已驳回照片：公开页面（含上传者本人）都不展示，只在「我的提交 → 照片提交」里看', () => {
+  const withRejected = {
+    ...cat,
+    photos: [
+      ...cat.photos,
+      { photoId: 'p-rej', fileId: 'cloud://y', uploaderId: 'u3', uploaderNickname: null, status: 'rejected', createdAt: 3 },
+    ],
+  };
+  assert.deepEqual(projectCat(withRejected, 'user', 'u3').photos.map((p) => p.photoId), ['p1']);
+  assert.deepEqual(projectCat(withRejected, 'admin', 'a1').photos.map((p) => p.photoId), ['p1']);
+  const auditView = projectCat(withRejected, 'admin', 'a1', { audit: true });
+  assert.ok(auditView.photos.some((p) => p.photoId === 'p-rej'), '审核详情仍能读到（用于展示历史状态）');
+});
+
 test('可写字段：普通用户提交新猫可填绝育/领养/喵星，但仍不能填 location；编辑时不能改这些状态位', () => {
   const submitted = pickWritable('user', 'submitCat', {
     name: '猫',

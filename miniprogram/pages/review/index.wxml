@@ -81,6 +81,7 @@
                 bindtap="onPreview"
               />
               <view class="photo-badge" wx:if="{{item.pending}}">{{txt.pendingBadge}}</view>
+              <view class="photo-badge photo-badge-rejected" wx:if="{{item.rejected}}">{{txt.rejectedBadge}}</view>
               <view class="photo-month-tag">{{item.monthLabel}}</view>
             </view>
           </view>
