@@ -126,24 +126,6 @@
           <text class="photo-expand-arrow">›</text>
         </view>
 
-        <!-- 上传拍摄时间：只选到月份，默认本月；同一次上传的多张共用 -->
-        <view class="photo-month-row">
-          <text class="photo-month-label">{{txt.takenMonth}}</text>
-          <picker
-            mode="date"
-            fields="month"
-            value="{{takenMonth}}-01"
-            start="2000-01-01"
-            end="{{currentMonth}}-01"
-            bindchange="onTakenMonthChange"
-          >
-            <view class="photo-month-picker">
-              <text>{{takenMonthLabel}}</text>
-              <text class="photo-month-caret">▾</text>
-            </view>
-          </picker>
-        </view>
-        <view class="photo-month-hint">{{txt.takenMonthHint}}</view>
         <button id="btn-upload-photo" class="btn-ghost" bindtap="onUploadPhoto">{{txt.uploadPhoto}}</button>
       </view>
 

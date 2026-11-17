@@ -297,6 +297,15 @@ module.exports = {
   'photo.takenMonthHint': 'Defaults to this month; photos in one batch share the same month',
   'photo.expandAll': 'Show all {n}',
 
+  // Standalone upload page
+  'photoUpload.title': 'Upload photos',
+  'photoUpload.pick': 'Choose photos',
+  'photoUpload.addMore': 'Add more',
+  'photoUpload.upload': 'Upload',
+  'photoUpload.selected': '{n}/{max} selected',
+  'photoUpload.hint': 'Up to 9 photos; one upload shares the same shooting month',
+  'photoUpload.empty': 'No photos selected',
+
   // Photo wall (grouped by month)
   'gallery.title': 'Photo wall',
   'gallery.total': '{n} photo(s)',
