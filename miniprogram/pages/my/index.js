@@ -12,12 +12,11 @@ const STATUS_KEYS = {
   approved: 'status.approved',
   rejected: 'status.rejected',
 };
-const TYPE_KEYS = { new: 'my.type.new', photo: 'my.type.photo', edit: 'my.type.edit' };
+const TYPE_KEYS = { new: 'my.type.new', photo: 'my.type.photo' };
 const TYPE_FILTERS = [
   { key: 'all', labelKey: 'my.typeAll' },
   { key: 'new', labelKey: 'my.type.new' },
   { key: 'photo', labelKey: 'my.type.photo' },
-  { key: 'edit', labelKey: 'my.type.edit' },
 ];
 const STATUS_FILTERS = [
   { key: 'all', labelKey: 'my.statusAll' },
@@ -54,7 +53,6 @@ function buildText() {
     delete: t('common.delete'),
     deleteTitle: t('my.deleteTitle'),
     deleteContent: t('my.deleteContent'),
-    deleteEditContent: t('my.deleteEditContent'),
     deleteSuccess: t('my.deleteSuccess'),
     deleteGroupTitle: t('my.deleteGroupTitle'),
     deleteGroupContent: t('my.deleteGroupContent'),
@@ -207,11 +205,7 @@ Page({
     const isPhoto = dataset.type === 'photo';
     wx.showModal({
       title: isPhoto ? this.data.txt.deleteGroupTitle : this.data.txt.deleteTitle,
-      content: isPhoto
-        ? this.data.txt.deleteGroupContent
-        : dataset.type === 'edit'
-        ? this.data.txt.deleteEditContent
-        : this.data.txt.deleteContent,
+      content: isPhoto ? this.data.txt.deleteGroupContent : this.data.txt.deleteContent,
       confirmText: this.data.txt.delete,
       cancelText: this.data.txt.cancel,
       confirmColor: '#b4453c',

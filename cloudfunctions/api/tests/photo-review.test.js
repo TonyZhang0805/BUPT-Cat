@@ -120,32 +120,31 @@ test('submitCat：不合法/过大的照片被拒', async () => {
   assert.equal(db.state.length, 0, '校验失败不能落库');
 });
 
-test('listPending / countPending：新提交、待审编辑、待审照片三类都统计', async () => {
+test('listPending / countPending：新提交、待审照片两类都统计（v2.12 无待审编辑）', async () => {
   const db = makeDb([
     { _id: 'c1', name: '待审新猫', campus: 'xitucheng', status: 'pending', deleted: false, photos: [pendingPhoto()] },
     {
       _id: 'c2',
-      name: '待审编辑猫',
+      name: '有照片的猫',
       campus: 'shahe',
       status: 'approved',
       deleted: false,
       photos: [pendingPhoto({ photoId: 'ph2' })],
-      pendingEdit: { fields: { name: '新名字' }, editBy: 'u1', editAt: 1 },
     },
     { _id: 'c3', name: '正常猫', campus: 'shahe', status: 'approved', deleted: false, photos: [] },
   ]);
 
   const out = await listPending({ db, user: owner });
   assert.equal(out.pendingNew.length, 1);
-  assert.equal(out.pendingEdits.length, 1);
+  assert.equal('pendingEdits' in out, false, '不再返回 pendingEdits');
   // 新提交档案自带的照片只在「新提交」里审，不再重复出现在「待审照片」
   assert.equal(out.pendingPhotos.length, 1);
   assert.equal(out.pendingPhotos[0].catId, 'c2');
   assert.equal(out.pendingPhotos[0].photoId, 'ph2');
-  assert.deepEqual(out.counts, { newCats: 1, edits: 1, photos: 1, total: 3 });
+  assert.deepEqual(out.counts, { newCats: 1, photos: 1, total: 2 });
 
   const counts = await countPending({ db, user: owner });
-  assert.equal(counts.total, 3);
+  assert.equal(counts.total, 2);
 });
 
 test('approve：通过新提交时照片一起过审并补封面', async () => {
@@ -224,7 +223,7 @@ test('新提交档案的照片不进「待审照片」队列，也不能单独�
   const out = await listPending({ db, user: owner });
   assert.equal(out.pendingNew.length, 1);
   assert.equal(out.pendingPhotos.length, 0);
-  assert.deepEqual(out.counts, { newCats: 1, edits: 0, photos: 0, total: 1 });
+  assert.deepEqual(out.counts, { newCats: 1, photos: 0, total: 1 });
 
   const pendingErr = (e) => e.code === 'CONFLICT' && e.msgKey === 'err.audit.photoInPendingCat';
   await assert.rejects(
@@ -239,7 +238,7 @@ test('新提交档案的照片不进「待审照片」队列，也不能单独�
   // 通过整个新提交后，照片随档案一起通过；此时档案已 approved，照片不再待审
   await approve({ db, user: owner, payload: { id: 'c1' } });
   const after = await listPending({ db, user: owner });
-  assert.deepEqual(after.counts, { newCats: 0, edits: 0, photos: 0, total: 0 });
+  assert.deepEqual(after.counts, { newCats: 0, photos: 0, total: 0 });
   assert.equal(db.state[0].photos[0].status, 'approved');
 });
 

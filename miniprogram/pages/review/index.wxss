@@ -82,42 +82,6 @@
   white-space: pre-wrap;
 }
 
-.prop-row {
-  padding: 12rpx 0;
-  border-bottom: 1rpx solid #f7f8f5;
-}
-
-.prop-label {
-  font-size: 24rpx;
-  color: var(--color-text-muted, #6f7773);
-}
-
-.prop-values {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  margin-top: 6rpx;
-}
-
-.prop-old {
-  font-size: 26rpx;
-  color: var(--color-text-muted, #6f7773);
-  text-decoration: line-through;
-}
-
-.prop-arrow {
-  margin: 0 12rpx;
-  font-size: 24rpx;
-  color: var(--color-text-muted, #6f7773);
-}
-
-.prop-new {
-  font-size: 28rpx;
-  font-weight: 600;
-  color: var(--color-primary, #2f6b4f);
-  word-break: break-all;
-}
-
 .empty-inline {
   padding: 12rpx 0;
   font-size: 24rpx;

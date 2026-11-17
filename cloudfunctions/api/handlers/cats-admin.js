@@ -58,7 +58,7 @@ function firstPhotoFileId(cat) {
   return hit ? hit.fileId : null;
 }
 
-// 我的提交条目：new（新猫）/ edit（待审编辑）/ photo（待审照片）
+// 我的提交条目：new（新猫）/ photo（待审照片）
 function mySubmissionItem(type, cat, extra) {
   return Object.assign(
     {
@@ -174,7 +174,6 @@ async function submitCat({ db, cloud, user, payload }) {
     // 设计 §2.2：管理员提交直接生效，普通用户进待审
     status: isAdmin(user) ? 'approved' : 'pending',
     rejectReason: null,
-    pendingEdit: null,
     deleted: false,
     submittedBy: user._id,
     createdAt: now,
@@ -201,17 +200,11 @@ async function submitCat({ db, cloud, user, payload }) {
   return { cat: projectCat({ ...doc, _id: res._id }, user.role, user._id) };
 }
 
-// 普通用户改已通过的猫 → 进待审编辑；管理员直接改
-// owner 2026-11-17 决定：普通用户只能编辑自己提交的猫（前端也不给入口）
+// 修改已通过档案：仅管理员可直接改（v2.12 移除普通用户「待审编辑」流程后不再有编辑审核）
 async function updateCat({ db, user, payload }) {
+  if (!isAdmin(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
   const cat = await findCat(db, payload.id);
   if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
-  if (cat.submittedBy !== user._id && !isAdmin(user)) {
-    throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
-  }
-  if (!isAdmin(user) && cat.status !== 'approved') {
-    throw new ApiError('CONFLICT', 'err.cat.notApproved');
-  }
 
   // 局部编辑：与现有字段合并后再校验（否则只改简介会因缺 name 被拒）
   const patch = payload.fields || payload;
@@ -234,45 +227,35 @@ async function updateCat({ db, user, payload }) {
   const checked = validateCatFields(user.role, 'updateCat', merged);
   if (!checked.ok) throw new ApiError('VALIDATION', checked.errorKey);
 
-  // 关系不通过 pickWritable 处理：只有管理员能改已通过档案的关系；
-  // 普通用户的 pendingEdit 不接受 relations（静默忽略，不落 pendingEdit）。
+  // 关系不通过 pickWritable 处理：只有管理员能改已通过档案的关系。
   const relationInput = extractRelations(payload, patch);
-  const relationItems =
-    isAdmin(user) && relationInput.provided ? await prepareRelations(db, cat._id, relationInput.list) : null;
+  const relationItems = relationInput.provided
+    ? await prepareRelations(db, cat._id, relationInput.list)
+    : null;
 
   const now = Date.now();
-  if (isAdmin(user)) {
-    const finalFlags = {
-      isNeutered: !!checked.value.isNeutered,
-      isAdopted: !!checked.value.isAdopted,
-      isInCatStar: !!checked.value.isInCatStar,
-      isMissing: !!checked.value.isMissing,
-    };
-    // 只在状态真的变化时改时间戳（取消清空、重新勾选写新时间）
-    const tsPatch = changedTimestamps(cat, finalFlags, now);
-    const finalSex = checked.value.sex !== undefined ? checked.value.sex : cat.sex;
-    const sexChanged = (cat.sex || null) !== (finalSex || null);
-    // 先写关系再写猫：关系校验/写库失败时猫字段保持不变；性别变化时同步规范化 bId 侧角色
-    if (relationItems || sexChanged) {
-      await persistRelations(db, { _id: cat._id, sex: finalSex }, relationItems, {
-        now,
-        actorId: user._id,
-        sexChanged,
-      });
-    }
-    await db.collection(CATS).doc(cat._id).update({
-      data: { ...checked.value, ...tsPatch, updatedAt: now },
+  const finalFlags = {
+    isNeutered: !!checked.value.isNeutered,
+    isAdopted: !!checked.value.isAdopted,
+    isInCatStar: !!checked.value.isInCatStar,
+    isMissing: !!checked.value.isMissing,
+  };
+  // 只在状态真的变化时改时间戳（取消清空、重新勾选写新时间）
+  const tsPatch = changedTimestamps(cat, finalFlags, now);
+  const finalSex = checked.value.sex !== undefined ? checked.value.sex : cat.sex;
+  const sexChanged = (cat.sex || null) !== (finalSex || null);
+  // 先写关系再写猫：关系校验/写库失败时猫字段保持不变；性别变化时同步规范化 bId 侧角色
+  if (relationItems || sexChanged) {
+    await persistRelations(db, { _id: cat._id, sex: finalSex }, relationItems, {
+      now,
+      actorId: user._id,
+      sexChanged,
     });
-    return { applied: true, pending: false };
   }
-
-  const pendingEdit = { fields: checked.value, editBy: user._id, editAt: now };
-  // pendingEdit 初始值是 null，直接写子文档会被 Mongo 拒绝（Cannot create field ... in element {pendingEdit: null}），
-  // 必须用 db.command.set 整体替换该字段。
-  const setter = db.command && db.command.set ? db.command.set(pendingEdit) : pendingEdit;
-  // 新的一次待审编辑：清掉上一次驳回留下的理由（否则用户会一直看到旧理由）
-  await db.collection(CATS).doc(cat._id).update({ data: { pendingEdit: setter, rejectReason: null, updatedAt: now } });
-  return { applied: false, pending: true };
+  await db.collection(CATS).doc(cat._id).update({
+    data: { ...checked.value, ...tsPatch, updatedAt: now },
+  });
+  return { applied: true, pending: false };
 }
 
 async function deleteCat({ db, user, payload }) {
@@ -356,14 +339,13 @@ function groupPendingPhotos(cats) {
 
 function countPendingFrom(cats) {
   const newCats = cats.filter((c) => c.status === 'pending').length;
-  const edits = cats.filter((c) => c.status === 'approved' && c.pendingEdit).length;
   // 红点/「共 N 条待审」按审核条目计数：同一次提交的多张照片算 1 条
   const photos = groupPendingPhotos(cats).length;
-  return { newCats, edits, photos, total: newCats + edits + photos };
+  return { newCats, photos, total: newCats + photos };
 }
 
-// 待审列表：新建待审 + 待审编辑 + 待审照片。
-// 除旧的三组数组外，额外返回扁平 items（审核中心新版一条条展示，带类型/提交者）。
+// 待审列表：新建待审 + 待审照片（v2.12 起不再有「待审编辑」）。
+// 除旧的数组外，额外返回扁平 items（审核中心新版一条条展示，带类型/提交者）。
 async function listPending({ db, user }) {
   if (!canApprove(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
   const res = await db
@@ -374,16 +356,11 @@ async function listPending({ db, user }) {
     .get();
   const all = (res && res.data) || [];
   const pendingNew = all.filter((c) => c.status === 'pending');
-  const pendingEdits = all.filter((c) => c.status === 'approved' && c.pendingEdit);
   const pendingPhotos = flattenPendingPhotos(all);
   const photoGroups = groupPendingPhotos(all);
 
   const userIds = [];
   pendingNew.forEach((c) => c.submittedBy && userIds.push(c.submittedBy));
-  pendingEdits.forEach((c) => {
-    if (c.submittedBy) userIds.push(c.submittedBy);
-    if (c.pendingEdit && c.pendingEdit.editBy) userIds.push(c.pendingEdit.editBy);
-  });
   pendingPhotos.forEach((p) => p.uploaderId && userIds.push(p.uploaderId));
   const usersById = await fetchUsersByIds(db, userIds);
   // 优先用 users 表的最新昵称（用户可能之后设置/修改了昵称）；读不到再退回照片上存的旧值
@@ -394,14 +371,6 @@ async function listPending({ db, user }) {
     const submitterId = cat.submittedBy || '';
     return pendingItem('new', cat, {
       submittedAt: cat.createdAt || 0,
-      submitterId,
-      submitterName: userLabel(usersById.get(submitterId)),
-    });
-  });
-  const editItems = pendingEdits.map((cat) => {
-    const submitterId = (cat.pendingEdit && cat.pendingEdit.editBy) || cat.submittedBy || '';
-    return pendingItem('edit', cat, {
-      submittedAt: (cat.pendingEdit && cat.pendingEdit.editAt) || cat.updatedAt || 0,
       submitterId,
       submitterName: userLabel(usersById.get(submitterId)),
     });
@@ -421,13 +390,11 @@ async function listPending({ db, user }) {
     })
   );
   const items = newItems
-    .concat(editItems)
     .concat(photoItems)
     .sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
 
   return {
     pendingNew: pendingNew.map((c) => projectCat(c, user.role, user._id)),
-    pendingEdits: pendingEdits.map((c) => projectCat(c, user.role, user._id)),
     pendingPhotos,
     items,
     counts: countPendingFrom(all),
@@ -439,7 +406,7 @@ function displayNicknameForAudit(name) {
   return name || '';
 }
 
-// 审核红点：审核中心入口显示待审总数（新提交 + 待审编辑 + 待审照片）
+// 审核红点：审核中心入口显示待审总数（新提交 + 待审照片）
 async function countPending({ db, user }) {
   if (!canApprove(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
   const res = await db.collection(CATS).where({ deleted: false }).limit(MAX_LIMIT).get();
@@ -454,12 +421,6 @@ async function approve({ db, user, payload }) {
   // 审核写入也走乐观锁：通过新猫时会把 photos 整体置为 approved，
   // 若此时提交者正好在编辑（换/删照片），直接整段写回会覆盖掉对方的修改。
   const out = await mutateCat(db, cat._id, (fresh) => {
-    if (fresh.pendingEdit) {
-      // 纵深防御：合并前再跑一次白名单校验
-      const checked = validateCatFields('user', 'updateCat', fresh.pendingEdit.fields || {});
-      if (!checked.ok) throw new ApiError('VALIDATION', checked.errorKey);
-      return { data: { ...checked.value, pendingEdit: null }, result: { approved: true, merged: true } };
-    }
     if (fresh.status === 'pending') {
       // 提交时带的照片随档案一起过审：否则通过后档案会「没有照片」
       const photos = (fresh.photos || []).map((p) =>
@@ -468,7 +429,7 @@ async function approve({ db, user, payload }) {
       const coverPhotoId = nextCover(photos, fresh.coverPhotoId || null);
       return {
         data: { status: 'approved', rejectReason: null, photos, coverPhotoId },
-        result: { approved: true, merged: false },
+        result: { approved: true },
       };
     }
     throw new ApiError('CONFLICT', 'err.audit.nothingPending');
@@ -486,25 +447,17 @@ async function reject({ db, user, payload }) {
   if (!reason) throw new ApiError('VALIDATION', 'err.audit.reasonRequired');
 
   const out = await mutateCat(db, cat._id, (fresh) => {
-    if (fresh.pendingEdit) {
-      // 设计 §3.4：驳回待审编辑时清空 pendingEdit，同时把驳回理由留给提交者
-      // （「我的提交」里展示；approved 的档案本身不变）
-      return {
-        data: { pendingEdit: null, rejectReason: reason },
-        result: { rejected: true, editRejected: true },
-      };
-    }
     if (fresh.status === 'pending') {
       return {
         data: { status: 'rejected', rejectReason: reason },
-        result: { rejected: true, editRejected: false },
+        result: { rejected: true },
       };
     }
     throw new ApiError('CONFLICT', 'err.audit.nothingPending');
   });
   if (!out.ok) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
   // 驳回待审新猫：提交时预存的关系一并清理（PRD §5.3）
-  if (out.result && out.result.editRejected === false) await removeRelationsForCat(db, cat._id);
+  await removeRelationsForCat(db, cat._id);
   return out.result;
 }
 
@@ -687,28 +640,17 @@ async function listMySubmissions({ db, user }) {
     .get();
   const cats = ((res && res.data) || []).map((c) => {
     const projected = projectCat(c, user.role, user._id);
-    // 提交者本人可见驳回理由与待审编辑摘要（设计 §3.4）
+    // 提交者本人可见新猫驳回理由（设计 §3.4）
     if (c.submittedBy === user._id) {
       projected.rejectReason = c.rejectReason || null;
-      projected.pendingEdit = c.pendingEdit ? { editAt: c.pendingEdit.editAt, fields: c.pendingEdit.fields } : null;
     }
     return projected;
   });
 
-  // 扁平 items：自己提交的新猫 / 待审编辑 / 自己上传的待审照片
+  // 扁平 items：自己提交的新猫 / 自己上传的待审照片
   // canDelete：待审/被驳回的提交可以由提交者自己删除（撤回），已通过的档案不行
   const items = [];
   ((res && res.data) || []).forEach((cat) => {
-    if (cat.status === 'approved' && cat.pendingEdit) {
-      items.push(
-        mySubmissionItem('edit', cat, {
-          status: 'pending',
-          submittedAt: (cat.pendingEdit && cat.pendingEdit.editAt) || cat.updatedAt || 0,
-          canDelete: true,
-        })
-      );
-      return;
-    }
     if (cat.status === 'pending' || cat.status === 'rejected' || cat.status === 'approved') {
       items.push(
         mySubmissionItem('new', cat, {
@@ -786,20 +728,15 @@ async function getMySubmission({ db, user, payload }) {
   }
 
   if (cat.submittedBy !== user._id) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
-  const type = cat.pendingEdit ? 'edit' : 'new';
   const projected = projectCat(cat, user.role, user._id);
   projected.rejectReason = cat.rejectReason || null;
-  projected.pendingEdit = cat.pendingEdit
-    ? { editAt: cat.pendingEdit.editAt, fields: cat.pendingEdit.fields }
-    : null;
-  const canEdit = type === 'new' ? cat.status === 'pending' || cat.status === 'rejected' : !!cat.pendingEdit;
+  const canEdit = cat.status === 'pending' || cat.status === 'rejected';
   return {
-    type,
+    type: 'new',
     status: cat.status,
     canEdit,
     canDelete: canEdit,
     cat: projected,
-    pendingEdit: projected.pendingEdit,
     relations: await relationsForCat(db, cat),
   };
 }
@@ -1009,18 +946,6 @@ async function deleteMySubmission({ db, cloud, user, payload }) {
   if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
   const now = Date.now();
   if (cat.submittedBy !== user._id) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
-
-  // 待审编辑：撤掉 pendingEdit 即可，已通过的档案与照片都不动
-  if (cat.status === 'approved') {
-    if (!cat.pendingEdit) throw new ApiError('CONFLICT', 'err.cat.notDeletable');
-    if (cat.pendingEdit.editBy && cat.pendingEdit.editBy !== user._id) {
-      throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
-    }
-    await db.collection(CATS).doc(cat._id).update({
-      data: { pendingEdit: null, updatedAt: now },
-    });
-    return { deleted: true, type: 'edit' };
-  }
 
   if (cat.status !== 'pending' && cat.status !== 'rejected') {
     throw new ApiError('CONFLICT', 'err.cat.notDeletable');

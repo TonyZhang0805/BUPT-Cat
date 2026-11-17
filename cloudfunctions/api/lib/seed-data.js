@@ -251,7 +251,6 @@ function buildSeedCats({ owner, now }) {
       catStarAt: seed.isInCatStar ? catStarAt : null,
       status: 'approved',
       rejectReason: null,
-      pendingEdit: null,
       deleted: false,
       submittedBy: owner._id,
       createdAt: ts + seed.id * 1000,

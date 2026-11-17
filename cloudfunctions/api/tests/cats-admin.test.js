@@ -51,13 +51,13 @@ const owner = { _id: 'o1', role: 'owner', nickname: 'owner' };
 const user = { _id: 'u1', role: 'user', nickname: 'B' };
 const cat = { _id: 'c1', name: '旧名', status: 'approved', deleted: false, submittedBy: 'u1', photos: [], likeTotal: 0 };
 
-test('updateCat：普通用户改自己的猫 → 写入 pendingEdit', async () => {
+test('updateCat：普通用户改自己的猫 → FORBIDDEN（v2.12 移除待审编辑流程）', async () => {
   const db = fakeDb(cat);
-  const out = await updateCat({ db, user, payload: { id: 'c1', fields: { name: '新名' } } });
-  assert.equal(out.pending, true);
-  assert.equal(db.writes.length, 1);
-  // 必须用 db.command.set 整体替换（pendingEdit 原值为 null，直接写子文档会被 Mongo 拒绝）
-  assert.deepEqual(db.writes[0].data.pendingEdit.__set.fields.name, '新名');
+  await assert.rejects(
+    () => updateCat({ db, user, payload: { id: 'c1', fields: { name: '新名' } } }),
+    (e) => e.code === 'FORBIDDEN' && e.msgKey === 'err.FORBIDDEN'
+  );
+  assert.equal(db.writes.length, 0, '普通用户不能编辑已通过档案');
 });
 
 test('updateCat：管理员直接写入本体', async () => {
@@ -74,18 +74,12 @@ test('updateCat：普通用户改别人提交的猫 → FORBIDDEN（owner 2026-1
   );
 });
 
-test('updateCat：普通用户改待审/被驳回的猫 → CONFLICT（不能绕过审核）', async () => {
+test('updateCat：普通用户改待审/被驳回的猫 → FORBIDDEN（只能走「我的提交」编辑待审新猫）', async () => {
   const pendingCat = { ...cat, status: 'pending', submittedBy: 'u1' };
   await assert.rejects(
     () => updateCat({ db: fakeDb(pendingCat), user: { _id: 'u1', role: 'user' }, payload: { id: 'c1', fields: { name: 'x' } } }),
-    (e) => e.code === 'CONFLICT'
+    (e) => e.code === 'FORBIDDEN'
   );
-});
-
-test('updateCat：新提一次待审编辑会清掉上一次驳回理由', async () => {
-  const db = fakeDb({ ...cat, rejectReason: '上次被驳回' });
-  await updateCat({ db, user, payload: { id: 'c1', fields: { name: '再改一次' } } });
-  assert.equal(db.writes[0].data.rejectReason, null);
 });
 
 test('submitCat：同校区同名 → CONFLICT', async () => {

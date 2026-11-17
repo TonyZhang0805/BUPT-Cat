@@ -33,11 +33,6 @@
   background: #e8f0f8;
 }
 
-.type-edit {
-  color: var(--color-warn, #b4762e);
-  background: var(--color-warn-soft, #f6ecdd);
-}
-
 .status {
   margin-left: 12rpx;
   padding: 3rpx 14rpx;

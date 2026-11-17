@@ -123,12 +123,6 @@ function changedTimestamps(previous, next, now) {
   return out;
 }
 
-// 审批通过时把待审编辑合并进猫本体
-function applyPendingEdit(cat) {
-  if (!cat || !cat.pendingEdit || !cat.pendingEdit.fields) return cat;
-  return { ...cat, ...cat.pendingEdit.fields, pendingEdit: null };
-}
-
 function canApprove(user) {
   return !!user && isAdmin(user.role);
 }
@@ -137,7 +131,6 @@ module.exports = {
   validateCatFields,
   initialTimestamps,
   changedTimestamps,
-  applyPendingEdit,
   canApprove,
   CAMPUSES,
   SEXES,

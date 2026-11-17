@@ -901,6 +901,27 @@ owner 反馈：未登录时「请先登录」页和「登录」页底部 tabBar 
 
 **说明**：本次只改客户端页面/工具函数，不改云函数接口；模拟器已用真实登录流程验证（登录→退出→再登录），console 无 error/warn。测试结束清除了模拟器本地 token（当前停留在登录页），owner 会话 token 已过期，需要重新用账号密码登录。
 
+## v2.12 移除「待审编辑」审核流程验收（2026-11-18 凌晨）
+
+owner 确认：审核只保留「添加新猫 / 添加照片」两类；普通用户对已通过猫的「待审编辑」整条流程移除（不是只删筛选标签）。
+
+**实现**：
+
+- 后端：`updateCat` 改为**仅管理员**可调（普通用户含猫的提交者 → `FORBIDDEN`）；`listPending` 不再返回 `pendingEdits`，`countPending` 的 `counts` 只剩 `{newCats, photos, total}`；`getMySubmission` / `listMySubmissions` 不再产生 `edit` 类型；`deleteMySubmission` 不再支持撤回待审编辑（已通过档案不可删）；`approve` / `reject` 删除 `pendingEdit` 分支；`project` / `cat-edit` / `seed` 移除 `pendingEdit` 字段与 `applyPendingEdit` 辅助；历史数据里残留的 `pendingEdit` 一律忽略（不投影、不计数、不进审核）。
+- 前端：审核中心与「我的提交」提交类型筛选只剩「全部类型 / 添加新猫 / 添加照片」；审核详情页删除 edit 的「待审修改」前后对比；「我的提交」详情页删除编辑/撤回编辑入口；`submit` 页管理员编辑档案保留，普通用户待审编辑回填分支删除；移除 7 个编辑相关 i18n key 与对应死 CSS。
+
+| 编号 | 结果 | 证据 |
+|---|---|---|
+| F68-1 | 审核中心类型 chips 只有「全部类型 / 添加新猫 / 添加照片」；同时造 1 条待审新猫 + 1 条待审照片，列表只出现这两类，无「待审编辑」徽标；`counts={newCats:1, photos:1, total:2}` | `v2-12-audit-two-types.jpg`；page data 断言 |
+| F68-2 | 「我的提交」（zqy01）类型 chips 只有「全部类型 / 添加新猫 / 添加照片」；items 只出现 new / photo 两类，无 edit；已通过猫无编辑入口 | `v2-12-my-two-types.jpg`；page data 断言 |
+| F68-3 | 普通用户（zqy01，含猫的提交者身份）直接调 `updateCat` 修改已通过猫「团子」→ `FORBIDDEN`，猫名仍为「团子」（未写库） | 运行结果 `{ok:false, code:"FORBIDDEN"}`；DB 查询 |
+| F68-4 | 历史 `pendingEdit` 回归：带该字段的旧文档不进入审核中心/我的提交、不计数、不可撤回；`reject`/`approve` 不再处理该字段（单测覆盖） | `my-submissions.test.js`、`reject.test.js` 新增用例 |
+| F68-5 | 管理员编辑已通过档案能力保留（`updateCat` 管理员分支单测通过）；新猫审核、照片审核、我的提交编辑待审新猫等原能力回归通过 | 单测 `cats-admin`/`cats-v2-handlers`/`photo-review` 等 |
+
+**自动化**：单测 **477/477**（v2.12 移除 3 条过期用例、新增 2 条历史 pendingEdit 回归）；i18n **534/534**；品种一致性 OK；全部 JS `node --check` 通过。云函数已部署（102 files / 181.1 KB，`execution_success`）。
+
+**测试数据**：临时待审新猫「审核类型测试猫」已删除；「团子」上的 1 条测试待审照片及其云存储文件已删除（`photos=[]`、storage 目录为空）；审核中心已恢复 0 待审；模拟器已切回 owner 会话。体验版按要求**未上传**。
+
 ## 独立审查与修复（2026-11-17 晚，v2 合入后）
 
 两个只读 reviewer（后端/小程序端）审查 v2 diff，发现并已修复：

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { validateCatFields, applyPendingEdit, canApprove } = require('../lib/cat-edit');
+const { validateCatFields, canApprove } = require('../lib/cat-edit');
 
 test('validateCatFields：名字必填、≤20 字', () => {
   assert.equal(validateCatFields('user', 'submitCat', { name: '' }).ok, false);
@@ -40,14 +40,6 @@ test('validateCatFields：去掉未知字段，返回清洗后的值', () => {
   assert.equal(out.value.intro, '胖');
   assert.equal('likeTotal' in out.value, false);
   assert.equal('status' in out.value, false);
-});
-
-test('applyPendingEdit：把 pendingEdit.fields 合并进猫本体', () => {
-  const cat = { _id: 'c1', name: '旧名', intro: '旧简介', pendingEdit: { fields: { name: '新名' }, editBy: 'u1', editAt: 1 } };
-  const out = applyPendingEdit(cat);
-  assert.equal(out.name, '新名');
-  assert.equal(out.intro, '旧简介');
-  assert.equal(out.pendingEdit, null);
 });
 
 test('canApprove：只有 admin/owner 能审批，且不能审批自己的提交（? 允许，owner 首只猫就是自己提交的）', () => {
