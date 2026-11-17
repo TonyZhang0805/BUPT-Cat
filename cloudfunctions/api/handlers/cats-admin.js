@@ -4,12 +4,13 @@ const { ApiError } = require('../lib/respond');
 const { isAdmin } = require('../lib/auth');
 const { projectCat } = require('../lib/project');
 const { validateCatFields, canApprove, initialTimestamps, changedTimestamps } = require('../lib/cat-edit');
-const { isValidFileId, MAX_PHOTO_BYTES, randomPhotoId } = require('../lib/photo-util');
+const { isValidFileId, MAX_PHOTO_BYTES, randomPhotoId, normalizePhotoIds } = require('../lib/photo-util');
 const { resolveTakenMonth } = require('../lib/photo-month');
 const { prepareRelations, persistRelations, removeRelationsForCat, relationsForCat } = require('../lib/relations');
 const { removeWhere } = require('../lib/db-util');
 const { nextCover } = require('../lib/cats-util');
 const { findCat, mutateCat } = require('../lib/cat-store');
+const { deleteCloudFiles } = require('../lib/cloud-files');
 
 const FAVORITES = 'cat_favorites';
 
@@ -20,17 +21,6 @@ const MAX_LIMIT = 100;
 const MAX_PENDING_PHOTOS = 1;
 
 const hasOwn = (obj, key) => !!obj && Object.prototype.hasOwnProperty.call(obj, key);
-
-// 删除提交后清理云存储文件：失败不阻塞数据库删除（孤儿文件有专门清理任务）
-async function deleteCloudFiles(cloud, fileIds) {
-  const list = (fileIds || []).filter((id) => typeof id === 'string' && id.startsWith('cloud://'));
-  if (!list.length || !cloud || typeof cloud.deleteFile !== 'function') return;
-  try {
-    await cloud.deleteFile({ fileList: list.slice(0, 50) });
-  } catch (e) {
-    /* 云存储删除失败不影响提交删除 */
-  }
-}
 
 // 待审/我的提交条目需要展示提交者昵称（审计用户筛选/我的投稿）。
 // 一次 in 查询即可；users 集合读失败时按空处理，不阻塞审核列表。
@@ -555,17 +545,6 @@ async function applyPhotoReview({ db, catId, photoIds, action }) {
   if (!out.ok) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
   if (!out.changed) return { approved: 0, rejected: 0, remaining, coverPhotoId: coverBefore, changed: false };
   return Object.assign({ changed: true }, out.result);
-}
-
-// 审核入参里的照片 id：支持 photoIds 数组（批量）与单个 photoId（旧客户端兼容）
-function normalizePhotoIds(payload) {
-  const out = [];
-  const push = (id) => {
-    if (typeof id === 'string' && id && out.indexOf(id) < 0) out.push(id);
-  };
-  if (payload && Array.isArray(payload.photoIds)) payload.photoIds.forEach(push);
-  if (payload && payload.photoId) push(payload.photoId);
-  return out.slice(0, 50);
 }
 
 // 照片审核详情（审核中心点进一条「N 张待审照片」）：

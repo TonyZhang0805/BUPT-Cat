@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page {{selectMode ? 'selecting' : ''}}">
   <nav-bar id="nav" title-key="gallery.title" show-back="{{true}}"></nav-bar>
 
   <view class="empty" wx:if="{{loadError}}">
@@ -14,7 +14,16 @@
     <!-- 最上面：哪只猫 + 共多少张 -->
     <view class="cat-head">
       <view class="cat-name">{{catName}}</view>
-      <view class="cat-count">{{countLabel}}</view>
+      <view class="cat-head-right">
+        <view class="cat-count">{{countLabel}}</view>
+        <!-- 批量删除入口：仅管理员/创建者可见；普通用户没有选择与删除 -->
+        <view
+          id="btn-gallery-select"
+          class="select-toggle {{selectMode ? 'is-on' : ''}}"
+          wx:if="{{isAdmin}}"
+          bindtap="onToggleSelectMode"
+        >{{selectMode ? txt.cancel : txt.select}}</view>
+      </view>
     </view>
 
     <!-- 顶部筛选：全部 + 有照片的月份，可多选 -->
@@ -44,7 +53,8 @@
       <view class="month-title">{{group.label}}</view>
       <view class="photo-grid">
         <view
-          class="photo-cell"
+          id="gallery-photo-{{photo.photoId}}"
+          class="photo-cell {{photo.selected ? 'is-selected' : ''}}"
           wx:for="{{group.items}}"
           wx:key="photoId"
           wx:for-item="photo"
@@ -55,19 +65,39 @@
             mode="aspectFill"
             data-url="{{photo.url}}"
             data-id="{{photo.photoId}}"
-            bindtap="onPreview"
+            bindtap="onPhotoTap"
             bindlongpress="onPhotoManage"
           />
           <view class="photo-badge cover" wx:if="{{photo.isCover}}">{{txt.coverBadge}}</view>
           <view class="photo-badge pending" wx:elif="{{photo.pending}}">{{txt.pendingBadge}}</view>
+          <!-- 选择模式：勾选圈；非选择模式：管理员单张管理入口（设为封面/删除） -->
+          <view
+            class="photo-check {{photo.selected ? 'is-on' : ''}}"
+            wx:if="{{selectMode}}"
+            data-id="{{photo.photoId}}"
+            bindtap="onPhotoTap"
+          >{{photo.selected ? '✓' : ''}}</view>
           <view
             class="photo-manage"
-            wx:if="{{isAdmin}}"
+            wx:if="{{isAdmin && !selectMode}}"
             data-id="{{photo.photoId}}"
             catchtap="onPhotoManage"
           >⋯</view>
         </view>
       </view>
+    </view>
+
+    <!-- 选择模式底部操作条：全选/取消全选 + 已选数量 + 删除（没选时不可点） -->
+    <view class="select-bar" wx:if="{{selectMode}}">
+      <view class="select-bar-info">
+        <view id="btn-gallery-select-all" class="select-bar-btn ghost" bindtap="onToggleSelectAll">{{allVisibleSelected ? txt.deselectAll : txt.selectAll}}</view>
+        <view class="select-bar-count">{{selectedLabel}}</view>
+      </view>
+      <view
+        id="btn-gallery-delete"
+        class="select-bar-btn danger {{selectedCount > 0 && !deleting ? '' : 'is-disabled'}}"
+        bindtap="onDeleteSelected"
+      >{{txt.deleteSelected}}</view>
     </view>
   </block>
 </view>

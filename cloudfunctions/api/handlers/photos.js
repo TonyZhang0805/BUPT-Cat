@@ -10,9 +10,15 @@ const {
   isValidFileId,
   MAX_PHOTO_BYTES,
   randomPhotoId,
+  normalizePhotoIds,
 } = require('../lib/photo-util');
 const { resolveTakenMonth } = require('../lib/photo-month');
 const { findCat, appendPhoto, mutateCat, photoVersionOf } = require('../lib/cat-store');
+const { nextCover } = require('../lib/cats-util');
+const { deleteCloudFiles } = require('../lib/cloud-files');
+
+// 照片墙批量删除一次最多处理多少张（全选一屏/多屏照片也够用）
+const BATCH_DELETE_MAX = 100;
 
 const CATS = 'cats';
 // 一次上传（批量选图）共用一个 batchId：审核中心按 batchId 把同一次提交的多张照片
@@ -112,4 +118,31 @@ async function deletePhoto({ db, user, payload }) {
   return out.result;
 }
 
-module.exports = { uploadPhoto, setCover, deletePhoto };
+// 管理员/创建者在照片墙批量删除照片（选择模式 → 全选/多选 → 确认删除）。
+// 与单张删除共用乐观锁：和并发上传/审核交错时不会互相覆盖；删完补封面、清理云存储文件。
+async function deletePhotos({ db, cloud, user, payload }) {
+  if (!canDeletePhoto(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+  const ids = normalizePhotoIds(payload, BATCH_DELETE_MAX);
+  if (!ids.length) throw new ApiError('VALIDATION', 'err.photo.noSelection');
+
+  let removedFiles = [];
+  const out = await mutateCat(db, payload && payload.catId, (cat) => {
+    const photos = cat.photos || [];
+    const present = new Set(photos.filter((p) => p && p.photoId).map((p) => p.photoId));
+    // 已被别人删掉的 id 跳过（幂等），全部都不在了才报 not found
+    const removeIds = ids.filter((id) => present.has(id));
+    if (!removeIds.length) throw new ApiError('NOT_FOUND', 'err.photo.notFound');
+    const removeSet = new Set(removeIds);
+    const left = photos.filter((p) => !p || !removeSet.has(p.photoId));
+    removedFiles = photos.filter((p) => p && removeSet.has(p.photoId)).map((p) => p.fileId);
+    return {
+      data: { photos: left, coverPhotoId: nextCover(left, cat.coverPhotoId || null) },
+      result: { deleted: removeIds.length, photoIds: removeIds },
+    };
+  });
+  if (!out.ok) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+  await deleteCloudFiles(cloud, removedFiles);
+  return out.result;
+}
+
+module.exports = { uploadPhoto, setCover, deletePhoto, deletePhotos };
