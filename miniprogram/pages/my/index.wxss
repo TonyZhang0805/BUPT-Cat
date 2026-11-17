@@ -1,8 +1,52 @@
 .page {
   min-height: 100vh;
   background: var(--color-bg, #f4f5f3);
-  padding: 16rpx 24rpx 64rpx;
+  padding: 0 24rpx 64rpx;
   box-sizing: border-box;
+}
+
+.toolbar {
+  padding: 8rpx 0 12rpx;
+}
+
+.search-row {
+  display: flex;
+  margin-bottom: 14rpx;
+}
+
+.search {
+  flex: 1;
+  height: 72rpx;
+  padding: 0 24rpx;
+  box-sizing: border-box;
+  font-size: 26rpx;
+  background: var(--color-surface, #ffffff);
+  border-radius: 16rpx;
+}
+
+.filter-label {
+  margin: 10rpx 0 8rpx;
+  font-size: 21rpx;
+  color: var(--color-text-muted, #6f7773);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.chip {
+  padding: 8rpx 22rpx;
+  font-size: 23rpx;
+  color: var(--color-text, #1f2421);
+  background: var(--color-surface, #ffffff);
+  border-radius: 999rpx;
+}
+
+.chip-active {
+  color: #ffffff;
+  background: var(--color-primary, #2f6b4f);
 }
 
 .empty {
@@ -13,26 +57,41 @@
 }
 
 .item {
-  margin-bottom: 20rpx;
-  padding: 28rpx;
+  margin-top: 18rpx;
+  padding: 24rpx 28rpx;
   background: var(--color-surface, #ffffff);
   border-radius: var(--radius-card, 20rpx);
 }
 
-.name-row {
+.type-row {
   display: flex;
   align-items: center;
 }
 
-.name {
-  font-size: 32rpx;
-  font-weight: 600;
-  color: var(--color-text, #1f2421);
+.type-badge {
+  padding: 3rpx 14rpx;
+  font-size: 20rpx;
+  border-radius: 8rpx;
+}
+
+.type-new {
+  color: var(--color-primary, #2f6b4f);
+  background: var(--color-primary-soft, #e6efe9);
+}
+
+.type-photo {
+  color: var(--color-bar-blue, #3c6e9f);
+  background: #e8f0f8;
+}
+
+.type-edit {
+  color: var(--color-warn, #b4762e);
+  background: var(--color-warn-soft, #f6ecdd);
 }
 
 .status {
   margin-left: 12rpx;
-  padding: 4rpx 14rpx;
+  padding: 3rpx 14rpx;
   font-size: 20rpx;
   border-radius: 8rpx;
 }
@@ -52,8 +111,24 @@
   background: #fbeceb;
 }
 
+.arrow {
+  margin-left: auto;
+  font-size: 32rpx;
+  color: var(--color-text-muted, #6f7773);
+}
+
+.name-row {
+  margin-top: 12rpx;
+}
+
+.name {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: var(--color-text, #1f2421);
+}
+
 .meta {
-  margin-top: 10rpx;
+  margin-top: 8rpx;
   font-size: 22rpx;
   color: var(--color-text-muted, #6f7773);
 }

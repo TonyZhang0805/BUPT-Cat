@@ -100,7 +100,14 @@ Page({
     const nav = this.selectComponent('#nav');
     if (nav && nav.refreshLang) nav.refreshLang();
     if (this.data.cat) this.decorate(this.data.cat);
-    if (this.data.photoUrls && this.data.photoUrls.length) this.applyPhotoDisplay();
+    if (this.data.photoUrls && this.data.photoUrls.length) {
+      const photoUrls = this.data.photoUrls.map((photo) => ({
+        ...photo,
+        monthLabel: photo.takenMonth ? photoMonth.monthLabel(photo.takenMonth) : '',
+      }));
+      this.setData({ photoUrls });
+      this.applyPhotoDisplay();
+    }
     if (this.rawRelations) this.setData({ relations: this.buildRelationCards() });
   },
 
@@ -171,6 +178,8 @@ Page({
         url: urlMap[p.fileId] || PLACEHOLDER,
         isCover: !!coverPhoto && coverPhoto.photoId === p.photoId,
         pending: p.status !== 'approved',
+        takenMonth: photoMonth.photoMonth(p),
+        monthLabel: photoMonth.monthLabel(photoMonth.photoMonth(p)),
       }));
       this.setData({
         loadError: '',

@@ -71,6 +71,9 @@ const ACTIONS = {
   approvePhoto: { auth: true, run: catsAdmin.approvePhoto },
   rejectPhoto: { auth: true, run: catsAdmin.rejectPhoto },
   listMySubmissions: { auth: true, run: catsAdmin.listMySubmissions },
+  getMySubmission: { auth: true, run: catsAdmin.getMySubmission },
+  updateMySubmission: { auth: true, run: catsAdmin.updateMySubmission },
+  replaceMyPendingPhoto: { auth: true, run: catsAdmin.replaceMyPendingPhoto },
 
   uploadPhoto: { auth: true, run: photos.uploadPhoto },
   setCover: { auth: true, run: photos.setCover },

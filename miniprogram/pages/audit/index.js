@@ -3,8 +3,16 @@ const { callApi } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
 const { resolveTempUrls, displayNickname } = require('../../utils/cats');
 const photoMonth = require('../../utils/photo-month');
+const submissionFilter = require('../../utils/submission-filter');
 
 const CAMPUS_KEYS = { xitucheng: 'tab.xitucheng', shahe: 'tab.shahe' };
+const TYPE_KEYS = { new: 'my.type.new', photo: 'my.type.photo', edit: 'my.type.edit' };
+const TYPE_FILTERS = [
+  { key: 'all', labelKey: 'audit.typeAll' },
+  { key: 'new', labelKey: 'my.type.new' },
+  { key: 'photo', labelKey: 'my.type.photo' },
+  { key: 'edit', labelKey: 'my.type.edit' },
+];
 
 function campusLabel(campus) {
   return t(CAMPUS_KEYS[campus] || CAMPUS_KEYS.xitucheng);
@@ -13,9 +21,6 @@ function campusLabel(campus) {
 function buildText() {
   return {
     title: t('audit.title'),
-    pendingNew: t('audit.pendingNew'),
-    pendingEdits: t('audit.pendingEdits'),
-    pendingPhotos: t('audit.pendingPhotos'),
     reviewHint: t('audit.reviewHint'),
     approve: t('btn.approve'),
     reject: t('btn.reject'),
@@ -26,21 +31,32 @@ function buildText() {
     cancel: t('common.cancel'),
     none: t('common.none'),
     photoUploader: t('audit.photoUploader'),
+    search: t('audit.searchPlaceholder'),
+    filterType: t('audit.filterType'),
+    filterUser: t('audit.filterUser'),
+    allUsers: t('audit.allUsers'),
+    emptySearch: t('audit.emptySearch'),
   };
 }
 
 Page({
   data: {
     txt: {},
-    pendingNew: [],
-    pendingEdits: [],
-    pendingPhotos: [],
+    rawItems: [],
+    items: [],
     counts: { newCats: 0, edits: 0, photos: 0, total: 0 },
+    keyword: '',
+    typeFilter: 'all',
+    userFilter: 'all',
+    typeTabs: [],
+    userTabs: [],
+    emptyText: '',
+    totalLabel: '',
     busy: false,
   },
 
   onLoad() {
-    this.raw = { pendingNew: [], pendingEdits: [], pendingPhotos: [] };
+    this.raw = [];
     this.urlMap = {};
     this.counts = { newCats: 0, edits: 0, photos: 0, total: 0 };
     this.refreshLang();
@@ -53,60 +69,111 @@ Page({
   },
 
   refreshLang() {
-    this.setData({ txt: buildText() });
+    this.setData({
+      txt: buildText(),
+      typeTabs: this.buildTypeTabs(),
+      userTabs: this.buildUserTabs(this.data.userFilter),
+    });
     this.applyData();
     const nav = this.selectComponent('#nav');
     if (nav && nav.refreshLang) nav.refreshLang();
   },
 
-  // 原始数据存 this.raw，语言切换/刷新时统一重新装饰（校区、缩略图 URL）
-  applyData() {
-    const raw = this.raw || {};
-    const urlMap = this.urlMap || {};
-    const withThumb = (cat) => {
-      const photo = (cat.photos || [])[0];
-      return {
-        ...cat,
-        campusLabel: campusLabel(cat.campus),
-        thumbUrl: (photo && urlMap[photo.fileId]) || '',
-      };
-    };
-    this.setData({
-      pendingNew: (raw.pendingNew || []).map(withThumb),
-      pendingEdits: (raw.pendingEdits || []).map(withThumb),
-      pendingPhotos: (raw.pendingPhotos || []).map((photo) => ({
-        ...photo,
-        campusLabel: campusLabel(photo.campus),
-        uploader: displayNickname(photo.uploaderNickname) || '',
-        monthLabel: photoMonth.isValidMonth(photo.takenMonth) ? photoMonth.monthLabel(photo.takenMonth) : '',
-        url: urlMap[photo.fileId] || '',
-      })),
-      counts: this.counts || { newCats: 0, edits: 0, photos: 0, total: 0 },
+  buildTypeTabs() {
+    const active = this.data.typeFilter;
+    return TYPE_FILTERS.map((item) => ({ key: item.key, label: t(item.labelKey), active: item.key === active }));
+  },
+
+  // 用户筛选选项：从当前待审条目里去重生成；提交者未知时用「未知」
+  buildUserTabs(activeUser) {
+    const active = activeUser || 'all';
+    const seen = {};
+    const tabs = [{ key: 'all', label: t('audit.allUsers'), active: active === 'all' }];
+    (this.raw || []).forEach((item) => {
+      const id = item.submitterId || 'unknown';
+      if (seen[id]) return;
+      seen[id] = true;
+      tabs.push({
+        key: id,
+        label: displayNickname(item.submitterName) || item.submitterName || t('common.none'),
+        active: active === id,
+      });
     });
+    return tabs;
+  },
+
+  applyData() {
+    const urlMap = this.urlMap || {};
+    const items = (this.raw || []).map((item) => ({
+      ...item,
+      typeLabel: t(TYPE_KEYS[item.type] || TYPE_KEYS.new),
+      campusLabel: campusLabel(item.campus),
+      submitterLabel: displayNickname(item.submitterName) || item.submitterName || t('common.none'),
+      monthLabel: photoMonth.isValidMonth(item.takenMonth) ? photoMonth.monthLabel(item.takenMonth) : '',
+      thumbUrl: (item.thumbFileId && urlMap[item.thumbFileId]) || '',
+      key: `${item.type}:${item.catId}:${item.photoId || ''}`,
+    }));
+    this.decorated = items;
+    this.applyFilter();
+    const counts = this.counts || { newCats: 0, edits: 0, photos: 0, total: 0 };
+    this.setData({ counts, totalLabel: t('audit.total', { n: counts.total || 0 }) });
+  },
+
+  applyFilter() {
+    const items = submissionFilter.filterSubmissions(this.decorated || [], {
+      keyword: this.data.keyword,
+      type: this.data.typeFilter,
+      submitterId: this.data.userFilter,
+    });
+    const filtering = submissionFilter.isFiltering({
+      keyword: this.data.keyword,
+      type: this.data.typeFilter,
+      submitterId: this.data.userFilter,
+    });
+    this.setData({ items, emptyText: filtering ? this.data.txt.emptySearch : this.data.txt.empty });
   },
 
   async load() {
     try {
       const res = await callApi('listPending');
-      this.raw = {
-        pendingNew: res.pendingNew || [],
-        pendingEdits: res.pendingEdits || [],
-        pendingPhotos: res.pendingPhotos || [],
-      };
-      this.counts = res.counts || { newCats: 0, edits: 0, photos: 0, total: 0 };
-      const fileIds = [];
-      (this.raw.pendingNew || []).concat(this.raw.pendingEdits || []).forEach((cat) => {
-        (cat.photos || []).forEach((photo) => fileIds.push(photo.fileId));
-      });
-      (this.raw.pendingPhotos || []).forEach((photo) => fileIds.push(photo.fileId));
+      this.raw = (res && res.items) || [];
+      this.counts = (res && res.counts) || { newCats: 0, edits: 0, photos: 0, total: 0 };
+      // 当前筛选的用户已没有待审条目时回到「全部用户」，避免卡在空列表且无高亮
+      const activeUser = this.data.userFilter;
+      if (
+        activeUser !== 'all' &&
+        !this.raw.some((item) => (item.submitterId || 'unknown') === activeUser)
+      ) {
+        this.setData({ userFilter: 'all' });
+      }
+      const fileIds = this.raw.map((item) => item.thumbFileId).filter(Boolean);
       this.urlMap = await resolveTempUrls(fileIds);
+      this.setData({ userTabs: this.buildUserTabs(this.data.userFilter) });
       this.applyData();
     } catch (e) {
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
     }
   },
 
-  // 点条目 → 审核详情页（能看到完整内容 / 照片后再决定）
+  onSearch(e) {
+    this.setData({ keyword: e.detail.value });
+    this.applyFilter();
+  },
+
+  onTypeTap(e) {
+    const type = e.currentTarget.dataset.type;
+    if (!type || type === this.data.typeFilter) return;
+    this.setData({ typeFilter: type, typeTabs: this.buildTypeTabs() });
+    this.applyFilter();
+  },
+
+  onUserTap(e) {
+    const user = e.currentTarget.dataset.user;
+    if (!user || user === this.data.userFilter) return;
+    this.setData({ userFilter: user, userTabs: this.buildUserTabs(user) });
+    this.applyFilter();
+  },
+
   onRowTap(e) {
     const dataset = e.currentTarget.dataset;
     if (!dataset.type || !dataset.id) return;
@@ -155,7 +222,6 @@ Page({
     });
   },
 
-  // 下拉刷新：重新拉待审列表
   async onPullDownRefresh() {
     try {
       await this.load();

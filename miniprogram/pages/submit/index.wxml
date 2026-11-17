@@ -31,7 +31,7 @@
     <view class="field-hint">{{txt.birthHint}}</view>
 
     <!-- 性别只有新建、或管理员编辑时才可改；普通用户编辑时整块隐藏 -->
-    <view class="field" wx:if="{{!isEdit || isAdmin}}">
+    <view class="field" wx:if="{{!isEdit || isAdmin || isMySubmission}}">
       <text class="label">{{txt.sex}}</text>
       <picker mode="selector" range="{{sexLabels}}" value="{{form.sexIndex}}" data-field="sexIndex" bindchange="onPicker">
         <view class="picker">{{sexLabels[form.sexIndex]}}</view>
@@ -73,8 +73,16 @@
       </view>
     </view>
 
-    <view class="field" wx:if="{{!isEdit}}">
+    <view class="field" wx:if="{{!isEdit || isMySubmission}}">
       <text class="label">{{txt.photoTitle}}</text>
+      <!-- 我的提交编辑：保留/删除已提交照片；可再补一张新照片 -->
+      <view class="existing-grid" wx:if="{{isMySubmission && existingPhotos.length}}">
+        <view class="existing-cell" wx:for="{{existingPhotos}}" wx:key="photoId">
+          <image class="existing-photo" src="{{item.url}}" mode="aspectFill" />
+          <view class="existing-remove" data-id="{{item.photoId}}" catchtap="onRemoveExistingPhoto">×</view>
+          <view class="existing-month" wx:if="{{item.monthLabel}}">{{item.monthLabel}}</view>
+        </view>
+      </view>
       <view class="photo-pick" wx:if="{{!photoPreview}}" id="btn-pick-photo" bindtap="onChooseSubmitPhoto">
         <text class="photo-pick-plus">+</text>
         <text class="photo-pick-text">{{txt.photoPick}}</text>
@@ -120,7 +128,7 @@
       <input class="input" value="{{form.location}}" data-field="location" bindinput="onInput" />
     </view>
 
-    <view class="switches" wx:if="{{!isEdit || isAdmin}}">
+    <view class="switches" wx:if="{{!isEdit || isAdmin || isMySubmission}}">
       <view class="switch-row" id="switch-neutered" data-field="isNeutered" bindtap="onToggle">
         <text>{{txt.neutered}}</text>
         <text class="switch {{form.isNeutered ? 'on' : ''}}">{{form.isNeutered ? '✓' : ''}}</text>
@@ -141,7 +149,7 @@
     </view>
 
     <!-- 猫际关系：新建时所有人可填；已通过档案的编辑仅管理员（F27/F28） -->
-    <view class="field" id="field-relations" wx:if="{{!isEdit || isAdmin}}">
+    <view class="field" id="field-relations" wx:if="{{!isEdit || isAdmin || isMySubmission}}">
       <text class="label">{{txt.relation}}</text>
       <view class="hint">{{txt.relationHint}}</view>
       <view class="rel-list" wx:if="{{relations.length}}">
@@ -159,7 +167,7 @@
       <view class="rel-add" id="btn-add-relation" bindtap="onOpenRelationSheet">＋ {{txt.addRelation}}</view>
     </view>
 
-    <button id="btn-submit-cat" class="btn-primary" bindtap="onSubmit" disabled="{{busy}}">{{txt.submit}}</button>
+    <button id="btn-submit-cat" class="btn-primary" bindtap="onSubmit" disabled="{{busy}}">{{isMySubmission ? txt.resubmit : txt.submit}}</button>
     <view class="hint center">{{txt.hint}}</view>
   </view>
 
