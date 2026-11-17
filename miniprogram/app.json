@@ -5,6 +5,7 @@
     "pages/me/index",
     "pages/detail/index",
     "pages/gallery/index",
+    "pages/photo-upload/index",
     "pages/login/index",
     "pages/users/index",
     "pages/submit/index",

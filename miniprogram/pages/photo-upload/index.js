@@ -1,0 +1,210 @@
+const { t } = require('../../utils/i18n');
+const { callApi, getToken } = require('../../utils/api');
+const { keyForError } = require('../../utils/errors');
+const { preparePhoto } = require('../../utils/image');
+const photoMonth = require('../../utils/photo-month');
+
+const MAX_PICK_COUNT = 9;
+
+function buildText() {
+  return {
+    title: t('photoUpload.title'),
+    takenMonth: t('photo.takenMonth'),
+    hint: t('photoUpload.hint'),
+    pick: t('photoUpload.pick'),
+    addMore: t('photoUpload.addMore'),
+    upload: t('photoUpload.upload'),
+    selected: t('photoUpload.selected'),
+    empty: t('photoUpload.empty'),
+    remove: t('common.delete'),
+    uploadSuccess: t('photo.uploadSuccess'),
+    uploadPending: t('photo.uploadPending'),
+    uploadPartial: t('photo.uploadPartial'),
+    uploadFailed: t('photo.failed'),
+    monthInvalid: t('err.photo.monthInvalid'),
+    confirm: t('common.confirm'),
+    cancel: t('common.cancel'),
+  };
+}
+
+Page({
+  data: {
+    catId: '',
+    catName: '',
+    txt: {},
+    photos: [],
+    uploading: false,
+    takenMonth: '',
+    takenMonthLabel: '',
+    currentMonth: '',
+    countLabel: '',
+  },
+
+  onLoad(query) {
+    const month = photoMonth.currentMonth();
+    let catName = (query && query.name) || '';
+    try {
+      catName = decodeURIComponent(catName);
+    } catch (e) {
+      /* 非法转义时保留原值 */
+    }
+    this.setData({
+      catId: (query && (query.catId || query.id)) || '',
+      catName,
+      txt: buildText(),
+      takenMonth: month,
+      takenMonthLabel: photoMonth.monthLabel(month),
+      currentMonth: month,
+      countLabel: t('photoUpload.selected', { n: 0, max: MAX_PICK_COUNT }),
+    });
+    if (!getToken()) {
+      wx.showToast({ title: t('err.UNAUTHORIZED'), icon: 'none' });
+      setTimeout(() => wx.navigateBack({ fail: () => wx.reLaunch({ url: '/pages/login/index' }) }), 600);
+      return;
+    }
+    if (!this.data.catId) {
+      wx.showToast({ title: t('err.cat.notFound'), icon: 'none' });
+      setTimeout(() => wx.navigateBack(), 600);
+    }
+  },
+
+  refreshLang() {
+    this.setData({
+      txt: buildText(),
+      takenMonthLabel: photoMonth.monthLabel(this.data.takenMonth || photoMonth.currentMonth()),
+      countLabel: t('photoUpload.selected', { n: (this.data.photos || []).length, max: MAX_PICK_COUNT }),
+    });
+    const nav = this.selectComponent('#nav');
+    if (nav && nav.refreshLang) nav.refreshLang();
+  },
+
+  onTakenMonthChange(e) {
+    const month = String((e.detail && e.detail.value) || '').slice(0, 7);
+    if (!photoMonth.isValidMonth(month)) return;
+    this.setData({
+      takenMonth: month,
+      takenMonthLabel: photoMonth.monthLabel(month),
+    });
+  },
+
+  // 一次最多 9 张；可分多次选择，已选照片可删除
+  onPick() {
+    if (this.data.uploading) return;
+    const remain = MAX_PICK_COUNT - (this.data.photos || []).length;
+    if (remain <= 0) {
+      wx.showToast({ title: this.data.txt.hint, icon: 'none' });
+      return;
+    }
+    wx.chooseMedia({
+      count: remain,
+      mediaType: ['image'],
+      sizeType: ['compressed'],
+      success: (res) => {
+        const picked = (res.tempFiles || []).filter(Boolean).slice(0, remain);
+        if (!picked.length) return;
+        const photos = (this.data.photos || []).concat(
+          picked.map((file) => ({ tempFilePath: file.tempFilePath, size: file.size || 0 }))
+        );
+        this.setData({
+          photos,
+          countLabel: t('photoUpload.selected', { n: photos.length, max: MAX_PICK_COUNT }),
+        });
+      },
+    });
+  },
+
+  onRemove(e) {
+    if (this.data.uploading) return;
+    const index = Number(e.currentTarget.dataset.index);
+    const photos = (this.data.photos || []).slice();
+    if (!(index >= 0 && index < photos.length)) return;
+    photos.splice(index, 1);
+    this.setData({
+      photos,
+      countLabel: t('photoUpload.selected', { n: photos.length, max: MAX_PICK_COUNT }),
+    });
+  },
+
+  onPreview(e) {
+    const index = Number(e.currentTarget.dataset.index);
+    const urls = (this.data.photos || []).map((photo) => photo.tempFilePath).filter(Boolean);
+    if (!urls.length) return;
+    wx.previewImage({ urls, current: urls[index] || urls[0] });
+  },
+
+  // 逐张「压缩 → 上传 → 登记」；成功后 toast 并返回详情页
+  async onUpload() {
+    if (this.data.uploading) return;
+    if (!getToken()) {
+      wx.showToast({ title: t('err.UNAUTHORIZED'), icon: 'none' });
+      return;
+    }
+    const photos = this.data.photos || [];
+    if (!photos.length) {
+      wx.showToast({ title: this.data.txt.empty, icon: 'none' });
+      return;
+    }
+    const takenMonth = this.data.takenMonth || photoMonth.currentMonth();
+    if (!photoMonth.isValidMonth(takenMonth)) {
+      wx.showToast({ title: this.data.txt.monthInvalid, icon: 'none' });
+      return;
+    }
+
+    this.setData({ uploading: true });
+    const total = photos.length;
+    const failed = [];
+    let ok = 0;
+    let pendingCount = 0;
+    let firstError = null;
+    for (let i = 0; i < total; i += 1) {
+      wx.showLoading({ title: `${i + 1}/${total}`, mask: true });
+      try {
+        const prepared = await preparePhoto(photos[i]);
+        const up = await wx.cloud.uploadFile({
+          cloudPath: `cats/${this.data.catId}/${Date.now()}_${i}.jpg`,
+          filePath: prepared.tempFilePath,
+        });
+        const res = await callApi('uploadPhoto', {
+          catId: this.data.catId,
+          fileId: up.fileID,
+          size: prepared.size,
+          takenMonth,
+        });
+        if (res && res.status === 'pending') pendingCount += 1;
+        ok += 1;
+      } catch (err) {
+        failed.push(photos[i]);
+        if (!firstError) {
+          firstError = err && err.code === 'PHOTO_TOO_LARGE' ? { msgKey: 'photo.tooLarge' } : err;
+        }
+        console.warn('[photo-upload] 第 ' + (i + 1) + ' 张上传失败', err);
+      }
+    }
+    wx.hideLoading();
+    this.setData({ uploading: false });
+
+    if (ok > 0 && failed.length === 0) {
+      const title = pendingCount > 0 ? t('photo.uploadPending', { n: pendingCount }) : this.data.txt.uploadSuccess;
+      wx.showToast({ title, icon: pendingCount > 0 ? 'none' : 'success' });
+      setTimeout(() => {
+        wx.navigateBack({
+          fail: () => wx.reLaunch({ url: `/pages/detail/index?id=${this.data.catId}` }),
+        });
+      }, 900);
+      return;
+    }
+
+    // 部分/全部失败：成功的已入库，失败的保留在页面上可重试
+    this.setData({
+      photos: failed,
+      countLabel: t('photoUpload.selected', { n: failed.length, max: MAX_PICK_COUNT }),
+    });
+    if (ok === 0 && firstError && firstError.msgKey) {
+      wx.showToast({ title: t(keyForError(firstError)), icon: 'none' });
+    } else if (ok === 0) {
+      wx.showToast({ title: this.data.txt.uploadFailed, icon: 'none' });
+    } else {
+      wx.showToast({ title: t('photo.uploadPartial', { ok, fail: failed.length }), icon: 'none' });
+    }
+  },
+});
