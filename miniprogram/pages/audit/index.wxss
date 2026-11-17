@@ -98,11 +98,6 @@
   background: #e8f0f8;
 }
 
-.type-edit {
-  color: var(--color-warn, #b4762e);
-  background: var(--color-warn-soft, #f6ecdd);
-}
-
 .item-thumb {
   width: 84rpx;
   height: 84rpx;

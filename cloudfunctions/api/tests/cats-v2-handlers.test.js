@@ -297,27 +297,25 @@ test('updateCat 管理员：关系替换是 diff（删除不在新列表的、�
   assert.equal(rows[0]._id, 'c_c1');
 });
 
-test('updateCat 普通用户：pendingEdit 不接受 isMissing 与 relations（但可以改 breed）', async () => {
+test('updateCat 普通用户：一律 FORBIDDEN，且不写猫字段/不改关系（v2.12）', async () => {
   const db = createFakeDb({
     cats: [cat('c1', { submittedBy: 'u1' }), cat('t1')],
     cat_relations: [],
   });
-  const out = await updateCat({
-    db,
-    user: USER,
-    payload: {
-      id: 'c1',
-      fields: { name: '用户改名', breed: 'calico', isMissing: true },
-      relations: [{ catId: 't1', type: 'friend' }],
-    },
-  });
-  assert.equal(out.pending, true);
-  const write = db.state.updates.filter((row) => row.name === 'cats')[0];
-  const pendingFields = write.data.pendingEdit.__set.fields;
-  assert.equal(pendingFields.name, '用户改名');
-  assert.equal(pendingFields.breed, 'calico');
-  assert.equal('isMissing' in pendingFields, false);
-  assert.equal('relations' in pendingFields, false);
+  await assert.rejects(
+    () =>
+      updateCat({
+        db,
+        user: USER,
+        payload: {
+          id: 'c1',
+          fields: { name: '用户改名', breed: 'calico', isMissing: true },
+          relations: [{ catId: 't1', type: 'friend' }],
+        },
+      }),
+    (e) => e.code === 'FORBIDDEN'
+  );
+  assert.equal(db.get('cats', 'c1').name, cat('c1').name, '猫字段不能被改');
   assert.deepEqual(db.all('cat_relations'), [], '普通用户不能改关系');
 });
 
@@ -404,7 +402,7 @@ test('reject：驳回待审新猫时清理提交时预存的关系', async () =>
     cat_relations: [{ _id: 'a_b', aId: 'a', bId: 'b', type: 'friend' }],
   });
   const out = await reject({ db, user: ADMIN, payload: { id: 'a', reason: '信息不全' } });
-  assert.deepEqual(out, { rejected: true, editRejected: false });
+  assert.deepEqual(out, { rejected: true });
   assert.equal(db.get('cats', 'a').status, 'rejected');
   assert.deepEqual(db.all('cat_relations'), []);
 });
@@ -415,7 +413,7 @@ test('approve：通过待审猫时保留关系（不误删）', async () => {
     cat_relations: [{ _id: 'a_b', aId: 'a', bId: 'b', type: 'friend' }],
   });
   const out = await approve({ db, user: ADMIN, payload: { id: 'a' } });
-  assert.deepEqual(out, { approved: true, merged: false });
+  assert.deepEqual(out, { approved: true });
   assert.equal(db.get('cats', 'a').status, 'approved');
   assert.equal(db.all('cat_relations').length, 1);
 });

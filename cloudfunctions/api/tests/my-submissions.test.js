@@ -59,7 +59,7 @@ function pendingPhoto(extra) {
   );
 }
 
-test('listMySubmissions：items 覆盖新猫 / 待审编辑 / 待审照片，cats 保持兼容', async () => {
+test('listMySubmissions：items 覆盖新猫 / 待审照片，cats 保持兼容（v2.12 无待审编辑）', async () => {
   const db = createFakeDb({
     users: [
       { _id: 'u1', nickname: '用户一', username: 'u1' },
@@ -68,12 +68,6 @@ test('listMySubmissions：items 覆盖新猫 / 待审编辑 / 待审照片，cat
     cats: [
       cat('c-pending', { name: '待审猫', createdAt: 300 }),
       cat('c-approved', { name: '已通过猫', status: 'approved', createdAt: 200 }),
-      cat('c-edit', {
-        name: '待审编辑猫',
-        status: 'approved',
-        createdAt: 100,
-        pendingEdit: { fields: { name: '新名字' }, editBy: 'u1', editAt: 400 },
-      }),
       cat('c-other', {
         name: '别人的猫',
         status: 'approved',
@@ -86,15 +80,15 @@ test('listMySubmissions：items 覆盖新猫 / 待审编辑 / 待审照片，cat
   });
 
   const out = await listMySubmissions({ db, user });
-  assert.equal(out.cats.length, 4, 'cats 兼容返回本人 4 只猫');
+  assert.equal(out.cats.length, 3, 'cats 兼容返回本人 3 只猫');
   const types = out.items.map((item) => [item.type, item.catName, item.status]);
   assert.deepEqual(types, [
-    ['edit', '待审编辑猫', 'pending'],
     ['new', '待审猫', 'pending'],
     ['new', '已通过猫', 'approved'],
     ['photo', '别人的猫', 'pending'],
     ['new', '被驳回猫', 'rejected'],
   ]);
+  assert.equal(out.items.find((item) => item.type === 'edit'), undefined, '不再有待审编辑条目');
   const photoItem = out.items.find((item) => item.type === 'photo');
   assert.equal(photoItem.photoId, 'p-other');
   assert.equal(photoItem.uploaderId, undefined);
@@ -234,16 +228,11 @@ test('replaceMyPendingPhoto：同 photoId 替换文件与月份；非本人/非�
   );
 });
 
-test('listPending：新增扁平 items，带类型与提交者昵称，兼容旧三组数组', async () => {
+test('listPending：扁平 items 只有新猫 / 待审照片两类（v2.12）', async () => {
   const db = createFakeDb({
     users: [{ _id: 'u1', nickname: '用户一', username: 'u1' }],
     cats: [
       cat('c1', { name: '待审新猫', status: 'pending' }),
-      cat('c2', {
-        name: '待审编辑猫',
-        status: 'approved',
-        pendingEdit: { fields: { name: '新名' }, editBy: 'u1', editAt: 300 },
-      }),
       cat('c3', {
         name: '有照片的猫',
         status: 'approved',
@@ -254,12 +243,9 @@ test('listPending：新增扁平 items，带类型与提交者昵称，兼容旧
 
   const out = await listPending({ db, user: owner });
   assert.equal(out.pendingNew.length, 1);
-  assert.equal(out.pendingEdits.length, 1);
   assert.equal(out.pendingPhotos.length, 1);
-  assert.deepEqual(out.items.map((item) => item.type), ['edit', 'photo', 'new'], '按提交时间倒序');
-  const editItem = out.items.find((item) => item.type === 'edit');
-  assert.equal(editItem.submitterName, '用户一');
-  assert.equal(editItem.submittedAt, 300);
+  assert.equal('pendingEdits' in out, false, '不再返回 pendingEdits');
+  assert.deepEqual(out.items.map((item) => item.type), ['photo', 'new'], '按提交时间倒序');
   const photoItem = out.items.find((item) => item.type === 'photo');
   assert.equal(photoItem.photoId, 'p9');
   assert.equal(photoItem.takenMonth, '2025-03');
@@ -371,4 +357,30 @@ test('updateMySubmission：保留原图又传新图（replacePhotoId 不是保�
   );
   assert.equal(db.get('cats', 'c1').photos.length, 1);
   assert.equal(db.get('cats', 'c1').photos[0].fileId, FILE_OLD);
+});
+
+test('历史遗留 pendingEdit 不再进入审核中心/我的提交，也不再返回编辑摘要（v2.12）', async () => {
+  const db = createFakeDb({
+    cats: [
+      cat('c-legacy', {
+        name: '旧数据猫',
+        status: 'approved',
+        submittedBy: 'u1',
+        createdAt: 100,
+        pendingEdit: { fields: { name: '旧待审改名' }, editBy: 'u1', editAt: 300 },
+      }),
+    ],
+  });
+
+  const adminOut = await listPending({ db, user: owner });
+  assert.deepEqual(adminOut.items, [], '历史 pendingEdit 不再出现在审核中心');
+  assert.deepEqual(adminOut.counts, { newCats: 0, photos: 0, total: 0 }, '也不计入待审计数');
+
+  const mine = await listMySubmissions({ db, user });
+  assert.equal(mine.items.find((item) => item.type === 'edit'), undefined);
+
+  const detail = await getMySubmission({ db, user, payload: { catId: 'c-legacy' } });
+  assert.equal(detail.type, 'new');
+  assert.equal(detail.canEdit, false, '已通过档案不可编辑');
+  assert.equal('pendingEdit' in detail, false);
 });

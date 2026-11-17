@@ -46,10 +46,7 @@ function buildText() {
   return {
     title: t('review.title'),
     typeNew: t('review.typeNew'),
-    typeEdit: t('review.typeEdit'),
     typePhoto: t('review.typePhoto'),
-    current: t('review.current'),
-    proposed: t('review.proposed'),
     submitted: t('review.submitted'),
     approveConfirm: t('review.approveConfirm'),
     approvePhotoConfirm: t('review.approvePhotoConfirm'),
@@ -94,7 +91,6 @@ Page({
     campusLabel: '',
     uploader: '',
     fields: [],
-    changes: [],
     relations: [],
     photoUrls: [],
     // 照片批量审核（type === 'photo'）
@@ -109,7 +105,7 @@ Page({
 
   onLoad(query) {
     const type = (query && query.type) || 'new';
-    this.type = type === 'edit' || type === 'photo' ? type : 'new';
+    this.type = type === 'photo' ? 'photo' : 'new';
     this.catId = (query && query.id) || '';
     this.photoIds = parsePhotoIds(query);
     this.setData({ type: this.type });
@@ -148,7 +144,7 @@ Page({
     return value === undefined || value === null || value === '' ? txt.none : String(value);
   },
 
-  // 新提交 / 待审编辑：字段对照 + 照片墙
+  // 新提交：字段对照 + 照片墙
   applyData() {
     const cat = this.cat;
     const txt = this.data.txt;
@@ -159,27 +155,6 @@ Page({
       label: t(FIELD_LABEL_KEYS[key]),
       value: this.valueFor(cat, key),
     }));
-
-    // 待审编辑：只把改动的字段拎出来做「旧 → 新」对比
-    let changes = [];
-    const editFields = (cat.pendingEdit && cat.pendingEdit.fields) || null;
-    if (this.type === 'edit' && editFields) {
-      const merged = { ...cat, ...editFields };
-      const keys = [];
-      if (editFields.birthYear !== undefined || editFields.birthMonth !== undefined) keys.push('birth');
-      FIELD_ORDER.forEach((key) => {
-        if (key === 'birth') return;
-        if (editFields[key] !== undefined) keys.push(key);
-      });
-      changes = keys
-        .filter((key) => key in FIELD_LABEL_KEYS)
-        .map((key) => ({
-          key,
-          label: t(FIELD_LABEL_KEYS[key]),
-          current: this.valueFor(cat, key),
-          next: this.valueFor(merged, key),
-        }));
-    }
 
     const urlMap = this.urlMap || {};
     const photoUrls = (cat.photos || []).map((photo) => ({
@@ -199,7 +174,6 @@ Page({
       catName: cat.name || '',
       campusLabel: t(CAMPUS_KEYS[cat.campus] || CAMPUS_KEYS.xitucheng),
       fields,
-      changes,
       relations,
       photoUrls,
     });

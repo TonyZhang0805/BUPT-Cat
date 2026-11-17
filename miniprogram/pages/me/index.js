@@ -61,7 +61,7 @@ Page({
     busy: false,
     credentialLabel: '', // 「用户名与密码 / 设置用户名密码」随账号状态切换
     confirmingDelete: false,
-    pendingCount: 0, // 审核中心红点：待审总数（新提交 + 待审编辑 + 待审照片）
+    pendingCount: 0, // 审核中心红点：待审总数（新提交 + 待审照片）
   },
 
   onLoad() {

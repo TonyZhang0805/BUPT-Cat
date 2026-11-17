@@ -7,12 +7,11 @@ const submissionFilter = require('../../utils/submission-filter');
 const { buildChips } = require('../../utils/chips');
 
 const CAMPUS_KEYS = { xitucheng: 'tab.xitucheng', shahe: 'tab.shahe' };
-const TYPE_KEYS = { new: 'my.type.new', photo: 'my.type.photo', edit: 'my.type.edit' };
+const TYPE_KEYS = { new: 'my.type.new', photo: 'my.type.photo' };
 const TYPE_FILTERS = [
   { key: 'all', labelKey: 'audit.typeAll' },
   { key: 'new', labelKey: 'my.type.new' },
   { key: 'photo', labelKey: 'my.type.photo' },
-  { key: 'edit', labelKey: 'my.type.edit' },
 ];
 
 function campusLabel(campus) {
@@ -45,7 +44,7 @@ Page({
     txt: {},
     rawItems: [],
     items: [],
-    counts: { newCats: 0, edits: 0, photos: 0, total: 0 },
+    counts: { newCats: 0, photos: 0, total: 0 },
     keyword: '',
     typeFilter: 'all',
     userFilter: 'all',
@@ -59,7 +58,7 @@ Page({
   onLoad() {
     this.raw = [];
     this.urlMap = {};
-    this.counts = { newCats: 0, edits: 0, photos: 0, total: 0 };
+    this.counts = { newCats: 0, photos: 0, total: 0 };
     this.setData({ typeTabs: this.buildTypeTabs(this.data.typeFilter) });
     this.refreshLang();
     this.load();
@@ -131,7 +130,7 @@ Page({
     });
     this.decorated = items;
     this.applyFilter();
-    const counts = this.counts || { newCats: 0, edits: 0, photos: 0, total: 0 };
+    const counts = this.counts || { newCats: 0, photos: 0, total: 0 };
     this.setData({ counts });
   },
 
@@ -160,7 +159,7 @@ Page({
     try {
       const res = await callApi('listPending');
       this.raw = (res && res.items) || [];
-      this.counts = (res && res.counts) || { newCats: 0, edits: 0, photos: 0, total: 0 };
+      this.counts = (res && res.counts) || { newCats: 0, photos: 0, total: 0 };
       // 当前筛选的用户已没有待审条目时回到「全部用户」，避免卡在空列表且无高亮
       const activeUser = this.data.userFilter;
       if (activeUser !== 'all' && !this.raw.some((item) => (item.submitterId || 'unknown') === activeUser)) {

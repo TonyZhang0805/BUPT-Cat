@@ -8,7 +8,7 @@ const { relationLabel } = require('../../utils/relations');
 const photoMonth = require('../../utils/photo-month');
 
 const STATUS_KEYS = { pending: 'status.pending', approved: 'status.approved', rejected: 'status.rejected' };
-const TYPE_KEYS = { new: 'my.type.new', photo: 'my.type.photo', edit: 'my.type.edit' };
+const TYPE_KEYS = { new: 'my.type.new', photo: 'my.type.photo' };
 const CAMPUS_KEYS = { xitucheng: 'tab.xitucheng', shahe: 'tab.shahe' };
 
 function campusLabel(campus) {
@@ -31,7 +31,6 @@ function buildText() {
     deleteSubmission: t('my.deleteSubmission'),
     deleteTitle: t('my.deleteTitle'),
     deleteContent: t('my.deleteContent'),
-    deleteEditContent: t('my.deleteEditContent'),
     deleteSuccess: t('my.deleteSuccess'),
     confirmDelete: t('common.delete'),
     cancel: t('common.cancel'),
@@ -116,10 +115,6 @@ Page({
     const type = raw.type || 'new';
     const status = raw.status || 'pending';
     const cat = raw.cat || {};
-    const isEdit = type === 'edit';
-    const merged = isEdit && raw.pendingEdit && raw.pendingEdit.fields
-      ? { ...cat, ...raw.pendingEdit.fields }
-      : cat;
     const labels = {
       name: t('form.name'),
       campus: t('form.campus'),
@@ -131,28 +126,28 @@ Page({
     };
     const fields = [];
     if (type !== 'photo') {
-      fields.push({ key: 'name', label: labels.name, value: merged.name || this.data.txt.none });
-      fields.push({ key: 'campus', label: labels.campus, value: campusLabel(merged.campus) });
+      fields.push({ key: 'name', label: labels.name, value: cat.name || this.data.txt.none });
+      fields.push({ key: 'campus', label: labels.campus, value: campusLabel(cat.campus) });
       fields.push({
         key: 'sex',
         label: labels.sex,
-        value: merged.sex ? t(`cat.sex.${merged.sex}`) : t('cat.sex.unknown'),
+        value: cat.sex ? t(`cat.sex.${cat.sex}`) : t('cat.sex.unknown'),
       });
       fields.push({
         key: 'breed',
         label: labels.breed,
-        value: merged.breed ? breedLabel(merged.breed) : this.data.txt.none,
+        value: cat.breed ? breedLabel(cat.breed) : this.data.txt.none,
       });
       fields.push({
         key: 'birth',
         label: labels.birth,
         value:
-          merged.birthYear && merged.birthMonth
-            ? t('cat.birth', { y: merged.birthYear, m: merged.birthMonth })
+          cat.birthYear && cat.birthMonth
+            ? t('cat.birth', { y: cat.birthYear, m: cat.birthMonth })
             : this.data.txt.none,
       });
-      fields.push({ key: 'intro', label: labels.intro, value: merged.intro || this.data.txt.none });
-      const tags = (merged.personalityTags || []).map((tag) => tagLabel(tag));
+      fields.push({ key: 'intro', label: labels.intro, value: cat.intro || this.data.txt.none });
+      const tags = (cat.personalityTags || []).map((tag) => tagLabel(tag));
       fields.push({
         key: 'personality',
         label: labels.personality,
@@ -229,11 +224,7 @@ Page({
       });
       return;
     }
-    const url =
-      this.data.type === 'new'
-        ? `/pages/submit/index?id=${this.data.catId}&from=my`
-        : `/pages/submit/index?id=${this.data.catId}`;
-    wx.navigateTo({ url });
+    wx.navigateTo({ url: `/pages/submit/index?id=${this.data.catId}&from=my` });
   },
 
   // 提交者删除自己的待审/被驳回提交：管理员侧不再需要审核
@@ -241,7 +232,7 @@ Page({
     if (!this.data.canDelete) return;
     wx.showModal({
       title: this.data.txt.deleteTitle,
-      content: this.data.type === 'edit' ? this.data.txt.deleteEditContent : this.data.txt.deleteContent,
+      content: this.data.txt.deleteContent,
       confirmText: this.data.txt.confirmDelete,
       cancelText: this.data.txt.cancel,
       confirmColor: '#b4453c',

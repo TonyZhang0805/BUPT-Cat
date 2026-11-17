@@ -124,7 +124,7 @@ test('deleteMySubmission：已通过的新猫不能由提交者删除；他人�
   assert.equal(db.get('cats', 'c-approved').status, 'approved');
 });
 
-test('deleteMySubmission：待审编辑只撤回这次编辑，已通过档案保持', async () => {
+test('deleteMySubmission：已通过档案不可删（含历史 pendingEdit 字段也不撤回）', async () => {
   const db = createFakeDb({
     cats: [
       cat('c1', {
@@ -133,14 +133,16 @@ test('deleteMySubmission：待审编辑只撤回这次编辑，已通过档案�
       }),
     ],
   });
-  const out = await deleteMySubmission({ db, cloud: makeCloud([]), user, payload: { catId: 'c1' } });
-  assert.deepEqual(out, { deleted: true, type: 'edit' });
+  await assert.rejects(
+    () => deleteMySubmission({ db, cloud: makeCloud([]), user, payload: { catId: 'c1' } }),
+    (e) => e.code === 'CONFLICT' && e.msgKey === 'err.cat.notDeletable'
+  );
   const saved = db.get('cats', 'c1');
-  assert.equal(saved.pendingEdit, null, '撤回后不再有待审编辑');
   assert.equal(saved.status, 'approved', '档案本身保持已通过');
+  assert.ok(saved.pendingEdit, '历史 pendingEdit 字段不再参与流程，也不会被这条删除逻辑清空');
 
   const pending = await listPending({ db, user: owner });
-  assert.equal(pending.items.length, 0, '管理员侧不再有待审编辑');
+  assert.equal(pending.items.length, 0, '历史 pendingEdit 不再进入审核中心');
   const mine = await listMySubmissions({ db, user });
   assert.equal(mine.items.find((item) => item.type === 'edit'), undefined);
 });

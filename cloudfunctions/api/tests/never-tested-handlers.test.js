@@ -264,7 +264,7 @@ test('deleteCat：已软删 / 不存在 → NOT_FOUND，且不写库', async () 
 
 // ---------- listMySubmissions ----------
 
-test('listMySubmissions：只返回本人未删投稿，并带上自己的驳回理由与 pendingEdit 摘要', async () => {
+test('listMySubmissions：只返回本人未删投稿，并带上自己的驳回理由（v2.12 无待审编辑摘要）', async () => {
   const db = makeDb({
     cats: [
       {
@@ -304,14 +304,13 @@ test('listMySubmissions：只返回本人未删投稿，并带上自己的驳回
 
   const approved = byId['mine-approved'];
   assert.equal(approved.rejectReason, '上次编辑被驳回');
-  assert.deepEqual(approved.pendingEdit, { editAt: 111, fields: { name: '新名字' } }, '提交者能看到待审编辑摘要');
-  assert.equal('editBy' in approved.pendingEdit, false, '摘要不泄露编辑人 userId');
+  assert.equal('pendingEdit' in approved, false, '历史 pendingEdit 字段不再下发（v2.12 已移除待审编辑）');
   assert.equal('location' in approved, false, '普通用户看不到 location');
-  assert.equal('canEdit' in approved, false, '投影不再下发 canEdit（普通用户无编辑入口）');
+  assert.equal('canEdit' in approved, false, '投影不再下发 canEdit');
 
   const pending = byId['mine-pending'];
   assert.equal(pending.rejectReason, '信息不全');
-  assert.equal(pending.pendingEdit, null);
+  assert.equal('pendingEdit' in pending, false);
 });
 
 test('listMySubmissions：没有本人投稿时返回空数组', async () => {

@@ -25,7 +25,7 @@
       <view class="month-line" wx:if="{{photoMonthLabel}}">{{txt.photoMonth}}: {{photoMonthLabel}}</view>
     </view>
 
-    <!-- 新猫 / 待审编辑：完整提交内容 -->
+    <!-- 新猫提交：完整提交内容 -->
     <block wx:else>
       <view class="card">
         <view class="field-row" wx:for="{{fields}}" wx:key="key">

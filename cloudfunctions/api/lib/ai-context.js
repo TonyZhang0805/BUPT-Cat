@@ -2,7 +2,7 @@
 
 // AI 取数接口（PRD §3.8 / §5.5）：只读、脱敏快照。
 // 输出：统计 + 已通过猫的公开档案 + 关系摘要（type/名字）。
-// 明确不输出：location、照片（含 URL / fileId）、uploader、openid、token、评论、待审编辑、驳回理由等。
+// 明确不输出：location、照片（含 URL / fileId）、uploader、openid、token、评论、驳回理由等。
 
 const { computeStats, fetchApprovedCats } = require('./stats');
 const { relationSummariesForCats } = require('./relations');
