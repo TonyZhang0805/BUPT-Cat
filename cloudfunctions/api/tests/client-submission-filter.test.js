@@ -67,3 +67,12 @@ test('我的提交状态筛选：照片提交的「已审核」只匹配 reviewe
   assert.deepEqual(names({ status: 'rejected' }), ['D']);
   assert.deepEqual(names({ type: 'photo', status: 'reviewed' }), ['B']);
 });
+
+test('filterSubmissions：submitterId=unknown 能筛到没有提交人 id 的历史条目', () => {
+  const items = [
+    { type: 'photo', catName: 'A', submitterName: '' },
+    { type: 'new', catName: 'B', submitterId: 'u1' },
+  ];
+  const out = filterSubmissions(items, { submitterId: 'unknown' });
+  assert.deepEqual(out.map((item) => item.catName), ['A']);
+});

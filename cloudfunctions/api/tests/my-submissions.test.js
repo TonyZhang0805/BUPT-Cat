@@ -384,3 +384,32 @@ test('历史遗留 pendingEdit 不再进入审核中心/我的提交，也不再
   assert.equal(detail.canEdit, false, '已通过档案不可编辑');
   assert.equal('pendingEdit' in detail, false);
 });
+
+test('listMySubmissions：items 带 submitterId / submitterName（搜索提交人可用）', async () => {
+  const db = createFakeDb({ cats: [cat('c1')] });
+  const out = await listMySubmissions({ db, user });
+  assert.equal(out.items.length, 1);
+  assert.equal(out.items[0].submitterId, 'u1');
+  assert.equal(out.items[0].submitterName, '用户一');
+});
+
+test('updateMySubmission：关系校验失败时猫字段不落库（不做部分写入）', async () => {
+  const db = createFakeDb({ cats: [cat('c1', { name: '旧名', status: 'rejected' })] });
+  await assert.rejects(
+    () =>
+      updateMySubmission({
+        db,
+        cloud,
+        user,
+        payload: {
+          catId: 'c1',
+          fields: { name: '新名' },
+          relations: [{ catId: 'missing-cat', type: 'friend' }],
+        },
+      }),
+    (e) => e.code === 'VALIDATION' && e.msgKey === 'err.cat.relationTarget'
+  );
+  const saved = db.get('cats', 'c1');
+  assert.equal(saved.name, '旧名', '关系失败时名字不能被改掉');
+  assert.equal(saved.status, 'rejected', '关系失败时状态不能变成 pending');
+});

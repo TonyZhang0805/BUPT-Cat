@@ -1,5 +1,5 @@
 const { t } = require('../../utils/i18n');
-const { callApi, getToken, setToken } = require('../../utils/api');
+const { callApi, getToken, setToken, clearToken } = require('../../utils/api');
 const { updateTabBar, syncTabBarVisibility } = require('../../utils/tabbar');
 const { keyForError } = require('../../utils/errors');
 const { resolveCoverFileId, resolveTempUrls, cardLabels, decorateCards } = require('../../utils/cats');
@@ -73,11 +73,13 @@ Page({
     }
     if (getToken()) {
       try {
-        const { user } = await callApi('getMe');
+        // 不让 api.js 直接 reLaunch 登录页：这里失败后还要静默登录自愈
+        const { user } = await callApi('getMe', undefined, { suppressAuthRedirect: true });
         app.globalData.user = user;
         return;
       } catch (e) {
-        /* token 失效，继续走微信登录 */
+        // token 失效：清掉旧 token 再走微信静默登录；网络错误则保留现状
+        if (e && e.code === 'UNAUTHORIZED') clearToken();
       }
     }
     try {

@@ -922,6 +922,59 @@ owner 确认：审核只保留「添加新猫 / 添加照片」两类；普通�
 
 **测试数据**：临时待审新猫「审核类型测试猫」已删除；「团子」上的 1 条测试待审照片及其云存储文件已删除（`photos=[]`、storage 目录为空）；审核中心已恢复 0 待审；模拟器已切回 owner 会话。体验版按要求**未上传**。
 
+
+## v2.13 性格标签扩展 + 代码审计修复验收（2026-11-18 凌晨）
+
+owner 确认：标签扩到 12 个（含新增「怕人」），每只猫最多选 4 个；同一版本修复代码审计发现的问题。
+
+**实现**
+
+- 标签：`utils/tags.js` `TAG_DEFS` 12 条 + `MAX_TAGS=4`；服务端 `seed-data.TAG_KEYS` / `cat-edit.MAX_TAGS` 同步；i18n 新增 7 个 `tag.*`；原 5 个 key 不改名、不删除，老数据零迁移。
+- 上限：前端第 5 个只 toast「性格标签最多选 4 个」；服务端返回 `VALIDATION err.cat.tagsTooMany`，不静默截断。
+- 门禁：新增 `scripts/check-tags.js`（客户端/服务端 key 与顺序、MAX_TAGS、双语 tag.*、孤儿 key、原 5 个 key 冻结）并接入 CI。
+- 审计修复：见下方 F70 与 PRD §3.12。
+
+| 编号 | 结果 | 证据 |
+|---|---|---|
+| F69-1 | 提交表单展示 12 个标签，顺序与 PRD 一致；中文为 亲人/粘人/高冷/害羞/怕人/温顺/胆小/会凶/活泼/慵懒/好奇/贪吃，切 EN 为 Friendly/Clingy/Aloof/Shy/Fearful/Gentle/Nervous/Grumpy/Playful/Laid-back/Curious/Foodie | `v2-13-tags-form.jpg`；page data `tagOptions.length=12`、hint「最多选 4 个」 |
+| F69-2 | 连点 5 个标签：只保留前 4 个，第 5 个 toast「性格标签最多选 4 个」，选中态不写入 | `v2-13-tags-limit.jpg`；page data 点击 5 次后 `form.tags=['fearful','curious','lazy','grumpy']` |
+| F69-3 | 真实云函数：zqy01 提交 5 个标签 → `{ok:false,code:'VALIDATION',msgKey:'err.cat.tagsTooMany'}`；4 个标签 → 创建成功（`personalityTags` 落库 4 个） | 模拟器 `automation_evaluate` 调用结果 |
+| F69-4 | 审核详情显示「怕人 / 好奇 / 慵懒 / 会凶」；同一页切 EN 显示「Fearful / Curious / Laid-back / Grumpy」；月份文案跟随语言（2026年11月 / 2026-11） | `v2-13-tags-review.jpg`、`v2-13-tags-review-en.jpg`；page data 断言 |
+| F69-5 | 原有 5 个 key 的猫标签显示/编辑/保存不回归；线上 17 只猫标签数最大 4、无 >4 的历史数据 | 单测 `cat-edit`/`tags-registry`；只读 `listCats` 抽查 |
+| F69-6 | 临时猫与临时照片已清理：审核中心 `counts={newCats:0,photos:0,total:0}`，测试照片及其云存储文件删除，owner 会话恢复 | `countPending`/`getCat`/`cloud_query_storage` 结果 |
+
+**F70 审计修复回归**
+
+| 编号 | 结果 | 证据 |
+|---|---|---|
+| F70-1 | 提交者删除与管理员通过并发 5 轮：要么通过成功且档案仍在（approved），要么删除成功且档案已删，绝不出现「审核成功但猫被物理删除」 | 单测 `delete-my-submission.test.js` |
+| F70-2 | 待审照片 photoIds 混入已删除 id：跳过且幂等，剩余照片照删 | 单测 |
+| F70-3 | 单张删照片：封面回退到剩余第一张已通过照片，并清理云存储文件（与批量删除一致） | 单测 `photo-guards.test.js` |
+| F70-4 | 编辑提交关系目标失效：返回 `err.cat.relationTarget` 时名字/状态未落库（无半写） | 单测 `my-submissions.test.js` |
+| F70-5 | `isNeutered/isAdopted/isInCatStar` 字符串/数字不能伪装成 true，统一归布尔 | 单测 `cat-edit.test.js` |
+| F70-6 | 编辑提交/管理员改名/审核通过都做同校区同名查重（`err.cat.nameTaken`） | 单测 `cats-v2-handlers.test.js` 等 |
+| F70-7 | 「我的提交」items 下发 `submitterId/submitterName`，按提交人搜索可用 | 单测 `my-submissions.test.js` |
+| F70-8 | 审核详情照片先取消勾选，再切 EN/切回中文：勾选保持未选（selected=false），不会误把该照片一并审核 | 模拟器实测：before=[true] → toggle=[false] → EN=[false] → zh=[false] |
+| F70-9 | token 失效冷启动：写入坏 token 后 reLaunch 首页 → 仍停留首页、token 自动刷新为 owner、`globalData.user=乐乐饲养员`（不再被踢到登录页） | 模拟器实测 |
+| F70-10 | 批量上传页顶部文案中英正确：中「给 团子 上传照片」/ EN「Upload photos for 团子」 | 模拟器实测 `uploadForText` |
+| F70-11 | 首页/收藏搜索不区分大小写；审核中心「未知提交人」chip 可筛到无 submitterId 的历史条目 | 单测 `client-cat-list`/`client-submission-filter` |
+| F70-12 | 图片过大错误带 `err.photo.tooLarge`（不再显示「输入有误」）；压缩产物体积量不到时不按原图体积误判过大 | 单测 `client-image` |
+| F70-13 | `updateTabBar` 在无 wx 的 Node 环境静默返回；`photo.processing` 文案补齐；删除 v2.12 孤儿 key `err.cat.notApproved` | 单测 `client-tabbar`；`check-i18n` 543/543 |
+
+**自动化**：云函数单测 **496/496**；i18n **543/543**；品种一致性 OK；性格标签一致性 OK；全部 JS `node --check` 通过。云函数已部署（103 files / 184.5 KB，`execution_success`）。
+
+**测试数据**：临时猫「标签测试猫v213」已通过 `deleteMySubmission` 删除；临时待审照片 `p_mwl35cw3_zdcj5l` 及其云存储文件已删除（`seed-cat-6 photos=[]`，storage 文件查询 404）；审核中心已恢复 0 待审；模拟器已切回 owner 会话。未执行 `reset`/`seed`，未改动用户投稿与演示猫照片。体验版按要求**未上传**。
+
+**本轮未修复（已知限制，记录待后续）**
+
+1. 列表/审核/我的提交仍有 100 条扫描上限：猫数 >100 时，较早创建的猫上的待审照片可能不进审核中心/我的提交，红点与列表口径也可能不一致（演示数据 17 只，不触发）。
+2. 云存储孤儿：删除猫、注销账号的待审投稿、替换待审照片等路径仍可能残留文件（单张删除已在本次修复）。
+3. 「更换待审照片」入口自 v2.7 起丢失，`replaceMyPendingPhoto` 不可达；用户目前只能删图重传。
+4. 极端并发「取消赞」仍可能让 `likeTotal` 偏高（页面序号保护只防 UI 回退，不防重复请求）。
+5. 首页列表请求与点赞/收藏并发时可能短暂回退到旧状态（收藏页已有 `invalidateLoad` 保护，首页暂无）。
+6. `check-i18n` 不扫 `showStage('...')` / WXML `title-key` 这类动态 key；本次已补缺失文案，但门禁未硬化。
+7. `listUsers` / `listComments` 的 100 条上限、账号注销 >100 点赞的计数回补仍未修（属已知上限）。
+
 ## 独立审查与修复（2026-11-17 晚，v2 合入后）
 
 两个只读 reviewer（后端/小程序端）审查 v2 diff，发现并已修复：

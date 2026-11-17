@@ -28,9 +28,14 @@ function clearToken() {
 }
 
 // UNAUTHORIZED：清 token 并跳登录页（登录页由 Task 3 提供；不存在时静默失败）
-function handleUnauthorized(err) {
+// options.suppressAuthRedirect：调用方自己处理（如首页静默登录），不要在这里跳登录页
+function handleUnauthorized(err, options) {
   if (!err || err.code !== 'UNAUTHORIZED') return;
+  if (options && options.suppressAuthRedirect) return;
   clearToken();
+  // 旧身份不能继续留在 globalData：否则详情/照片墙的 isAdmin 判断会沿用过期角色
+  const app = typeof getApp === 'function' ? getApp() : null;
+  if (app && app.globalData) app.globalData.user = null;
   // 登录页自身触发的 UNAUTHORIZED 不能 reLaunch 自己，否则页面上的错误提示会被丢掉
   const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
   const current = (pages && pages[pages.length - 1]) || null;
@@ -68,7 +73,7 @@ function callApi(action, payload, options) {
         err.code = result.code || 'VALIDATION';
         err.msgKey = msgKey;
         err.result = result;
-        handleUnauthorized(err);
+        handleUnauthorized(err, options);
         throw err;
       },
       (e) => {

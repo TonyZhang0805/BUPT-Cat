@@ -76,8 +76,15 @@ test('preparePhoto：压缩 API 不可用时原图在硬上限内放行，超上
   installWx({ compressEnabled: false, sizes: { '/huge.jpg': 900 * KB } });
   await assert.rejects(
     () => preparePhoto({ tempFilePath: '/huge.jpg', size: 900 * KB }, submitPhotoOptions()),
-    (e) => e.code === 'PHOTO_TOO_LARGE'
+    (e) => e.code === 'PHOTO_TOO_LARGE' && e.msgKey === 'err.photo.tooLarge'
   );
+});
+
+test('preparePhoto：压缩产物体积量不到时不按原图体积误判过大', async () => {
+  const MB = 1024 * KB;
+  installWx({ sizes: { '/big.jpg': 2 * MB }, compressPlan: { 80: { size: 0 } } });
+  const out = await preparePhoto({ tempFilePath: '/big.jpg', size: 2 * MB }, submitPhotoOptions());
+  assert.equal(out.compressed, true, '量不到体积时应接受压缩结果，交给服务端 5MB 兜底');
 });
 
 test('preparePhoto：compressImage 一直不回调时会超时兜底，不会让提交永远停在加载中', async () => {

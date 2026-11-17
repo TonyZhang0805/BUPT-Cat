@@ -32,5 +32,8 @@ jobs:
       - name: Check breed catalog consistency
         run: node scripts/check-breeds.js
 
+      - name: Check personality tag consistency
+        run: node scripts/check-tags.js
+
       - name: Run cloud function unit tests
         run: cd cloudfunctions/api && node --test tests/*.test.js

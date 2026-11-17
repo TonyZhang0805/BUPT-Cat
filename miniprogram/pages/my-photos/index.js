@@ -112,16 +112,14 @@ Page({
       const photos = (res && res.photos) || [];
       const urlMap = await resolveTempUrls(photos.map((photo) => photo.fileId));
       this.catName = (res.cat && res.cat.name) || '';
-      this.campusLabel = campusLabel(res.cat && res.cat.campus);
+      this.campusKey = (res.cat && res.cat.campus) || '';
       this.counts = (res && res.counts) || { approved: 0, rejected: 0, pending: 0 };
       this.canDelete = !!(res && res.canDelete);
       this.rawPhotos = photos.map((photo) => ({
         photoId: photo.photoId,
         url: urlMap[photo.fileId] || '',
         status: photo.status,
-        monthLabel: photoMonth.isValidMonth(photo.takenMonth)
-          ? photoMonth.monthLabel(photo.takenMonth)
-          : '',
+        takenMonth: photo.takenMonth || '',
       }));
       this.setData({ loading: false, loadError: '' });
       this.applyData();
@@ -140,7 +138,8 @@ Page({
       url: photo.url,
       status: photo.status,
       statusLabel: statusLabel(photo.status),
-      monthLabel: photo.monthLabel,
+      // month / campus 在 applyData 里现算，切语言时 refreshLang 才能跟着变
+      monthLabel: photoMonth.isValidMonth(photo.takenMonth) ? photoMonth.monthLabel(photo.takenMonth) : '',
       deletable: photoReview.isDeletable(photo),
       selected: !!prevSelected[photo.photoId],
     }));
@@ -148,7 +147,7 @@ Page({
     const deletablePhotos = photos.filter((photo) => photo.deletable);
     this.setData({
       catName: this.catName || '',
-      campusLabel: this.campusLabel || '',
+      campusLabel: this.campusKey ? campusLabel(this.campusKey) : '',
       photos,
       counts: this.counts || { approved: 0, rejected: 0, pending: 0 },
       canDelete: this.canDelete,

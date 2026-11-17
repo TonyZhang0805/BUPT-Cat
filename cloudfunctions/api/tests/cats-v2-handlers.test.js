@@ -417,3 +417,14 @@ test('approve：通过待审猫时保留关系（不误删）', async () => {
   assert.equal(db.get('cats', 'a').status, 'approved');
   assert.equal(db.all('cat_relations').length, 1);
 });
+
+test('approve：同校区已有同名已通过猫时拒绝（CONFLICT err.cat.nameTaken）', async () => {
+  const db = createFakeDb({
+    cats: [cat('a', { status: 'pending', name: '咪咪' }), cat('b', { name: '咪咪' })],
+  });
+  await assert.rejects(
+    () => approve({ db, user: ADMIN, payload: { id: 'a' } }),
+    (e) => e.code === 'CONFLICT' && e.msgKey === 'err.cat.nameTaken'
+  );
+  assert.equal(db.get('cats', 'a').status, 'pending', '查重失败不能改状态');
+});

@@ -1,19 +1,30 @@
 // 性格标签注册表（扩展接口）
 //
-// 加新标签只需三步，不用改页面逻辑：
+// 加新标签只需四步，不用改页面逻辑：
 //   1) 在 TAG_DEFS 追加 { key, labelKey }
 //   2) 两份 i18n（i18n/zh-Hans.js、i18n/en.js）各加一条 tag.<key>
 //   3) 服务端白名单 cloudfunctions/api/lib/seed-data.js 的 TAG_KEYS 同步加同一个 key
+//   4) 跑 node scripts/check-tags.js 确认三处一致（CI 也会跑）
 //
-// 顺序 = 表单里的显示顺序；目前固定这 5 个，标签集合待后续与 owner 讨论。
+// 顺序 = 表单里的显示顺序（按「对人 / 情绪与安全 / 活跃 / 探索食欲」分组，每行 4 个）。
+// 每只猫最多选 MAX_TAGS 个；原始 5 个 key 永不改名/删除，老数据零迁移。
 
 const { t } = require('./i18n');
 
+const MAX_TAGS = 4;
+
 const TAG_DEFS = [
+  { key: 'friendly', labelKey: 'tag.friendly' },
+  { key: 'clingy', labelKey: 'tag.clingy' },
+  { key: 'aloof', labelKey: 'tag.aloof' },
+  { key: 'shy', labelKey: 'tag.shy' },
+  { key: 'fearful', labelKey: 'tag.fearful' },
   { key: 'gentle', labelKey: 'tag.gentle' },
   { key: 'nervous', labelKey: 'tag.nervous' },
-  { key: 'friendly', labelKey: 'tag.friendly' },
-  { key: 'shy', labelKey: 'tag.shy' },
+  { key: 'grumpy', labelKey: 'tag.grumpy' },
+  { key: 'playful', labelKey: 'tag.playful' },
+  { key: 'lazy', labelKey: 'tag.lazy' },
+  { key: 'curious', labelKey: 'tag.curious' },
   { key: 'foodie', labelKey: 'tag.foodie' },
 ];
 
@@ -40,4 +51,4 @@ function tagOptions(selectedKeys) {
   }));
 }
 
-module.exports = { TAG_DEFS, TAG_KEYS, labelKeyFor, tagLabel, tagOptions };
+module.exports = { TAG_DEFS, TAG_KEYS, MAX_TAGS, labelKeyFor, tagLabel, tagOptions };

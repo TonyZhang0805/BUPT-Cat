@@ -172,7 +172,7 @@ test('setCover：管理员成功写 coverPhotoId', async () => {
 
 // ---------- deletePhoto ----------
 
-test('deletePhoto：删除封面照片 → coverPhotoId 置 null 且从 photos 移除', async () => {
+test('deletePhoto：删除封面照片 → 封面回退到剩余第一张已通过照片', async () => {
   const db = makeDb({
     cats: [
       approvedCat({
@@ -183,11 +183,24 @@ test('deletePhoto：删除封面照片 → coverPhotoId 置 null 且从 photos �
   });
   const out = await deletePhoto({ db, user: admin, payload: { catId: 'c1', photoId: 'p1' } });
 
-  assert.deepEqual(out, { deleted: true, coverPhotoId: null });
+  assert.deepEqual(out, { deleted: true, coverPhotoId: 'p2' });
   const saved = db.catOf('c1');
-  assert.equal(saved.coverPhotoId, null);
+  assert.equal(saved.coverPhotoId, 'p2');
   assert.deepEqual(saved.photos.map((p) => p.photoId), ['p2']);
   assert.equal(db.state.writes.length, 1);
+});
+
+test('deletePhoto：删除后清理云存储文件', async () => {
+  const files = [];
+  const cloudWithDelete = {
+    getWXContext: () => ({ ENV: 'env-1' }),
+    async deleteFile({ fileList }) {
+      files.push(...fileList);
+    },
+  };
+  const db = makeDb({ cats: [approvedCat({ photos: [photo({ photoId: 'p1' })] })] });
+  await deletePhoto({ db, cloud: cloudWithDelete, user: admin, payload: { catId: 'c1', photoId: 'p1' } });
+  assert.deepEqual(files, [FILE_ID]);
 });
 
 test('deletePhoto：删除非封面照片 → 保留原封面', async () => {

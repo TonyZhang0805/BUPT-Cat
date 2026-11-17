@@ -53,3 +53,40 @@ test('callApi：云函数一直不返回时按超时处理（可重试），不�
   );
   assert.ok(Date.now() - started < 2000);
 });
+
+test('callApi：UNAUTHORIZED 默认清 token、清 globalData.user 并跳登录页', async () => {
+  let relaunched = 0;
+  let removed = 0;
+  installWx(() => Promise.resolve({ result: { ok: false, code: 'UNAUTHORIZED' } }));
+  global.wx.reLaunch = () => {
+    relaunched += 1;
+  };
+  global.wx.removeStorageSync = () => {
+    removed += 1;
+  };
+  const app = { globalData: { user: { _id: 'u1' } } };
+  global.getApp = () => app;
+  await assert.rejects(() => api.callApi('getMe'), (e) => e.code === 'UNAUTHORIZED');
+  assert.equal(removed, 1, '旧 token 必须清掉');
+  assert.equal(relaunched, 1, '应跳登录页');
+  assert.equal(app.globalData.user, null, '旧身份不能留在 globalData');
+  delete global.getApp;
+});
+
+test('callApi：suppressAuthRedirect 时由调用方处理，不跳登录页也不清 token', async () => {
+  let relaunched = 0;
+  let removed = 0;
+  installWx(() => Promise.resolve({ result: { ok: false, code: 'UNAUTHORIZED' } }));
+  global.wx.reLaunch = () => {
+    relaunched += 1;
+  };
+  global.wx.removeStorageSync = () => {
+    removed += 1;
+  };
+  await assert.rejects(
+    () => api.callApi('getMe', undefined, { suppressAuthRedirect: true }),
+    (e) => e.code === 'UNAUTHORIZED'
+  );
+  assert.equal(relaunched, 0);
+  assert.equal(removed, 0);
+});

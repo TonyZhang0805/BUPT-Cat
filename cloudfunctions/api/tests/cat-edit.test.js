@@ -21,16 +21,30 @@ test('validateCatFields：简介 ≤500 字，标签必须来自枚举', () => {
   assert.equal(validateCatFields('user', 'submitCat', { name: 'a', personalityTags: ['evil'] }).ok, false);
 });
 
-test('validateCatFields：personalityTags 去重，上限跟随注册表长度', () => {
+test('validateCatFields：personalityTags 去重，最多 4 个', () => {
   const dup = validateCatFields('user', 'submitCat', { name: 'a', personalityTags: ['gentle', 'gentle', 'shy'] });
   assert.equal(dup.ok, true);
   assert.deepEqual(dup.value.personalityTags, ['gentle', 'shy']);
-  const all = validateCatFields('user', 'submitCat', {
+  const four = validateCatFields('user', 'submitCat', {
     name: 'a',
-    personalityTags: ['gentle', 'nervous', 'friendly', 'shy', 'foodie'],
+    personalityTags: ['fearful', 'curious', 'lazy', 'grumpy'],
   });
-  assert.equal(all.ok, true);
-  assert.equal(all.value.personalityTags.length, 5);
+  assert.equal(four.ok, true);
+  assert.deepEqual(four.value.personalityTags, ['fearful', 'curious', 'lazy', 'grumpy']);
+  const five = validateCatFields('user', 'submitCat', {
+    name: 'a',
+    personalityTags: ['fearful', 'curious', 'lazy', 'grumpy', 'gentle'],
+  });
+  assert.equal(five.ok, false);
+  assert.equal(five.errorKey, 'err.cat.tagsTooMany');
+});
+
+test('validateCatFields：原有 5 个 key 仍合法（老数据零迁移）', () => {
+  for (const key of ['gentle', 'nervous', 'friendly', 'shy', 'foodie']) {
+    const out = validateCatFields('user', 'submitCat', { name: 'a', personalityTags: [key] });
+    assert.equal(out.ok, true, key);
+    assert.deepEqual(out.value.personalityTags, [key]);
+  }
 });
 
 test('validateCatFields：去掉未知字段，返回清洗后的值', () => {
@@ -60,4 +74,23 @@ test('validateCatFields：出生年月选填，null 可通过；越界仍拒绝'
 
   assert.equal(validateCatFields('user', 'submitCat', { name: 'a', birthYear: 1800 }).ok, false);
   assert.equal(validateCatFields('user', 'submitCat', { name: 'a', birthMonth: 13 }).ok, false);
+});
+
+test('validateCatFields：状态位归一成布尔，字符串/数字不能伪装成 true', () => {
+  const out = validateCatFields('user', 'submitCat', {
+    name: 'a',
+    isNeutered: 'false',
+    isAdopted: 1,
+    isInCatStar: { x: 1 },
+    isMissing: 'false',
+  });
+  assert.equal(out.ok, true);
+  assert.equal(out.value.isNeutered, false);
+  assert.equal(out.value.isAdopted, false);
+  assert.equal(out.value.isInCatStar, false);
+  assert.equal(out.value.isMissing, false);
+
+  const yes = validateCatFields('user', 'submitCat', { name: 'a', isNeutered: true, isInCatStar: true });
+  assert.equal(yes.value.isNeutered, true);
+  assert.equal(yes.value.isInCatStar, true);
 });
