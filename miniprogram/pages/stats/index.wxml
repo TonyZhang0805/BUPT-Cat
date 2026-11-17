@@ -39,10 +39,26 @@
       </view>
     </view>
 
-    <!-- 绝育两条 + 领养一条：条上 n/总数，条下右侧百分比 -->
+    <!-- 绝育两条 + 领养单独一张卡（PRD 6 模块） -->
     <view class="card">
       <view class="card-title">{{txt.neuter}}</view>
-      <view class="bar-block" wx:for="{{view.bars}}" wx:key="key" wx:for-item="bar">
+      <view class="bar-block" wx:for="{{view.neuterBars}}" wx:key="key" wx:for-item="bar">
+        <view class="bar-head">
+          <text class="bar-label">{{bar.label}}</text>
+          <text class="bar-n">{{bar.n}}/{{bar.d}}</text>
+        </view>
+        <view class="bar">
+          <view class="bar-fill {{bar.cls}}" style="width:{{bar.pct}}%"></view>
+        </view>
+        <view class="bar-foot">
+          <text class="bar-pct">{{bar.pct}}%</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">{{txt.adoption}}</view>
+      <view class="bar-block" wx:for="{{view.adoptionBars}}" wx:key="key" wx:for-item="bar">
         <view class="bar-head">
           <text class="bar-label">{{bar.label}}</text>
           <text class="bar-n">{{bar.n}}/{{bar.d}}</text>

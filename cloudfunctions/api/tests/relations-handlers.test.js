@@ -43,6 +43,7 @@ test('saveRelations：从 aId 侧写入，type=用户选择，_id=aId_bId', asyn
     aId: 'a-cat',
     bId: 'z-cat',
     type: 'mother',
+    inverseType: 'son',
     createdAt: now,
     updatedAt: now,
     createdBy: 'u1',

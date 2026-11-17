@@ -6,6 +6,9 @@ const { projectCat } = require('../lib/project');
 const { validateCatFields, canApprove, initialTimestamps, changedTimestamps } = require('../lib/cat-edit');
 const { isValidFileId, MAX_PHOTO_BYTES, randomPhotoId } = require('../lib/photo-util');
 const { prepareRelations, persistRelations, removeRelationsForCat } = require('../lib/relations');
+const { removeWhere } = require('../lib/db-util');
+
+const FAVORITES = 'cat_favorites';
 
 const CATS = 'cats';
 const MAX_LIMIT = 100;
@@ -108,7 +111,21 @@ async function submitCat({ db, cloud, user, payload }) {
   };
   const res = await db.collection(CATS).add({ data: doc });
   if (relationItems) {
-    await persistRelations(db, { _id: res._id, sex: doc.sex }, relationItems, { now, actorId: user._id });
+    try {
+      await persistRelations(db, { _id: res._id, sex: doc.sex }, relationItems, { now, actorId: user._id });
+    } catch (e) {
+      // 关系写失败：回滚刚建的猫，避免用户看到报错但猫已进待审/重试产生重复档案
+      try {
+        await db.collection(CATS).doc(res._id).remove();
+      } catch (rollbackErr) {
+        try {
+          await db.collection(CATS).doc(res._id).update({ data: { deleted: true, updatedAt: Date.now() } });
+        } catch (softErr) {
+          /* 兜底也失败：关系已校验过，正常情况下不会走到这里 */
+        }
+      }
+      throw e;
+    }
   }
   return { cat: projectCat({ ...doc, _id: res._id }, user.role, user._id) };
 }
@@ -162,16 +179,19 @@ async function updateCat({ db, user, payload }) {
     };
     // 只在状态真的变化时改时间戳（取消清空、重新勾选写新时间）
     const tsPatch = changedTimestamps(cat, finalFlags, now);
-    await db.collection(CATS).doc(cat._id).update({
-      data: { ...checked.value, ...tsPatch, updatedAt: now },
-    });
-    if (relationItems) {
-      const finalSex = checked.value.sex !== undefined ? checked.value.sex : cat.sex;
+    const finalSex = checked.value.sex !== undefined ? checked.value.sex : cat.sex;
+    const sexChanged = (cat.sex || null) !== (finalSex || null);
+    // 先写关系再写猫：关系校验/写库失败时猫字段保持不变；性别变化时同步规范化 bId 侧角色
+    if (relationItems || sexChanged) {
       await persistRelations(db, { _id: cat._id, sex: finalSex }, relationItems, {
         now,
         actorId: user._id,
+        sexChanged,
       });
     }
+    await db.collection(CATS).doc(cat._id).update({
+      data: { ...checked.value, ...tsPatch, updatedAt: now },
+    });
     return { applied: true, pending: false };
   }
 
@@ -189,8 +209,13 @@ async function deleteCat({ db, user, payload }) {
   const cat = await findCat(db, payload.id);
   if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
   await db.collection(CATS).doc(cat._id).update({ data: { deleted: true, updatedAt: Date.now() } });
-  // 删猫时清理两端关系（PRD §5.3）；清理失败不阻塞删猫，读取时目标过滤兜底
+  // 删猫时清理两端关系 + 收藏（PRD §5.1/§5.3）；清理失败不阻塞删猫，读取时目标过滤兜底
   await removeRelationsForCat(db, cat._id);
+  try {
+    await removeWhere(db, FAVORITES, { catId: cat._id });
+  } catch (e) {
+    /* 集合不存在 / 清理失败不阻塞删猫 */
+  }
   return { deleted: true };
 }
 

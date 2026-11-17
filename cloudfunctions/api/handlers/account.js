@@ -9,12 +9,14 @@ const {
   validatePassword,
   projectUser,
 } = require('../lib/auth-util');
-const { removeWhere } = require('../lib/db-util');
+const { removeWhere, fetchAll } = require('../lib/db-util');
+const { removeRelationsForCat } = require('../lib/relations');
 
 const USERS = 'users';
 const COMMENTS = 'comments';
 const CATS = 'cats';
 const LIKES = 'cat_likes';
+const FAVORITES = 'cat_favorites';
 const MAX_LIMIT = 100;
 
 async function findOne(db, collection, where) {
@@ -116,6 +118,35 @@ async function deleteAccount({ db, user }) {
     }
   }
 
+  // v2 收藏：删除该用户的收藏并按猫扣回 favoriteTotal（与点赞同理）
+  let favoriteRows = [];
+  try {
+    favoriteRows = await fetchAll(db, FAVORITES, { userId: user._id });
+  } catch (e) {
+    favoriteRows = [];
+  }
+  const favoritePerCat = {};
+  favoriteRows.forEach((row) => {
+    if (!row || !row.catId) return;
+    favoritePerCat[row.catId] = (favoritePerCat[row.catId] || 0) + 1;
+  });
+  let favorites = 0;
+  try {
+    favorites = await removeWhere(db, FAVORITES, { userId: user._id });
+  } catch (e) {
+    favorites = 0;
+  }
+  for (const catId of Object.keys(favoritePerCat)) {
+    const cat = await findById(db, CATS, catId);
+    if (!cat) continue;
+    const favoriteTotal = Math.max(0, (cat.favoriteTotal || 0) - favoritePerCat[catId]);
+    try {
+      await db.collection(CATS).doc(catId).update({ data: { favoriteTotal, updatedAt: now } });
+    } catch (e) {
+      /* 单只猫计数回退失败不影响注销 */
+    }
+  }
+
   let comments = 0;
   try {
     const res = await db
@@ -128,6 +159,17 @@ async function deleteAccount({ db, user }) {
   }
 
   let cats = 0;
+  let pendingCatIds = [];
+  try {
+    const pending = await db
+      .collection(CATS)
+      .where({ submittedBy: user._id, status: 'pending' })
+      .limit(MAX_LIMIT)
+      .get();
+    pendingCatIds = ((pending && pending.data) || []).map((cat) => cat && cat._id).filter(Boolean);
+  } catch (e) {
+    pendingCatIds = [];
+  }
   try {
     const res = await db
       .collection(CATS)
@@ -137,6 +179,13 @@ async function deleteAccount({ db, user }) {
   } catch (e) {
     cats = 0;
   }
+  for (const catId of pendingCatIds) {
+    try {
+      await removeRelationsForCat(db, catId);
+    } catch (e) {
+      /* 关系清理失败不影响注销 */
+    }
+  }
   try {
     await db.collection(CATS).where({ submittedBy: user._id }).update({ data: { submittedBy: null } });
   } catch (e) {
@@ -144,7 +193,7 @@ async function deleteAccount({ db, user }) {
   }
 
   await db.collection(USERS).doc(user._id).remove();
-  return { deleted: true, cleaned: { likes, comments, cats } };
+  return { deleted: true, cleaned: { likes, comments, cats, favorites } };
 }
 
 module.exports = { setCredentials, changePassword, deleteAccount };

@@ -142,7 +142,7 @@ Page({
       sex: rel.sex,
       campus: rel.campus,
       typeLabel: relationLabel(rel.type),
-      coverUrl: (rel.coverFileId && urlMap[rel.coverFileId]) || '/images/avatar.png',
+      coverUrl: (rel.coverFileId && urlMap[rel.coverFileId]) || PLACEHOLDER,
     }));
   },
 
