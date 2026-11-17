@@ -3,6 +3,7 @@ const { callApi } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
 const { resolveTempUrls } = require('../../utils/cats');
 const photoMonth = require('../../utils/photo-month');
+const photoSelect = require('../../utils/photo-select');
 
 function buildText() {
   return {
@@ -19,6 +20,11 @@ function buildText() {
     deleteConfirm: t('photo.deleteConfirm'),
     coverBadge: t('photo.coverBadge'),
     pendingBadge: t('photo.pendingBadge'),
+    select: t('gallery.select'),
+    cancel: t('common.cancel'),
+    selectAll: t('gallery.selectAll'),
+    deselectAll: t('gallery.deselectAll'),
+    deleteSelected: t('gallery.deleteSelected'),
   };
 }
 
@@ -34,6 +40,13 @@ Page({
     loading: true,
     loadError: '',
     isAdmin: false,
+    // 照片墙批量删除（仅管理员/创建者）：选择模式、已选照片、全选状态
+    selectMode: false,
+    selectedIds: [],
+    selectedCount: 0,
+    selectedLabel: '',
+    allVisibleSelected: false,
+    deleting: false,
   },
 
   onLoad(query) {
@@ -92,6 +105,11 @@ Page({
         loading: false,
         loadError: '',
         countLabel: t('gallery.total', { n: this.photos.length }),
+        // 重新拉数据后旧选择可能指向已删除照片，清空选择（选择模式保留）
+        selectedIds: [],
+        selectedCount: 0,
+        selectedLabel: '',
+        allVisibleSelected: false,
       });
       this.rebuildMonthView();
     } catch (e) {
@@ -124,18 +142,32 @@ Page({
         active: selected.indexOf(group.key) >= 0,
       }))
     );
+    const selectedIds = this.data.selectedIds || [];
     const displayGroups = photoMonth
       .filterGroupsByMonths(groups, selected)
       .map((group) => ({
         key: group.key,
         label: photoMonth.monthLabel(group.key),
-        items: group.items,
+        items: group.items.map((photo) => ({
+          ...photo,
+          selected: photoSelect.isSelected(selectedIds, photo.photoId),
+        })),
       }));
     this.visiblePhotos = [];
+    this.visibleIds = [];
     displayGroups.forEach((group) => {
-      group.items.forEach((photo) => this.visiblePhotos.push(photo.url));
+      group.items.forEach((photo) => {
+        this.visiblePhotos.push(photo.url);
+        this.visibleIds.push(photo.photoId);
+      });
     });
-    this.setData({ monthFilters, displayGroups });
+    this.setData({
+      monthFilters,
+      displayGroups,
+      selectedCount: selectedIds.length,
+      selectedLabel: t('gallery.selectedCount', { n: selectedIds.length }),
+      allVisibleSelected: photoSelect.allSelected(this.visibleIds, selectedIds),
+    });
   },
 
   // 「全部」= 清空筛选；月份 chip 可多选
@@ -162,7 +194,7 @@ Page({
 
   // 管理员在照片墙也能管理被折叠的照片（设为封面 / 删除），否则第 7 张以后没有入口
   onPhotoManage(e) {
-    if (!this.data.isAdmin) return;
+    if (!this.data.isAdmin || this.data.selectMode) return;
     const photoId = e.currentTarget.dataset.id;
     const photo = (this.photos || []).filter((item) => item.photoId === photoId)[0];
     if (!photo) return;
@@ -209,6 +241,68 @@ Page({
           .catch((e) => wx.showToast({ title: t(keyForError(e)), icon: 'none' }));
       },
     });
+  },
+
+  // 管理员进入/退出照片选择模式；普通用户没有这个入口（服务端也会再校验权限）
+  onToggleSelectMode() {
+    if (!this.data.isAdmin || this.data.deleting) return;
+    const next = !this.data.selectMode;
+    this.setData({ selectMode: next, selectedIds: [], selectedCount: 0, allVisibleSelected: false });
+    this.rebuildMonthView();
+  },
+
+  // 选择模式下点照片 = 勾选/取消；非选择模式保持原来的看大图
+  onPhotoTap(e) {
+    if (!this.data.selectMode) {
+      this.onPreview(e);
+      return;
+    }
+    const photoId = e.currentTarget.dataset.id;
+    if (!photoId) return;
+    const selectedIds = photoSelect.toggleSelection(this.data.selectedIds, photoId);
+    this.setData({ selectedIds });
+    this.rebuildMonthView();
+  },
+
+  // 全选 / 取消全选：作用于当前月份筛选后展示的照片
+  onToggleSelectAll() {
+    if (!this.data.selectMode) return;
+    const selected = !this.data.allVisibleSelected;
+    const selectedIds = photoSelect.setAllSelection(this.data.selectedIds, this.visibleIds || [], selected);
+    this.setData({ selectedIds });
+    this.rebuildMonthView();
+  },
+
+  onDeleteSelected() {
+    if (!this.data.selectMode || this.data.deleting) return;
+    const photoIds = (this.data.selectedIds || []).slice();
+    if (!photoIds.length) return; // 没选照片时删除按钮不可用
+    wx.showModal({
+      title: this.data.txt.deleteSelected,
+      content: t('gallery.deleteBatchConfirm', { n: photoIds.length }),
+      confirmText: t('common.confirm'),
+      cancelText: t('common.cancel'),
+      success: (res) => {
+        if (!res.confirm) return;
+        this.deleteSelectedPhotos(photoIds);
+      },
+    });
+  },
+
+  async deleteSelectedPhotos(photoIds) {
+    this.setData({ deleting: true });
+    wx.showLoading({ title: t('common.loading'), mask: true });
+    try {
+      const out = await callApi('deletePhotos', { catId: this.data.catId, photoIds });
+      wx.hideLoading();
+      wx.showToast({ title: t('gallery.deleteBatchDone', { n: (out && out.deleted) || photoIds.length }), icon: 'success' });
+      this.setData({ selectMode: false, selectedIds: [], selectedCount: 0, deleting: false });
+      this.load();
+    } catch (e) {
+      wx.hideLoading();
+      this.setData({ deleting: false });
+      wx.showToast({ title: t(keyForError(e)), icon: 'none' });
+    }
   },
 
   onBack() {

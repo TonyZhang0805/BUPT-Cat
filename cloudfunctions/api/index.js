@@ -82,6 +82,7 @@ const ACTIONS = {
   uploadPhoto: { auth: true, run: photos.uploadPhoto },
   setCover: { auth: true, run: photos.setCover },
   deletePhoto: { auth: true, run: photos.deletePhoto },
+  deletePhotos: { auth: true, run: photos.deletePhotos },
 
   aiAsk: {
     auth: 'optional',
