@@ -51,3 +51,19 @@ test('filterSubmissions：空结果与 isFiltering', () => {
   assert.equal(isFiltering({ type: 'new' }), true);
   assert.equal(isFiltering({ keyword: 'x' }), true);
 });
+
+test('我的提交状态筛选：照片提交的「已审核」只匹配 reviewed，不会被已通过/已驳回错误命中', () => {
+  const filter = require('../../../miniprogram/utils/submission-filter');
+  const items = [
+    { type: 'photo', status: 'pending', catName: 'A', submitterName: 'u' },
+    { type: 'photo', status: 'reviewed', catName: 'B', submitterName: 'u' },
+    { type: 'new', status: 'approved', catName: 'C', submitterName: 'u' },
+    { type: 'new', status: 'rejected', catName: 'D', submitterName: 'u' },
+  ];
+  const names = (opts) => filter.filterSubmissions(items, opts).map((item) => item.catName);
+  assert.deepEqual(names({ status: 'reviewed' }), ['B']);
+  assert.deepEqual(names({ status: 'pending' }), ['A']);
+  assert.deepEqual(names({ status: 'approved' }), ['C']);
+  assert.deepEqual(names({ status: 'rejected' }), ['D']);
+  assert.deepEqual(names({ type: 'photo', status: 'reviewed' }), ['B']);
+});
