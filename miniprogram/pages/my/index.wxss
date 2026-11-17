@@ -111,8 +111,22 @@
   background: #fbeceb;
 }
 
-.arrow {
+.row-tail {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
   margin-left: auto;
+}
+
+.row-delete {
+  padding: 4rpx 16rpx;
+  font-size: 22rpx;
+  color: var(--color-danger, #b4453c);
+  background: #fbeceb;
+  border-radius: 999rpx;
+}
+
+.arrow {
   font-size: 32rpx;
   color: var(--color-text-muted, #6f7773);
 }

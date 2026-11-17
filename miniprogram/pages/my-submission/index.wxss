@@ -169,7 +169,8 @@
 }
 
 .btn-primary,
-.btn-ghost {
+.btn-ghost,
+.btn-danger {
   margin-top: 20rpx;
   height: 88rpx;
   display: flex;
@@ -189,6 +190,11 @@
 .btn-ghost {
   color: var(--color-primary, #2f6b4f);
   background: var(--color-primary-soft, #e6efe9);
+}
+
+.btn-danger {
+  color: var(--color-danger, #b4453c);
+  background: #fbeceb;
 }
 
 .empty,

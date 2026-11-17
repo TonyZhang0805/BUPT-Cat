@@ -224,7 +224,8 @@ module.exports = {
   // 提交时选填照片
   'submit.photoTitle': '猫咪照片（选填）',
   'submit.photoHintOne': '上传一张照片，方便管理员审核',
-  'submit.photoEditHint': '原有照片只能点击更换或删除，不能再新增',
+  'submit.photoEditHint': '点照片可更换（同一条审核），右上角 × 可删除；删掉后可重新选一张',
+  'submit.photoReplacing': '保存后将用这张照片替换原照片',
   'submit.photoPick': '选择照片',
   'submit.photoChange': '更换照片',
   'submit.photoRemove': '移除',
@@ -294,6 +295,11 @@ module.exports = {
   'my.noPhoto': '没有照片',
   'my.currentStatus': '当前状态',
   'my.editHint': '修改后会覆盖同一条审核，管理员看到的是更新后的内容',
+  'my.deleteSubmission': '删除提交',
+  'my.deleteTitle': '删除提交',
+  'my.deleteContent': '删除后不可恢复；管理员将不再审核这条提交，已通过的档案不受影响。',
+  'my.deleteEditContent': '撤回后这次修改不会生效，已通过的档案保持不变；之后仍可重新编辑提交。',
+  'my.deleteSuccess': '已删除',
 
   // 用户管理
   'users.title': '用户管理',
@@ -412,11 +418,13 @@ module.exports = {
   'err.validation': '请求有误',
   'err.cat.notFound': '猫咪不存在',
   'err.cat.notPendingEdit': '该提交当前不可编辑',
+  'err.cat.notDeletable': '这条提交当前不可删除',
   'err.comment.notFound': '评论不存在',
   'err.user.notFound': '用户不存在',
   'err.photo.tooLarge': '图片过大（压缩后仍超过 5MB），请换一张或裁剪后再传',
   'err.photo.notFound': '照片不存在',
   'err.photo.replaceOnly': '原有照片只能替换或删除，不能新增',
+  'err.photo.notPending': '该照片当前不可删除',
   'err.photo.monthInvalid': '拍摄时间不合法（不能晚于本月）',
   'err.network': '网络异常，请重试',
 

@@ -7,6 +7,7 @@ const { resolveTempUrls, PLACEHOLDER } = require('../../utils/cats');
 const breedUtil = require('../../utils/breeds');
 const relationUtil = require('../../utils/relations');
 const photoMonth = require('../../utils/photo-month');
+const photoEdit = require('../../utils/photo-edit');
 
 const CAMPUSES = ['xitucheng', 'shahe'];
 const SEX_VALUES = [null, 'male', 'female'];
@@ -52,6 +53,7 @@ function buildText(isAdmin) {
     photoHintOne: t('submit.photoHintOne'),
     photoPick: t('submit.photoPick'),
     photoEditHint: t('submit.photoEditHint'),
+    photoReplacing: t('submit.photoReplacing'),
     photoChange: t('submit.photoChange'),
     photoRemove: t('submit.photoRemove'),
     photoFailed: t('submit.photoFailed'),
@@ -120,7 +122,8 @@ Page({
     photoPreview: '',
     photoTempFile: null,
     replacePhotoId: '',
-    hadOriginalPhotos: false,
+    // 我的提交编辑：单张照片槽位的显隐（删光原照片后重新出现添加入口）
+    photoSlot: { showExisting: false, canAdd: true, showPreview: false, showMonth: true },
     // 提交照片的拍摄月份：默认本月（PRD v2.2）
     photoTakenMonth: '',
     photoTakenMonthLabel: '',
@@ -322,19 +325,30 @@ Page({
         breedLabelText: breedUtil.breedLabel(breed) || t('breed.unknown'),
         relations,
         existingPhotos,
-        hadOriginalPhotos: photos.length > 0,
         replacePhotoId: '',
         photoTakenMonth: month,
         photoTakenMonthLabel: photoMonth.monthLabel(month),
         tagOptions: tagOptions(cat.personalityTags || []),
       });
       this.setData({ relCampusTabs: this.buildRelCampusTabs() });
+      this.refreshPhotoSlot();
       this.decorateRelations(relations);
       const nav = this.selectComponent('#nav');
       if (nav && nav.refreshLang) nav.refreshLang();
     } catch (e) {
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
     }
+  },
+
+  // 照片槽位显隐：有原图显示原图/更换，删光后重新出现添加入口（owner 2026-11-17）
+  refreshPhotoSlot() {
+    this.setData({
+      photoSlot: photoEdit.photoEditState({
+        isMySubmission: this.data.isMySubmission,
+        existingPhotos: this.data.existingPhotos,
+        photoPreview: this.data.photoPreview,
+      }),
+    });
   },
 
   refreshLang() {
@@ -428,8 +442,6 @@ Page({
   // 选填照片：压缩与上传都放到提交时做（用户可能中途取消）
   onChooseSubmitPhoto() {
     if (this.data.busy) return;
-    // 原有照片时不允许新增，只能点原照片「更换」或删除
-    if (this.data.isMySubmission && this.data.hadOriginalPhotos) return;
     wx.chooseMedia({
       count: 1,
       mediaType: ['image'],
@@ -438,12 +450,14 @@ Page({
         const file = (res.tempFiles || [])[0];
         if (!file) return;
         this.setData({ photoTempFile: file, photoPreview: file.tempFilePath });
+        this.refreshPhotoSlot();
       },
     });
   },
 
   onRemovePhoto() {
     this.setData({ photoTempFile: null, photoPreview: '', replacePhotoId: '' });
+    this.refreshPhotoSlot();
   },
 
   // 我的提交编辑：点已有照片 → 选择新图替换（保持同一 photoId / 同一条审核）
@@ -463,6 +477,7 @@ Page({
           photoPreview: file.tempFilePath,
           replacePhotoId: photoId,
         });
+        this.refreshPhotoSlot();
       },
     });
   },
@@ -478,6 +493,7 @@ Page({
       patch.photoTempFile = null;
     }
     this.setData(patch);
+    this.refreshPhotoSlot();
   },
 
   // 新建猫照片的拍摄月份（只到月，默认本月）
@@ -768,9 +784,14 @@ Page({
       }
 
       if (this.data.isMySubmission) {
+        const photoParams = photoEdit.photoSubmitParams({
+          existingPhotos: this.data.existingPhotos,
+          photoPreview: this.data.photoPreview,
+          replacePhotoId: this.data.replacePhotoId,
+        });
         let photoFileId;
         let photoSize;
-        if (this.data.photoTempFile) {
+        if (photoParams.hasNewPhoto) {
           try {
             const uploaded = await this.uploadSubmitPhoto();
             if (uploaded) {
@@ -788,8 +809,8 @@ Page({
           catId: this.editId,
           fields: payload,
           relations: payload.relations,
-          keepPhotoIds: (this.data.existingPhotos || []).map((photo) => photo.photoId),
-          replacePhotoId: this.data.replacePhotoId || undefined,
+          keepPhotoIds: photoParams.keepPhotoIds,
+          replacePhotoId: photoParams.replacePhotoId,
           photoFileId,
           photoSize,
           photoTakenMonth: this.data.photoTakenMonth,
