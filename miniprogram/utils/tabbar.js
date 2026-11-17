@@ -13,4 +13,17 @@ function updateTabBar() {
   }
 }
 
-module.exports = { updateTabBar };
+// 未登录时收起底部 tabBar、登录后恢复（owner 2026-11-18）。
+// 在「我的」tab 页未登录、以及登录页调用；对非 tab 页 / 已隐藏等情况静默失败。
+function syncTabBarVisibility(loggedIn) {
+  if (typeof wx === 'undefined') return; // 纯 Node 单测环境没有 wx
+  const api = loggedIn ? wx.showTabBar : wx.hideTabBar;
+  if (typeof api !== 'function') return;
+  try {
+    api({ animation: false, fail: () => {} });
+  } catch (e) {
+    /* 非 tabBar 页面等场景忽略 */
+  }
+}
+
+module.exports = { updateTabBar, syncTabBarVisibility };

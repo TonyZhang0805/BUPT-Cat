@@ -1,6 +1,8 @@
 const { t } = require('../../utils/i18n');
-const { callApi, setToken } = require('../../utils/api');
+const { callApi, setToken, getToken } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
+const { syncTabBarVisibility } = require('../../utils/tabbar');
+const access = require('../../utils/access');
 
 function buildText() {
   return {
@@ -27,10 +29,23 @@ Page({
     busy: false,
     errorText: '',
     forgotOpen: false, // 忘记密码 → 展开「改用微信登录」提示
+    // 未登录时登录页是唯一入口：隐藏左上角返回箭头与底部 tabBar（owner 2026-11-18）
+    showBack: false,
   },
 
   onLoad() {
+    this.applyGuestState();
     this.refreshLang();
+  },
+
+  onShow() {
+    this.applyGuestState();
+  },
+
+  applyGuestState() {
+    const loggedIn = !!getToken();
+    this.setData({ showBack: access.shouldShowBackOnLogin(loggedIn) });
+    syncTabBarVisibility(!access.shouldHideTabBar(loggedIn));
   },
 
   refreshLang() {
@@ -59,6 +74,7 @@ Page({
       setToken(token);
       try { wx.removeStorageSync('skipAutoLogin'); } catch (e) { /* ignore */ }
       getApp().globalData.user = user;
+      // 登录成功后回到首页，首页 onShow 会恢复底部 tabBar
       wx.reLaunch({ url: '/pages/index/index' });
     } catch (e) {
       this.setData({ busy: false, errorText: t(keyForError(e)) });
@@ -85,6 +101,7 @@ Page({
       setToken(token);
       try { wx.removeStorageSync('skipAutoLogin'); } catch (e) { /* ignore */ }
       getApp().globalData.user = user;
+      // 登录成功后回到首页，首页 onShow 会恢复底部 tabBar
       wx.reLaunch({ url: '/pages/index/index' });
     } catch (e) {
       this.setData({ busy: false, errorText: t(keyForError(e)) });
