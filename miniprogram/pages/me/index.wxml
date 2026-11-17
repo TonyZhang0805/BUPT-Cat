@@ -23,7 +23,7 @@
 
       <view class="info">
         <view class="name-row">
-          <text class="nickname">{{user.nickname}}</text>
+          <text class="nickname">{{nicknameDisplay}}</text>
           <text class="role">{{roleLabel}}</text>
         </view>
         <view class="sub" wx:if="{{user.username}}">{{user.username}}</view>
