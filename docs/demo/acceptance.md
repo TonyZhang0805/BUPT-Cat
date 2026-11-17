@@ -680,7 +680,7 @@ owner 反馈：首页筛选增加「是否失踪 / 是否返回喵星」；收�
 
 **实现**：`listFavorites` 新增 `sort`（likes 默认 / newest，与 `listCats` 同口径）；收藏页复用 `utils/filter.js`（新增 missing/catStar 两组）、`utils/filter-panel.js`（面板装配）、`utils/cat-list.js`（tab→搜索→筛选）与 `styles/list-toolbar.wxss`（工具条/面板样式），确保两页逻辑与视觉一致。
 
-**自动化**：单测 **362/362**（新增 12 条：筛选 2、列表查询 3、面板装配 3、排序归一化 1、listCats 非法 sort 1、收藏 campus+sort 1、收藏排序 1）；i18n **436/436**；品种一致性 OK；全部 JS `node --check` 通过。云函数已重新部署（77 files / 133.0 KB，`execution_success`）。模拟器 console 无 error/warn。
+**自动化**：单测 **362/362**（新增 12 条：筛选 2、列表查询 3、面板装配 3、排序归一化 1、listCats 非法 sort 1、收藏 campus+sort 1、收藏排序 1）；i18n **436/436**；品种一致性 OK；全部 JS `node --check` 通过。云函数已重新部署（78 files / 134.6 KB，`execution_success`）。模拟器 console 无 error/warn。
 
 **测试数据**：为验证纪念墙临时收藏「年糕」，验后已取消；收藏总数回到 4，`cat_favorites` 无新增残留。
 
