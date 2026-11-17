@@ -152,7 +152,8 @@ test('updateMySubmission：复用同一条待审记录；字段/照片变化，s
     payload: {
       catId: 'c1',
       fields: { name: '新名', intro: '新简介', sex: 'male', isNeutered: true, isInCatStar: false, isMissing: false },
-      keepPhotoIds: [],
+      keepPhotoIds: ['p1'],
+      replacePhotoId: 'p1',
       photoFileId: FILE_NEW,
       photoSize: 1000,
       photoTakenMonth: '2025-03',
@@ -167,6 +168,7 @@ test('updateMySubmission：复用同一条待审记录；字段/照片变化，s
   assert.equal(saved.status, 'pending');
   assert.equal(saved.rejectReason, null);
   assert.equal(saved.photos.length, 1);
+  assert.equal(saved.photos[0].photoId, 'p1', '替换保持原 photoId');
   assert.equal(saved.photos[0].fileId, FILE_NEW);
   assert.equal(saved.photos[0].status, 'pending');
   assert.equal(saved.photos[0].takenMonth, '2025-03');
@@ -257,4 +259,59 @@ test('listPending：新增扁平 items，带类型与提交者昵称，兼容旧
   assert.equal(photoItem.photoId, 'p9');
   assert.equal(photoItem.takenMonth, '2025-03');
   assert.equal(photoItem.submitterName, '用户一', '照片上传者昵称缺失时用用户表兜底');
+});
+
+test('updateMySubmission：原有照片时禁止新增，只能替换或删除（owner 修复）', async () => {
+  const db = createFakeDb({
+    cats: [cat('c1', { name: '旧名', photos: [pendingPhoto({ photoId: 'p1' })] })],
+  });
+
+  // 想追加一张新照片（不带 replacePhotoId）→ VALIDATION，且不能写库
+  await assert.rejects(
+    () =>
+      updateMySubmission({
+        db,
+        cloud,
+        user,
+        payload: {
+          catId: 'c1',
+          fields: { name: '改名' },
+          keepPhotoIds: ['p1'],
+          photoFileId: FILE_NEW,
+          photoTakenMonth: '2025-03',
+        },
+      }),
+    (e) => e.code === 'VALIDATION' && e.msgKey === 'err.photo.replaceOnly'
+  );
+  assert.equal(db.get('cats', 'c1').name, '旧名', '校验失败不能写库');
+  assert.equal(db.get('cats', 'c1').photos.length, 1);
+
+  // 删除原照片（keep [] 且无新照片）是允许的
+  await updateMySubmission({
+    db,
+    cloud,
+    user,
+    payload: { catId: 'c1', fields: { name: '删图后' }, keepPhotoIds: [] },
+  });
+  assert.equal(db.get('cats', 'c1').photos.length, 0);
+});
+
+test('updateMySubmission：原来没有照片时可以正常添加一张', async () => {
+  const db = createFakeDb({ cats: [cat('c1', { photos: [] })] });
+  await updateMySubmission({
+    db,
+    cloud,
+    user,
+    payload: {
+      catId: 'c1',
+      fields: { name: '无图猫' },
+      keepPhotoIds: [],
+      photoFileId: FILE_NEW,
+      photoSize: 1000,
+      photoTakenMonth: '2025-03',
+    },
+  });
+  const saved = db.get('cats', 'c1');
+  assert.equal(saved.photos.length, 1);
+  assert.equal(saved.photos[0].fileId, FILE_NEW);
 });
