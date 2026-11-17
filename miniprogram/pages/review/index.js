@@ -3,21 +3,25 @@ const { callApi } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
 const { resolveTempUrls, displayNickname } = require('../../utils/cats');
 const { tagLabel } = require('../../utils/tags');
+const { breedLabel } = require('../../utils/breeds');
+const { relationLabel } = require('../../utils/relations');
 
 const CAMPUS_KEYS = { xitucheng: 'tab.xitucheng', shahe: 'tab.shahe' };
 
 // 审核详情里展示的字段顺序（与提交表单一致）
-const FIELD_ORDER = ['name', 'campus', 'sex', 'birth', 'intro', 'personalityTags', 'location', 'isNeutered', 'isAdopted', 'isInCatStar'];
+const FIELD_ORDER = ['name', 'campus', 'sex', 'breed', 'birth', 'intro', 'personalityTags', 'location', 'isNeutered', 'isAdopted', 'isMissing', 'isInCatStar'];
 const FIELD_LABEL_KEYS = {
   name: 'form.name',
   campus: 'form.campus',
   sex: 'form.sex',
+  breed: 'form.breed',
   birth: 'form.birth',
   intro: 'form.intro',
   personalityTags: 'form.personality',
   location: 'form.location',
   isNeutered: 'form.neutered',
   isAdopted: 'form.adopted',
+  isMissing: 'form.isMissing',
   isInCatStar: 'form.inCatStar',
 };
 
@@ -37,6 +41,7 @@ function buildText() {
     alreadyHandled: t('review.alreadyHandled'),
     photoHint: t('review.photoHint'),
     photoUploader: t('audit.photoUploader'),
+    relations: t('cat.relations'),
     photos: t('cat.photos'),
     noPhotos: t('cat.noPhotos'),
     pendingBadge: t('photo.pendingBadge'),
@@ -60,6 +65,7 @@ Page({
     uploader: '',
     fields: [],
     changes: [],
+    relations: [],
     photoUrls: [],
     focusPhotoUrl: '',
     confirmApprove: false,
@@ -90,6 +96,8 @@ Page({
     if (!cat) return txt.none;
     if (key === 'campus') return t(CAMPUS_KEYS[cat.campus] || CAMPUS_KEYS.xitucheng);
     if (key === 'sex') return cat.sex ? t(`cat.sex.${cat.sex}`) : t('cat.sex.unknown');
+    if (key === 'breed') return cat.breed ? breedLabel(cat.breed) : txt.none;
+    if (key === 'isMissing') return cat.isMissing ? t('cat.missing') : txt.no;
     if (key === 'birth') {
       return cat.birthYear && cat.birthMonth
         ? t('cat.birth', { y: cat.birthYear, m: cat.birthMonth })
@@ -144,6 +152,11 @@ Page({
       url: urlMap[photo.fileId] || '',
       pending: photo.status !== 'approved',
     }));
+    const relations = ((this.relations || [])).map((rel) => ({
+      catId: rel.catId,
+      name: rel.name,
+      typeLabel: relationLabel(rel.type),
+    }));
     const focus = photoUrls.filter((photo) => photo.photoId === this.photoId)[0];
     const focusNicknames = (cat.photos || [])
       .filter((photo) => photo.photoId === this.photoId)
@@ -157,6 +170,7 @@ Page({
       uploader: displayNickname(focusNicknames[0] || anyNickname) || '',
       fields,
       changes,
+      relations,
       photoUrls,
       focusPhotoUrl: (focus && focus.url) || '',
     });
@@ -168,8 +182,10 @@ Page({
       return;
     }
     try {
-      const { cat } = await callApi('getCat', { id: this.catId });
+      const res = await callApi('getCat', { id: this.catId });
+      const cat = res.cat;
       this.cat = cat;
+      this.relations = res.relations || [];
       const fileIds = (cat.photos || []).map((photo) => photo.fileId);
       this.urlMap = await resolveTempUrls(fileIds);
       this.setData({ loadError: '' });

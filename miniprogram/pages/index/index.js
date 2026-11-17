@@ -2,8 +2,7 @@ const { t } = require('../../utils/i18n');
 const { callApi, getToken, setToken } = require('../../utils/api');
 const { updateTabBar } = require('../../utils/tabbar');
 const { keyForError } = require('../../utils/errors');
-const { PLACEHOLDER, resolveCoverFileId, resolveTempUrls, displayNickname, cardLabels, decorateCards } = require('../../utils/cats');
-const { tagLabel } = require('../../utils/tags');
+const { resolveCoverFileId, resolveTempUrls, cardLabels, decorateCards } = require('../../utils/cats');
 const { filterGroups: breedFilterGroups } = require('../../utils/breeds');
 const filterUtil = require('../../utils/filter');
 

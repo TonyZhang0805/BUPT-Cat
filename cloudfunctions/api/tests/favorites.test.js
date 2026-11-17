@@ -90,6 +90,19 @@ test('unfavorite：取消收藏 → 记录删除、计数 -1，再次取消幂�
   assert.deepEqual(again, { favorited: false, favoriteTotal: 0 });
 });
 
+test('unfavorite：并发/连点两次只扣 1 次（M3）', async () => {
+  const db = createFakeDb({
+    cats: [cat('c1', { favoriteTotal: 5 })],
+    cat_favorites: [{ _id: 'u1_c1', userId: 'u1', catId: 'c1', createdAt: 1 }],
+  });
+  await Promise.all([
+    unfavorite({ db, user: USER, payload: { catId: 'c1' } }),
+    unfavorite({ db, user: USER, payload: { catId: 'c1' } }),
+  ]);
+  assert.equal(db.get('cats', 'c1').favoriteTotal, 4, '只能扣一次');
+  assert.equal(db.get('cat_favorites', 'u1_c1'), null);
+});
+
 test('unfavorite：没收藏过时不动计数', async () => {
   const db = createFakeDb({ cats: [cat('c1', { favoriteTotal: 5 })] });
   const out = await unfavorite({ db, user: USER, payload: { catId: 'c1' } });
@@ -118,8 +131,8 @@ test('favorite：多个用户互不影响（一人一猫一条）', async () => 
 test('listFavorites：total=全部校区有效收藏数，cats 按 campus 过滤，带 myFavorited', async () => {
   const db = createFakeDb({
     cats: [
-      cat('c1', { name: '西土城猫', campus: 'xitucheng', favoriteTotal: 3 }),
-      cat('c2', { name: '沙河猫', campus: 'shahe', favoriteTotal: 2 }),
+      cat('c1', { name: '西土城猫', campus: 'xitucheng', favoriteTotal: 3, likeTotal: 20, createdAt: 1 }),
+      cat('c2', { name: '沙河猫', campus: 'shahe', favoriteTotal: 2, likeTotal: 10, createdAt: 2 }),
       cat('c3', { name: '待审猫', status: 'pending' }),
       cat('c4', { name: '已删猫', deleted: true }),
     ],
@@ -134,9 +147,9 @@ test('listFavorites：total=全部校区有效收藏数，cats 按 campus 过滤
 
   const all = await listFavorites({ db, user: USER, payload: {} });
   assert.equal(all.total, 2, '只统计 approved 且未删的收藏（全部校区）');
-  assert.deepEqual(all.cats.map((c) => c._id), ['c2', 'c1'], '按收藏时间倒序');
+  assert.deepEqual(all.cats.map((c) => c._id), ['c1', 'c2'], '与首页一致：按点赞数排序');
   assert.equal(all.cats.every((c) => c.myFavorited === true), true);
-  assert.equal(all.cats[1].favoriteTotal, 3);
+  assert.equal(all.cats.find((c) => c._id === 'c1').favoriteTotal, 3);
 
   const shahe = await listFavorites({ db, user: USER, payload: { campus: 'shahe' } });
   assert.equal(shahe.total, 2, '校区过滤不影响顶部总数（全部校区）');

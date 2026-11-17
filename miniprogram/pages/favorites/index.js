@@ -13,6 +13,7 @@ function buildText() {
     loading: t('common.loading'),
     loginRequired: t('fav.loginRequired'),
     login: t('btn.login'),
+    retry: t('common.retry'),
     tabs: CAMPUS_TABS.map((tab) => t(CAMPUS_KEYS[tab])),
   };
 }
@@ -30,6 +31,7 @@ Page({
     totalLabel: '',
     loading: false,
     loginRequired: false,
+    error: '',
   },
 
   onLoad() {
@@ -72,7 +74,7 @@ Page({
   async load() {
     const seq = (this.loadSeq || 0) + 1;
     this.loadSeq = seq;
-    this.setData({ loading: true });
+    this.setData({ loading: true, error: '' });
     try {
       const res = await callApi('listFavorites', { campus: 'all' });
       if (seq !== this.loadSeq) return;
@@ -97,8 +99,13 @@ Page({
         this.setData({ loginRequired: true });
         return;
       }
+      this.setData({ error: t(keyForError(e)) });
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
     }
+  },
+
+  onRetry() {
+    this.load();
   },
 
   applyCampus() {

@@ -132,8 +132,9 @@ catStarAt: null | timestamp,
 ### 4.3 cat_relations
 
 ```js
-{ _id: `${aId}_${bId}`, aId, bId, type, createdAt, updatedAt, createdBy }
-// aId < bId；type 表示 bId 相对 aId 的关系
+{ _id: `${aId}_${bId}`, aId, bId, type, inverseType, createdAt, updatedAt, createdBy }
+// aId < bId；type 表示 bId 相对 aId（aId 页面展示），inverseType 表示 aId 相对 bId（bId 页面展示）
+// 旧文档没有 inverseType 时读取侧按 inverse(type, sex(aId)) 兜底
 ```
 
 ### 4.4 种子数据
@@ -172,10 +173,11 @@ catStarAt: null | timestamp,
   - friend→friend
   - mother/father→`childOf(sexOfDescribed)`（male→son，female→daughter，null→child）
   - son/daughter/child→`parentOf(sexOfDescribed)`（male→father，female→mother，null→mother）
-- 写入：
-  - 当前猫是 aId：`type = 用户选择`。
-  - 当前猫是 bId：friend→friend；mother/father→`childOf(当前猫性别)`；son/daughter/child→`parentOf(当前猫性别)`。
-- 读取：当前猫是 aId → `type`；当前猫是 bId → `inverse(type, sex(aId))`。
+- 写入：同时存两份角色 —— `type`（bId 相对 aId）与 `inverseType`（aId 相对 bId）。
+  - 当前猫是 aId：`type = 用户选择`，`inverseType = inverse(type, 当前猫性别)`。
+  - 当前猫是 bId：`inverseType = 用户选择`，`type = inverse(inverseType, 当前猫性别)`。
+- 读取：当前猫是 aId → `type`；当前猫是 bId → `inverseType`（旧文档无 inverseType 时才逆推）。
+- 对方保存表单时，如果当前视角显示类型未变，保留原 `type/inverseType`，避免有损往返改写；当前猫性别变化时只重规范化“当前猫自己的角色”，另一侧角色不变。
 - `validateTypeForSex(type, targetSex)`：friend 任意；mother 只允许 female/null；father/son 只允许 male/null；daughter 只允许 female/null；child 只允许 null。
 - `saveRelations(db, cat, list)`：去重、最多 20 条、禁止自环、校验目标 `approved && !deleted`；与现有 doc diff：删除不在新列表的、`set` upsert 新增/变更。
 - `relationsForCat(db, cat)`：查 `aId==cat._id`、`bId==cat._id`，取对方猫（`_.in`，不支持时逐条 `doc().get()`），过滤未通过/已删除，算显示类型，取封面 fileId，按类型顺序 + 名字排序。
