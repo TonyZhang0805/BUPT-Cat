@@ -325,6 +325,11 @@ module.exports = {
   'photo.uploadPending': '已上传 {n} 张，等待管理员审核',
   'photo.uploadSuccess': '上传成功',
   'photo.uploadPartial': '已上传 {ok} 张，{fail} 张失败',
+  'photo.compressing': '正在压缩照片…',
+  'photo.uploading': '正在上传照片…',
+  'photo.ready': '照片已上传，提交更快',
+  'photo.uploadRetry': '照片上传失败，提交时会自动重试',
+  'photo.submitting': '正在提交…',
   'photo.tooLarge': '图片过大（压缩后仍超过 5MB），请换一张或裁剪后再传',
   'photo.deleted': '照片已删除',
   'photo.pendingReview': '照片待审核',
@@ -426,6 +431,7 @@ module.exports = {
   'err.photo.replaceOnly': '原有照片只能替换或删除，不能新增',
   'err.photo.notPending': '该照片当前不可删除',
   'err.photo.monthInvalid': '拍摄时间不合法（不能晚于本月）',
+  'err.photo.uploadTimeout': '照片上传超时，请检查网络后重试',
   'err.network': '网络异常，请重试',
 
   // ===== v2 新增（F26–F41）：品种 / 关系 / 失踪 / 筛选 / 看板 / 收藏 / 用户搜索 =====

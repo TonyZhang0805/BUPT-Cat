@@ -325,6 +325,11 @@ module.exports = {
   'photo.uploadPending': '{n} photo(s) uploaded, waiting for review',
   'photo.uploadSuccess': 'Uploaded',
   'photo.uploadPartial': '{ok} uploaded, {fail} failed',
+  'photo.compressing': 'Compressing photo…',
+  'photo.uploading': 'Uploading photo…',
+  'photo.ready': 'Photo uploaded — submission will be faster',
+  'photo.uploadRetry': 'Photo upload failed; it will retry when you submit',
+  'photo.submitting': 'Submitting…',
   'photo.tooLarge': 'Photo is still over 5MB after compression. Try another one or crop it.',
   'photo.deleted': 'Photo deleted',
   'photo.pendingReview': 'Photo awaiting review',
@@ -426,6 +431,7 @@ module.exports = {
   'err.photo.replaceOnly': 'Existing photos can only be replaced or removed, not added',
   'err.photo.notPending': 'This photo cannot be deleted now',
   'err.photo.monthInvalid': 'Invalid photo month (cannot be later than this month)',
+  'err.photo.uploadTimeout': 'Photo upload timed out. Check your network and retry.',
   'err.network': 'Network error, please try again',
 
   // ===== v2 additions (F26–F41): breed / relations / missing / filter / stats / favourites / user search =====
