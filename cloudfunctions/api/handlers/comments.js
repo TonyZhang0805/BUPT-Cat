@@ -6,6 +6,7 @@ const { isAdmin } = require('../lib/auth');
 
 const COMMENTS = 'comments';
 const USERS = 'users';
+const CATS = 'cats';
 const MAX_LIMIT = 100;
 
 function projectComment(comment, user, authorRole) {
@@ -25,6 +26,16 @@ async function findUser(db, id) {
   if (!id) return null;
   try {
     const res = await db.collection(USERS).doc(id).get();
+    return (res && res.data) || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function findCat(db, id) {
+  if (!id || typeof id !== 'string') return null;
+  try {
+    const res = await db.collection(CATS).doc(id).get();
     return (res && res.data) || null;
   } catch (e) {
     return null;
@@ -74,6 +85,11 @@ async function addComment({ db, user, payload }) {
 
   const catId = payload.catId;
   if (!catId || typeof catId !== 'string') throw new ApiError('VALIDATION', 'err.cat.notFound');
+  // 只允许给「存在且已通过」的档案评论：否则可对任意 id / 待审 / 已删除的猫写脏评论
+  const cat = await findCat(db, catId);
+  if (!cat || cat.deleted || cat.status !== 'approved') {
+    throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+  }
 
   const doc = {
     catId,

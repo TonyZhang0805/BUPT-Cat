@@ -2,6 +2,7 @@
 
 const { ApiError } = require('../lib/respond');
 const { isAdmin } = require('../lib/auth');
+const { readConfigStrict } = require('../lib/bootstrap');
 const {
   photoStatus,
   canDeletePhoto,
@@ -12,7 +13,6 @@ const {
 } = require('../lib/photo-util');
 
 const CATS = 'cats';
-const CONFIG = 'config';
 
 async function findCat(db, id) {
   try {
@@ -23,19 +23,17 @@ async function findCat(db, id) {
   }
 }
 
-async function readConfig(db) {
-  try {
-    const res = await db.collection(CONFIG).doc('app').get();
-    return (res && res.data) || null;
-  } catch (e) {
-    return null;
-  }
-}
+// config 读取失败必须 fail-closed（向上抛），不能当默认值：
+// 否则一次读失败就会让「照片需审核」失效、普通用户照片直接通过。
+const readConfig = readConfigStrict;
 
 // 客户端先把图压缩到目标体积再上传到云存储，这里登记 fileID；size 仅作兜底校验（≤5MB）
 async function uploadPhoto({ db, cloud, user, payload }) {
   const cat = await findCat(db, payload.catId);
   if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+  // 设计 §3.3：只收「已通过档案」的追加照片；新提交/被驳回档案的照片随档案一起审，
+  // 否则提交者能在档案通过前先自行往照片墙塞图（审核 / approve 时会被一并置通过）。
+  if (cat.status !== 'approved') throw new ApiError('CONFLICT', 'err.audit.photoInPendingCat');
   const envId = (cloud.getWXContext && cloud.getWXContext().ENV) || '';
   if (!payload.fileId || !isValidFileId(payload.fileId, envId)) {
     throw new ApiError('VALIDATION', 'err.photo.invalidFileId');
@@ -87,7 +85,7 @@ async function deletePhoto({ db, user, payload }) {
 
   const photos = (cat.photos || []).filter((p) => p.photoId !== payload.photoId);
   const data = { photos, updatedAt: Date.now() };
-  if (cat.coverPhotoId === payload.photoId) data.coverPhotoId = null; // 自动回退到最早 approved
+  if (cat.coverPhotoId === payload.photoId) data.coverPhotoId = null; // 读侧 resolveCover 回退到最早 approved
   await db.collection(CATS).doc(cat._id).update({ data });
   return { deleted: true, coverPhotoId: data.coverPhotoId === null ? null : cat.coverPhotoId };
 }

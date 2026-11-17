@@ -82,16 +82,14 @@ async function submitCat({ db, cloud, user, payload }) {
     updatedAt: now,
   };
   const res = await db.collection(CATS).add({ data: doc });
-  return { cat: projectCat({ ...doc, _id: res._id }, user.role) };
+  return { cat: projectCat({ ...doc, _id: res._id }, user.role, user._id) };
 }
 
 // 普通用户改已通过的猫 → 进待审编辑；管理员直接改
+// 设计 §2.2/§3.4：普通用户可以给任意已通过的档案提修改（贡献纠错），审核通过才生效
 async function updateCat({ db, user, payload }) {
   const cat = await findCat(db, payload.id);
   if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
-  if (cat.submittedBy !== user._id && !isAdmin(user)) {
-    throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
-  }
   if (!isAdmin(user) && cat.status !== 'approved') {
     throw new ApiError('CONFLICT', 'err.cat.notApproved');
   }
@@ -125,7 +123,8 @@ async function updateCat({ db, user, payload }) {
   // pendingEdit 初始值是 null，直接写子文档会被 Mongo 拒绝（Cannot create field ... in element {pendingEdit: null}），
   // 必须用 db.command.set 整体替换该字段。
   const setter = db.command && db.command.set ? db.command.set(pendingEdit) : pendingEdit;
-  await db.collection(CATS).doc(cat._id).update({ data: { pendingEdit: setter, updatedAt: now } });
+  // 新的一次待审编辑：清掉上一次驳回留下的理由（否则用户会一直看到旧理由）
+  await db.collection(CATS).doc(cat._id).update({ data: { pendingEdit: setter, rejectReason: null, updatedAt: now } });
   return { applied: false, pending: true };
 }
 
@@ -239,7 +238,11 @@ async function reject({ db, user, payload }) {
 
   const now = Date.now();
   if (cat.pendingEdit) {
-    await db.collection(CATS).doc(cat._id).update({ data: { pendingEdit: null, updatedAt: now } });
+    // 设计 §3.4：驳回待审编辑时清空 pendingEdit，同时把驳回理由留给提交者
+    // （「我的提交」里展示；approved 的档案本身不变）
+    await db.collection(CATS).doc(cat._id).update({
+      data: { pendingEdit: null, rejectReason: reason, updatedAt: now },
+    });
     return { rejected: true, editRejected: true };
   }
   if (cat.status === 'pending') {
@@ -298,7 +301,7 @@ async function listMySubmissions({ db, user }) {
     .limit(MAX_LIMIT)
     .get();
   const cats = ((res && res.data) || []).map((c) => {
-    const projected = projectCat(c, user.role);
+    const projected = projectCat(c, user.role, user._id);
     // 提交者本人可见驳回理由与待审编辑摘要（设计 §3.4）
     if (c.submittedBy === user._id) {
       projected.rejectReason = c.rejectReason || null;

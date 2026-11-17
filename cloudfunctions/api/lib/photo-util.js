@@ -18,11 +18,13 @@ function canDeletePhoto(user) {
   return isAdmin(user.role);
 }
 
-// 只接受本环境云存储的 fileID（cloud://<env>...）
+// 只接受本环境云存储的 fileID（cloud://<env>.<bucket>/<path>）
+// 注意不能用子串匹配：`cloud://x/<env>y/...` 这类构造串也会命中。
+// 取不到 envId 时直接拒绝，不能放行任意 cloud://（否则会登记到别的环境）。
 function isValidFileId(fileId, envId) {
   if (typeof fileId !== 'string' || !fileId.startsWith('cloud://')) return false;
-  if (!envId) return true;
-  return fileId.indexOf(envId) >= 0;
+  if (!envId) return false;
+  return fileId.startsWith(`cloud://${envId}.`);
 }
 
 function canSetCover(user) {
