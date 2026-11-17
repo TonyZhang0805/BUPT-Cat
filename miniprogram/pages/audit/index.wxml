@@ -19,25 +19,27 @@
         wx:for="{{typeTabs}}"
         wx:key="key"
         wx:for-item="tab"
+        id="audit-type-{{tab.key}}"
         class="chip {{tab.active ? 'chip-active' : ''}}"
+        hover-class="chip-hover"
         data-type="{{tab.key}}"
         bindtap="onTypeTap"
       >{{tab.label}}</view>
     </view>
 
     <view class="filter-label">{{txt.filterUser}}</view>
-    <scroll-view class="user-scroll" scroll-x enable-flex>
-      <view class="chips user-chips">
-        <view
-          wx:for="{{userTabs}}"
-          wx:key="key"
-          wx:for-item="tab"
-          class="chip {{tab.active ? 'chip-active' : ''}}"
-          data-user="{{tab.key}}"
-          bindtap="onUserTap"
-        >{{tab.label}}</view>
-      </view>
-    </scroll-view>
+    <view class="chips">
+      <view
+        wx:for="{{userTabs}}"
+        wx:key="key"
+        wx:for-item="tab"
+        id="audit-user-{{index}}"
+        class="chip {{tab.active ? 'chip-active' : ''}}"
+        hover-class="chip-hover"
+        data-user="{{tab.key}}"
+        bindtap="onUserTap"
+      >{{tab.label}}</view>
+    </view>
   </view>
 
   <view class="total" wx:if="{{totalLabel}}">{{totalLabel}}</view>
@@ -47,10 +49,12 @@
   <view
     wx:for="{{items}}"
     wx:key="key"
+    id="audit-item-{{index}}"
     class="item"
     data-type="{{item.type}}"
     data-id="{{item.catId}}"
     data-photo="{{item.photoId}}"
+    data-photos="{{item.photoIdsText}}"
     bindtap="onRowTap"
   >
     <text class="type-badge type-{{item.type}}">{{item.typeLabel}}</text>
@@ -60,6 +64,7 @@
       <view class="item-meta-row">
         <text class="item-meta">{{item.campusLabel}}</text>
         <text class="item-meta" wx:if="{{item.submitterLabel}}">· {{txt.filterUser}} {{item.submitterLabel}}</text>
+        <text class="item-meta" wx:if="{{item.photoCountLabel}}">· {{item.photoCountLabel}}</text>
         <text class="item-meta" wx:if="{{item.monthLabel}}">· {{item.monthLabel}}</text>
       </view>
     </view>

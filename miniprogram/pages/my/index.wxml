@@ -19,7 +19,9 @@
         wx:for="{{typeTabs}}"
         wx:key="key"
         wx:for-item="tab"
+        id="my-type-{{tab.key}}"
         class="chip {{tab.active ? 'chip-active' : ''}}"
+        hover-class="chip-hover"
         data-type="{{tab.key}}"
         bindtap="onTypeTap"
       >{{tab.label}}</view>
@@ -31,7 +33,9 @@
         wx:for="{{statusTabs}}"
         wx:key="key"
         wx:for-item="tab"
+        id="my-status-{{tab.key}}"
         class="chip {{tab.active ? 'chip-active' : ''}}"
+        hover-class="chip-hover"
         data-status="{{tab.key}}"
         bindtap="onStatusTap"
       >{{tab.label}}</view>

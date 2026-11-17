@@ -4,6 +4,7 @@ const { keyForError } = require('../../utils/errors');
 const { resolveTempUrls, displayNickname } = require('../../utils/cats');
 const photoMonth = require('../../utils/photo-month');
 const submissionFilter = require('../../utils/submission-filter');
+const { buildChips } = require('../../utils/chips');
 
 const CAMPUS_KEYS = { xitucheng: 'tab.xitucheng', shahe: 'tab.shahe' };
 const TYPE_KEYS = { new: 'my.type.new', photo: 'my.type.photo', edit: 'my.type.edit' };
@@ -59,6 +60,7 @@ Page({
     this.raw = [];
     this.urlMap = {};
     this.counts = { newCats: 0, edits: 0, photos: 0, total: 0 };
+    this.setData({ typeTabs: this.buildTypeTabs(this.data.typeFilter) });
     this.refreshLang();
     this.load();
   },
@@ -71,7 +73,7 @@ Page({
   refreshLang() {
     this.setData({
       txt: buildText(),
-      typeTabs: this.buildTypeTabs(),
+      typeTabs: this.buildTypeTabs(this.data.typeFilter),
       userTabs: this.buildUserTabs(this.data.userFilter),
     });
     this.applyData();
@@ -79,58 +81,79 @@ Page({
     if (nav && nav.refreshLang) nav.refreshLang();
   },
 
-  buildTypeTabs() {
-    const active = this.data.typeFilter;
-    return TYPE_FILTERS.map((item) => ({ key: item.key, label: t(item.labelKey), active: item.key === active }));
+  // 显式传入 active：避免用 setData 之前的旧值构建 tabs（否则选中高亮会慢一拍）
+  buildTypeTabs(activeKey) {
+    const active = activeKey || 'all';
+    return buildChips(
+      TYPE_FILTERS.map((item) => ({ key: item.key, label: t(item.labelKey) })),
+      active
+    );
   },
 
   // 用户筛选选项：从当前待审条目里去重生成；提交者未知时用「未知」
   buildUserTabs(activeUser) {
     const active = activeUser || 'all';
     const seen = {};
-    const tabs = [{ key: 'all', label: t('audit.allUsers'), active: active === 'all' }];
+    const defs = [{ key: 'all', label: t('audit.allUsers') }];
     (this.raw || []).forEach((item) => {
       const id = item.submitterId || 'unknown';
       if (seen[id]) return;
       seen[id] = true;
-      tabs.push({
+      defs.push({
         key: id,
         label: displayNickname(item.submitterName) || item.submitterName || t('common.none'),
-        active: active === id,
       });
     });
-    return tabs;
+    return buildChips(defs, active);
   },
 
   applyData() {
     const urlMap = this.urlMap || {};
-    const items = (this.raw || []).map((item) => ({
-      ...item,
-      typeLabel: t(TYPE_KEYS[item.type] || TYPE_KEYS.new),
-      campusLabel: campusLabel(item.campus),
-      submitterLabel: displayNickname(item.submitterName) || item.submitterName || t('common.none'),
-      monthLabel: photoMonth.isValidMonth(item.takenMonth) ? photoMonth.monthLabel(item.takenMonth) : '',
-      thumbUrl: (item.thumbFileId && urlMap[item.thumbFileId]) || '',
-      key: `${item.type}:${item.catId}:${item.photoId || ''}`,
-    }));
+    const items = (this.raw || []).map((item) => {
+      const photoIds = Array.isArray(item.photoIds)
+        ? item.photoIds
+        : item.photoId
+        ? [item.photoId]
+        : [];
+      return {
+        ...item,
+        photoIds,
+        photoIdsText: photoIds.join(','),
+        photoCountLabel:
+          item.type === 'photo' && photoIds.length > 1 ? t('audit.photoCount', { n: photoIds.length }) : '',
+        typeLabel: t(TYPE_KEYS[item.type] || TYPE_KEYS.new),
+        campusLabel: campusLabel(item.campus),
+        submitterLabel: displayNickname(item.submitterName) || item.submitterName || t('common.none'),
+        monthLabel: photoMonth.isValidMonth(item.takenMonth) ? photoMonth.monthLabel(item.takenMonth) : '',
+        thumbUrl: (item.thumbFileId && urlMap[item.thumbFileId]) || '',
+        key: `${item.type}:${item.catId}:${item.groupId || item.photoId || ''}`,
+      };
+    });
     this.decorated = items;
     this.applyFilter();
     const counts = this.counts || { newCats: 0, edits: 0, photos: 0, total: 0 };
-    this.setData({ counts, totalLabel: t('audit.total', { n: counts.total || 0 }) });
+    this.setData({ counts });
+  },
+
+  updateTotalLabel(filteredCount, filtering) {
+    const total = (this.counts && this.counts.total) || 0;
+    if (filtering) {
+      this.setData({ totalLabel: t('audit.totalFiltered', { n: filteredCount }) });
+    } else {
+      this.setData({ totalLabel: t('audit.total', { n: total }) });
+    }
   },
 
   applyFilter() {
-    const items = submissionFilter.filterSubmissions(this.decorated || [], {
+    const options = {
       keyword: this.data.keyword,
       type: this.data.typeFilter,
       submitterId: this.data.userFilter,
-    });
-    const filtering = submissionFilter.isFiltering({
-      keyword: this.data.keyword,
-      type: this.data.typeFilter,
-      submitterId: this.data.userFilter,
-    });
+    };
+    const items = submissionFilter.filterSubmissions(this.decorated || [], options);
+    const filtering = submissionFilter.isFiltering(options);
     this.setData({ items, emptyText: filtering ? this.data.txt.emptySearch : this.data.txt.empty });
+    this.updateTotalLabel(items.length, filtering);
   },
 
   async load() {
@@ -140,10 +163,7 @@ Page({
       this.counts = (res && res.counts) || { newCats: 0, edits: 0, photos: 0, total: 0 };
       // 当前筛选的用户已没有待审条目时回到「全部用户」，避免卡在空列表且无高亮
       const activeUser = this.data.userFilter;
-      if (
-        activeUser !== 'all' &&
-        !this.raw.some((item) => (item.submitterId || 'unknown') === activeUser)
-      ) {
+      if (activeUser !== 'all' && !this.raw.some((item) => (item.submitterId || 'unknown') === activeUser)) {
         this.setData({ userFilter: 'all' });
       }
       const fileIds = this.raw.map((item) => item.thumbFileId).filter(Boolean);
@@ -156,30 +176,36 @@ Page({
   },
 
   onSearch(e) {
-    this.setData({ keyword: e.detail.value });
-    this.applyFilter();
+    this.setData({ keyword: e.detail.value }, () => this.applyFilter());
   },
 
   onTypeTap(e) {
     const type = e.currentTarget.dataset.type;
     if (!type || type === this.data.typeFilter) return;
-    this.setData({ typeFilter: type, typeTabs: this.buildTypeTabs() });
-    this.applyFilter();
+    this.setData({ typeFilter: type, typeTabs: this.buildTypeTabs(type) }, () => this.applyFilter());
   },
 
   onUserTap(e) {
     const user = e.currentTarget.dataset.user;
     if (!user || user === this.data.userFilter) return;
-    this.setData({ userFilter: user, userTabs: this.buildUserTabs(user) });
-    this.applyFilter();
+    this.setData({ userFilter: user, userTabs: this.buildUserTabs(user) }, () => this.applyFilter());
   },
 
   onRowTap(e) {
     const dataset = e.currentTarget.dataset;
     if (!dataset.type || !dataset.id) return;
-    let url = `/pages/review/index?type=${dataset.type}&id=${dataset.id}`;
-    if (dataset.type === 'photo' && dataset.photo) url += `&photo=${dataset.photo}`;
-    wx.navigateTo({ url });
+    if (dataset.type === 'photo') {
+      // 一次提交可能有多张待审照片：进详情页多选批量审核
+      const photoIds = String(dataset.photos || '')
+        .split(',')
+        .filter(Boolean);
+      let url = `/pages/review/index?type=photo&id=${dataset.id}`;
+      if (photoIds.length) url += `&photos=${encodeURIComponent(photoIds.join(','))}`;
+      else if (dataset.photo) url += `&photo=${dataset.photo}`;
+      wx.navigateTo({ url });
+      return;
+    }
+    wx.navigateTo({ url: `/pages/review/index?type=${dataset.type}&id=${dataset.id}` });
   },
 
   onApprove(e) {
