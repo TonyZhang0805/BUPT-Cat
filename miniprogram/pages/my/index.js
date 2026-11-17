@@ -44,6 +44,12 @@ function buildText() {
     emptySearch: t('my.emptySearch'),
     submitTime: t('my.submitTime'),
     photoMonth: t('my.photoMonth'),
+    delete: t('common.delete'),
+    deleteTitle: t('my.deleteTitle'),
+    deleteContent: t('my.deleteContent'),
+    deleteEditContent: t('my.deleteEditContent'),
+    deleteSuccess: t('my.deleteSuccess'),
+    cancel: t('common.cancel'),
   };
 }
 
@@ -165,6 +171,37 @@ Page({
     let url = `/pages/my-submission/index?catId=${dataset.id}`;
     if (dataset.type === 'photo' && dataset.photo) url += `&photoId=${dataset.photo}`;
     wx.navigateTo({ url });
+  },
+
+  // 提交者删除自己的待审/被驳回提交（列表快捷入口）
+  onDeleteTap(e) {
+    const dataset = e.currentTarget.dataset;
+    if (!dataset.id) return;
+    const that = this;
+    wx.showModal({
+      title: this.data.txt.deleteTitle,
+      content: dataset.type === 'edit' ? this.data.txt.deleteEditContent : this.data.txt.deleteContent,
+      confirmText: this.data.txt.delete,
+      cancelText: this.data.txt.cancel,
+      confirmColor: '#b4453c',
+      success(res) {
+        if (!res.confirm) return;
+        that.deleteSubmission(dataset);
+      },
+    });
+  },
+
+  async deleteSubmission(dataset) {
+    try {
+      await callApi('deleteMySubmission', {
+        catId: dataset.id,
+        photoId: dataset.type === 'photo' ? dataset.photo : undefined,
+      });
+      wx.showToast({ title: this.data.txt.deleteSuccess, icon: 'success' });
+      await this.load();
+    } catch (e) {
+      wx.showToast({ title: t(keyForError(e)), icon: 'none' });
+    }
   },
 
   async onPullDownRefresh() {

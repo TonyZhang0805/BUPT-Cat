@@ -53,7 +53,17 @@
     <view class="type-row">
       <text class="type-badge type-{{item.type}}">{{item.typeLabel}}</text>
       <text class="status status-{{item.status}}">{{item.statusLabel}}</text>
-      <text class="arrow">›</text>
+      <view class="row-tail">
+        <text
+          class="row-delete"
+          wx:if="{{item.canDelete}}"
+          data-id="{{item.catId}}"
+          data-type="{{item.type}}"
+          data-photo="{{item.photoId}}"
+          catchtap="onDeleteTap"
+        >{{txt.delete}}</text>
+        <text class="arrow">›</text>
+      </view>
     </view>
     <view class="name-row">
       <text class="name">{{item.catName}}</text>
