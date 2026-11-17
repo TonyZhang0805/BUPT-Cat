@@ -396,9 +396,9 @@ muteUser         禁言 / 解禁
 3. `project.config.json` 加 `cloudfunctionRoot: "cloudfunctions/"`
    - 没有这行，开发者工具不认云函数目录，右键菜单里没有"上传并部署"
 4. `app.js` 里 `wx.cloud.init({ env: '<你的环境ID>', traceUser: true })`
-5. 建 4 个集合：`users` / `cats` / `cat_likes` / `comments`
+5. 建 5 个集合：`users` / `cats` / `cat_likes` / `comments` / `config`
 6. 按第 4 节建索引
-7. **四个集合权限全部设「所有用户不可读写」**
+7. **五个集合权限全部设「所有用户不可读写」**
    - 理由：所有读写都经云函数（云函数有管理员权限，不受该规则限制）。这样即使有人反编译拿到 envId，也读不到 `location`。
    - ⚠️ 别图省事设成"所有人可读"，那样 `location` 会泄露
 8. 部署云函数 `api`
@@ -516,7 +516,7 @@ muteUser         禁言 / 解禁
 
 ## 14. 下一步（新项目直接从这里开始）
 
-1. 建 4 个集合 + 索引 + 权限（第 9 节 5–7 步）
+1. 建 5 个集合 + 索引 + 权限（第 9 节 5–7 步）
 2. 写 `cloudfunctions/api/index.js`：action 路由 + 鉴权中间件 + 权限判定
 3. 实现认证：`login` / `register` / `loginByPassword` / `bindWechat`
 4. 页面骨架：`pages/index`（列表）、`pages/detail`、`pages/submit`、`pages/audit`、`pages/me`
