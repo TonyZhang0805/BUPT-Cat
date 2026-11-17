@@ -201,6 +201,20 @@
   background: var(--color-placeholder, #e9eae6);
 }
 
+.photo-upload-status {
+  margin-top: 10rpx;
+  font-size: 21rpx;
+  color: var(--color-text-muted, #6f7773);
+}
+
+.photo-upload-status.status-done {
+  color: var(--color-primary, #2f6b4f);
+}
+
+.photo-upload-status.status-failed {
+  color: var(--color-danger, #b4453c);
+}
+
 .photo-tools {
   display: flex;
   gap: 16rpx;

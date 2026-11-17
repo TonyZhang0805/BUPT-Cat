@@ -149,20 +149,21 @@ async function submitCat({ db, cloud, user, payload }) {
   }
 
   const campus = checked.value.campus || 'xitucheng';
-  // 同校区同名查重（只与已通过的档案比较）
-  const dup = await db
-    .collection(CATS)
-    .where({ campus, name: checked.value.name, status: 'approved', deleted: false })
-    .limit(1)
-    .get();
+  // 同校区同名查重（只与已通过的档案比较）；关系校验与查重并行，少一次串行往返
+  const relationInput = extractRelations(payload, null);
+  const [dup, relationItems] = await Promise.all([
+    db
+      .collection(CATS)
+      .where({ campus, name: checked.value.name, status: 'approved', deleted: false })
+      .limit(1)
+      .get(),
+    relationInput.provided ? prepareRelations(db, null, relationInput.list) : Promise.resolve(null),
+  ]);
   if (dup && dup.data && dup.data.length) {
     throw new ApiError('CONFLICT', 'err.cat.nameTaken');
   }
-
   // 关系先校验（目标必须 approved && !deleted、类型/性别合法），再建猫；
   // 新猫此时还没有 _id，不可能自环。
-  const relationInput = extractRelations(payload, null);
-  const relationItems = relationInput.provided ? await prepareRelations(db, null, relationInput.list) : null;
 
   const now = Date.now();
   const isMissing = checked.value.isMissing === true;

@@ -2,8 +2,9 @@ const { t } = require('../../utils/i18n');
 const { callApi, getToken } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
 const { tagOptions } = require('../../utils/tags');
-const { preparePhoto } = require('../../utils/image');
+const { preparePhoto, submitPhotoOptions } = require('../../utils/image');
 const { resolveTempUrls, PLACEHOLDER } = require('../../utils/cats');
+const { uploadCloudFile } = require('../../utils/upload');
 const breedUtil = require('../../utils/breeds');
 const relationUtil = require('../../utils/relations');
 const photoMonth = require('../../utils/photo-month');
@@ -121,6 +122,9 @@ Page({
     // 提交时可选填一张照片：本地预览 + 提交时才上传
     photoPreview: '',
     photoTempFile: null,
+    // 选图后立即后台上传：提交时通常已经传好，减少等待（owner 2026-11-17 提速）
+    photoUploadStatus: '',
+    photoUploadStatusText: '',
     replacePhotoId: '',
     // 我的提交编辑：单张照片槽位的显隐（删光原照片后重新出现添加入口）
     photoSlot: { showExisting: false, canAdd: true, showPreview: false, showMonth: true },
@@ -181,19 +185,19 @@ Page({
 
   async loadForEdit() {
     try {
-      const res = await callApi('getCat', { id: this.editId });
-      let cat = res.cat;
       // 普通用户编辑自己的已通过猫：表单要回填「上一次待审编辑」的内容，
-      // 否则再提交会把用户自己刚改的内容覆盖回旧值。
-      if (!this.data.isAdmin && cat && cat._id) {
-        try {
-          const mine = await callApi('getMySubmission', { catId: cat._id });
-          if (mine && mine.pendingEdit && mine.pendingEdit.fields) {
-            cat = { ...cat, ...mine.pendingEdit.fields };
-          }
-        } catch (e) {
-          /* 不是本人投稿时保持 getCat 结果 */
-        }
+      // 否则再提交会把用户自己刚改的内容覆盖回旧值。两个请求并行，少一个往返。
+      const wantMine = !this.data.isAdmin;
+      const [res, mineResult] = await Promise.all([
+        callApi('getCat', { id: this.editId }),
+        wantMine
+          ? callApi('getMySubmission', { catId: this.editId }).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      let cat = res.cat;
+      const mine = mineResult;
+      if (wantMine && mine && mine.pendingEdit && mine.pendingEdit.fields) {
+        cat = { ...cat, ...mine.pendingEdit.fields };
       }
       // 服务端把 relations 作为 getCat 的顶层字段返回（不是 cat.relations）；兼容老形状
       const catRelations = (res && res.relations) || cat.relations || [];
@@ -332,6 +336,7 @@ Page({
       });
       this.setData({ relCampusTabs: this.buildRelCampusTabs() });
       this.refreshPhotoSlot();
+      this.initialRelationSig = this.relationSignature(relations);
       this.decorateRelations(relations);
       const nav = this.selectComponent('#nav');
       if (nav && nav.refreshLang) nav.refreshLang();
@@ -364,6 +369,7 @@ Page({
       breedRange: breedUtil.pickerRange(form.breedGroupIndex),
       breedLabelText: breedUtil.breedLabel(form.breed) || t('breed.unknown'),
       photoTakenMonthLabel: photoMonth.monthLabel(this.data.photoTakenMonth || photoMonth.currentMonth()),
+      photoUploadStatusText: this.photoStatusText(this.data.photoUploadStatus),
       relCampusTabs: this.buildRelCampusTabs(),
     });
     if (this.data.isMySubmission) {
@@ -439,7 +445,7 @@ Page({
     });
   },
 
-  // 选填照片：压缩与上传都放到提交时做（用户可能中途取消）
+  // 选填照片：选完立刻后台压缩+上传（提交时通常已传好，明显减少等待）
   onChooseSubmitPhoto() {
     if (this.data.busy) return;
     wx.chooseMedia({
@@ -451,12 +457,15 @@ Page({
         if (!file) return;
         this.setData({ photoTempFile: file, photoPreview: file.tempFilePath });
         this.refreshPhotoSlot();
+        this.startPhotoUpload(file);
       },
     });
   },
 
   onRemovePhoto() {
+    this.invalidatePhotoUpload();
     this.setData({ photoTempFile: null, photoPreview: '', replacePhotoId: '' });
+    this.setPhotoUploadStatus('');
     this.refreshPhotoSlot();
   },
 
@@ -478,6 +487,7 @@ Page({
           replacePhotoId: photoId,
         });
         this.refreshPhotoSlot();
+        this.startPhotoUpload(file);
       },
     });
   },
@@ -488,12 +498,110 @@ Page({
     const existingPhotos = (this.data.existingPhotos || []).filter((photo) => photo.photoId !== photoId);
     const patch = { existingPhotos };
     if (this.data.replacePhotoId === photoId) {
+      this.invalidatePhotoUpload();
       patch.replacePhotoId = '';
       patch.photoPreview = '';
       patch.photoTempFile = null;
+      this.setPhotoUploadStatus('');
     }
     this.setData(patch);
     this.refreshPhotoSlot();
+  },
+
+  // 关系快照：我的提交重新提交时，只有关系真的改了才带 relations（省一次服务端关系读写）
+  relationSignature(relations) {
+    return (relations || [])
+      .map((rel) => `${rel.catId}:${rel.type}`)
+      .sort()
+      .join('|');
+  },
+
+  // ---------- 照片：选图即后台压缩+上传，提交时直接复用 ----------
+  invalidatePhotoUpload(deleteFiles) {
+    this.photoUploadToken = (this.photoUploadToken || 0) + 1;
+    this.photoUploadTask = null;
+    if (this.photoUploadResult) {
+      const fileId = this.photoUploadResult.fileId;
+      this.photoUploadResult = null;
+      // 用户删掉/换掉照片：已传好的文件顺手删掉，避免云存储残留
+      if (deleteFiles !== false && !this.photoSubmitted) {
+        wx.cloud.deleteFile({ fileList: [fileId] }).catch(() => {});
+      }
+    }
+  },
+
+  photoStatusText(status) {
+    const map = {
+      compressing: t('photo.compressing'),
+      uploading: t('photo.uploading'),
+      done: t('photo.ready'),
+      failed: t('photo.uploadRetry'),
+    };
+    return status ? map[status] || '' : '';
+  },
+
+  setPhotoUploadStatus(status) {
+    this.setData({ photoUploadStatus: status, photoUploadStatusText: this.photoStatusText(status) });
+  },
+
+  startPhotoUpload(file) {
+    if (!file) return null;
+    this.invalidatePhotoUpload();
+    const token = (this.photoUploadToken || 0) + 1;
+    this.photoUploadToken = token;
+    this.setPhotoUploadStatus('compressing');
+    const task = (async () => {
+      const prepared = await preparePhoto(file, submitPhotoOptions());
+      if (token !== this.photoUploadToken) return null;
+      this.setData({ photoUploadStatus: 'uploading' });
+      const up = await uploadCloudFile(prepared.tempFilePath, `cats/pending/${Date.now()}.jpg`);
+      if (token !== this.photoUploadToken) {
+        wx.cloud.deleteFile({ fileList: [up.fileID] }).catch(() => {});
+        return null;
+      }
+      const result = { fileId: up.fileID, size: prepared.size };
+      this.photoUploadResult = result;
+      this.setPhotoUploadStatus('done');
+      return result;
+    })();
+    task.catch(() => {
+      if (token === this.photoUploadToken) {
+        this.photoUploadResult = null;
+        this.setPhotoUploadStatus('failed');
+      }
+    });
+    this.photoUploadTask = task;
+    return task;
+  },
+
+  // 提交时确保照片已上传：后台任务已完成直接复用；失败/未开始则现场重试一次
+  async ensurePhotoUploaded() {
+    if (!this.data.photoTempFile) return null;
+    if (this.photoUploadResult) return this.photoUploadResult;
+    if (this.photoUploadTask) {
+      try {
+        const done = await this.photoUploadTask;
+        if (done) return done;
+      } catch (e) {
+        /* 后台那一次失败：下面重新上传 */
+      }
+    }
+    this.setData({ photoUploadStatus: '' });
+    return this.startPhotoUpload(this.data.photoTempFile);
+  },
+
+  // 页面退出时清理还没被提交引用到的已上传照片（避免云存储孤儿文件）
+  onUnload() {
+    this.invalidatePhotoUpload(false);
+  },
+
+  // 提交阶段提示：压缩/上传/提交分开显示，用户知道卡在哪一步
+  showStage(key) {
+    try {
+      wx.showLoading({ title: t(key), mask: true });
+    } catch (e) {
+      /* 旧基础库不支持重复 showLoading 时忽略 */
+    }
   },
 
   // 新建猫照片的拍摄月份（只到月，默认本月）
@@ -504,18 +612,6 @@ Page({
       photoTakenMonth: month,
       photoTakenMonthLabel: photoMonth.monthLabel(month),
     });
-  },
-
-  // 压缩 + 上传到云存储，返回 { fileId, size }
-  async uploadSubmitPhoto() {
-    const file = this.data.photoTempFile;
-    if (!file) return null;
-    const prepared = await preparePhoto(file);
-    const up = await wx.cloud.uploadFile({
-      cloudPath: `cats/pending/${Date.now()}.jpg`,
-      filePath: prepared.tempFilePath,
-    });
-    return { fileId: up.fileID, size: prepared.size };
   },
 
   // 开关：失踪与返回喵星互斥（勾一个自动取消另一个并提示，F29）
@@ -766,20 +862,20 @@ Page({
     this.setData({ busy: true });
     wx.showLoading({ title: t('common.loading'), mask: true });
     try {
+      // 照片在选图时已开始后台上传：这里通常只需等剩余部分
+      const uploadPhoto = async () => {
+        if (this.photoUploadResult) return this.photoUploadResult;
+        this.showStage(this.data.photoUploadStatus === 'uploading' ? 'photo.uploading' : 'photo.processing');
+        return this.ensurePhotoUploaded();
+      };
+
       // 新建时把选填照片一起带上去（编辑模式的照片在详情页管理）
       if (!this.editId && this.data.photoTempFile) {
-        try {
-          const uploaded = await this.uploadSubmitPhoto();
-          if (uploaded) {
-            payload.photoFileId = uploaded.fileId;
-            payload.photoSize = uploaded.size;
-            payload.photoTakenMonth = this.data.photoTakenMonth;
-          }
-        } catch (e) {
-          this.setData({ busy: false });
-          wx.hideLoading();
-          wx.showToast({ title: this.data.txt.photoFailed, icon: 'none' });
-          return;
+        const uploaded = await uploadPhoto();
+        if (uploaded) {
+          payload.photoFileId = uploaded.fileId;
+          payload.photoSize = uploaded.size;
+          payload.photoTakenMonth = this.data.photoTakenMonth;
         }
       }
 
@@ -792,55 +888,59 @@ Page({
         let photoFileId;
         let photoSize;
         if (photoParams.hasNewPhoto) {
-          try {
-            const uploaded = await this.uploadSubmitPhoto();
-            if (uploaded) {
-              photoFileId = uploaded.fileId;
-              photoSize = uploaded.size;
-            }
-          } catch (err) {
-            this.setData({ busy: false });
-            wx.hideLoading();
-            wx.showToast({ title: this.data.txt.photoFailed, icon: 'none' });
-            return;
+          const uploaded = await uploadPhoto();
+          if (uploaded) {
+            photoFileId = uploaded.fileId;
+            photoSize = uploaded.size;
           }
         }
-        await callApi('updateMySubmission', {
+        const updatePayload = {
           catId: this.editId,
           fields: payload,
-          relations: payload.relations,
           keepPhotoIds: photoParams.keepPhotoIds,
           replacePhotoId: photoParams.replacePhotoId,
           photoFileId,
           photoSize,
           photoTakenMonth: this.data.photoTakenMonth,
-        });
+        };
+        // 关系没改动就不传：服务端可跳过一次关系读取/比对（提速）
+        const relationSig = this.relationSignature(this.data.relations);
+        if (relationSig !== this.initialRelationSig) {
+          updatePayload.relations = payload.relations;
+        }
+        this.showStage('photo.submitting');
+        await callApi('updateMySubmission', updatePayload);
+        this.photoSubmitted = true;
         this.setData({ busy: false });
         wx.hideLoading();
         wx.showToast({ title: t('my.resubmitSuccess'), icon: 'success' });
-        setTimeout(() => wx.navigateBack(), 800);
+        setTimeout(() => wx.navigateBack(), 600);
         return;
       }
 
       if (this.editId) {
+        this.showStage('photo.submitting');
         await callApi('updateCat', { id: this.editId, fields: payload });
+        this.photoSubmitted = true;
         this.setData({ busy: false });
         wx.hideLoading();
         wx.showToast({
           title: this.data.isAdmin ? t('submit.successAdmin') : t('form.submitSuccess'),
           icon: 'success',
         });
-        setTimeout(() => wx.navigateBack(), 800);
+        setTimeout(() => wx.navigateBack(), 600);
         return;
       }
+      this.showStage('photo.submitting');
       await callApi('submitCat', payload);
+      this.photoSubmitted = true;
       this.setData({ busy: false });
       wx.hideLoading();
       wx.showToast({
         title: this.data.isAdmin ? t('submit.successAdmin') : t('form.submitSuccess'),
         icon: 'success',
       });
-      setTimeout(() => wx.navigateBack(), 800);
+      setTimeout(() => wx.navigateBack(), 600);
     } catch (e) {
       this.setData({ busy: false });
       wx.hideLoading();

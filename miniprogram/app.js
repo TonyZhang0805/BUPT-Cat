@@ -20,6 +20,16 @@ App({
         env: this.globalData.env,
         traceUser: true,
       });
+      // 已登录时静默预热云函数：减少第一次提交/上传时的冷启动等待（失败无所谓）
+      try {
+        if (wx.getStorageSync('token')) {
+          require('./utils/api')
+            .callApi('ping')
+            .catch(() => {});
+        }
+      } catch (e) {
+        /* 预热失败不影响启动 */
+      }
     }
   },
 
