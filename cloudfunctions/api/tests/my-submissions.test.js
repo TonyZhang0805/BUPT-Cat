@@ -315,3 +315,55 @@ test('updateMySubmission：原来没有照片时可以正常添加一张', async
   assert.equal(saved.photos.length, 1);
   assert.equal(saved.photos[0].fileId, FILE_NEW);
 });
+
+test('updateMySubmission：先删掉原照片再选图 = 重新添加，不会卡在无法选图（owner 2026-11-17 二次修复）', async () => {
+  const db = createFakeDb({
+    cats: [cat('c1', { name: '旧名', photos: [pendingPhoto({ photoId: 'p1' })], coverPhotoId: 'p1' })],
+  });
+  await updateMySubmission({
+    db,
+    cloud,
+    user,
+    payload: {
+      catId: 'c1',
+      fields: { name: '重新交图' },
+      keepPhotoIds: [],
+      photoFileId: FILE_NEW,
+      photoSize: 1000,
+      photoTakenMonth: '2025-03',
+    },
+  });
+  const saved = db.get('cats', 'c1');
+  assert.equal(saved.photos.length, 1, '删掉旧图后重新添加仍只保留 1 张');
+  assert.equal(saved.photos[0].fileId, FILE_NEW);
+  assert.equal(saved.photos[0].takenMonth, '2025-03');
+  assert.equal(saved.photos[0].status, 'pending');
+  assert.equal(saved.coverPhotoId, saved.photos[0].photoId);
+  assert.equal(db.all('cats').length, 1);
+});
+
+test('updateMySubmission：保留原图又传新图（replacePhotoId 不是保留项）仍按追加拒绝', async () => {
+  const db = createFakeDb({
+    cats: [cat('c1', { photos: [pendingPhoto({ photoId: 'p1' })] })],
+  });
+  // 保留原图 + 新图 = 2 张 → 拒绝
+  await assert.rejects(
+    () =>
+      updateMySubmission({
+        db,
+        cloud,
+        user,
+        payload: {
+          catId: 'c1',
+          fields: { name: 'x' },
+          keepPhotoIds: ['p1'],
+          replacePhotoId: 'p-unknown',
+          photoFileId: FILE_NEW,
+          photoTakenMonth: '2025-03',
+        },
+      }),
+    (e) => e.code === 'VALIDATION' && e.msgKey === 'err.photo.replaceOnly'
+  );
+  assert.equal(db.get('cats', 'c1').photos.length, 1);
+  assert.equal(db.get('cats', 'c1').photos[0].fileId, FILE_OLD);
+});

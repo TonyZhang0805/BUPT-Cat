@@ -224,7 +224,8 @@ module.exports = {
   // Optional photo on submit
   'submit.photoTitle': 'Cat photo (optional)',
   'submit.photoHintOne': 'Add one photo to make review easier',
-  'submit.photoEditHint': 'Existing photos can only be replaced or removed, not added',
+  'submit.photoEditHint': 'Tap a photo to replace it (same review entry); tap × to remove it. You can pick a new one after removing it',
+  'submit.photoReplacing': 'This photo will replace the current one after saving',
   'submit.photoPick': 'Choose photo',
   'submit.photoChange': 'Replace photo',
   'submit.photoRemove': 'Remove',
@@ -294,6 +295,11 @@ module.exports = {
   'my.noPhoto': 'No photo',
   'my.currentStatus': 'Status',
   'my.editHint': 'Saving replaces the same review entry, so admins see the updated content',
+  'my.deleteSubmission': 'Delete submission',
+  'my.deleteTitle': 'Delete submission',
+  'my.deleteContent': 'This cannot be undone. Admins will no longer review this submission; approved profiles are unchanged.',
+  'my.deleteEditContent': 'If you withdraw, this edit will not take effect. The approved profile stays unchanged and you can edit again later.',
+  'my.deleteSuccess': 'Deleted',
 
   // Users (admin)
   'users.title': 'Users',
@@ -412,11 +418,13 @@ module.exports = {
   'err.validation': 'Bad request',
   'err.cat.notFound': 'Cat not found',
   'err.cat.notPendingEdit': 'This submission cannot be edited now',
+  'err.cat.notDeletable': 'This submission cannot be deleted now',
   'err.comment.notFound': 'Comment not found',
   'err.user.notFound': 'User not found',
   'err.photo.tooLarge': 'Photo is still over 5MB after compression. Try another one or crop it.',
   'err.photo.notFound': 'Photo not found',
   'err.photo.replaceOnly': 'Existing photos can only be replaced or removed, not added',
+  'err.photo.notPending': 'This photo cannot be deleted now',
   'err.photo.monthInvalid': 'Invalid photo month (cannot be later than this month)',
   'err.network': 'Network error, please try again',
 

@@ -64,6 +64,10 @@
     <button id="btn-edit-my-submission" class="btn-primary" wx:if="{{canEdit}}" bindtap="onEdit">
       {{type === 'photo' ? txt.replacePhoto : txt.edit}}
     </button>
+    <!-- 提交者删除自己的提交：待审/被驳回可删（撤回），管理员那边不再审核 -->
+    <button id="btn-delete-my-submission" class="btn-danger" wx:if="{{canDelete}}" bindtap="onDelete">
+      {{txt.deleteSubmission}}
+    </button>
     <button id="btn-view-cat" class="btn-ghost" wx:if="{{type === 'new' && status === 'approved'}}" bindtap="onViewCat">
       {{txt.viewCat}}
     </button>

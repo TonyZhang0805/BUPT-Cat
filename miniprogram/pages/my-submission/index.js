@@ -28,6 +28,13 @@ function buildText() {
     none: t('common.none'),
     edit: t('my.editSubmission'),
     replacePhoto: t('my.replacePhoto'),
+    deleteSubmission: t('my.deleteSubmission'),
+    deleteTitle: t('my.deleteTitle'),
+    deleteContent: t('my.deleteContent'),
+    deleteEditContent: t('my.deleteEditContent'),
+    deleteSuccess: t('my.deleteSuccess'),
+    confirmDelete: t('common.delete'),
+    cancel: t('common.cancel'),
     viewCat: t('my.viewDetail'),
     editHint: t('my.editHint'),
     loading: t('common.loading'),
@@ -55,6 +62,7 @@ Page({
     photoMonthLabel: '',
     rejectReason: '',
     canEdit: false,
+    canDelete: false,
   },
 
   onLoad(query) {
@@ -190,6 +198,7 @@ Page({
       photoMonthLabel,
       rejectReason: (raw.cat && raw.cat.rejectReason) || this.data.rejectReason || '',
       canEdit: !!raw.canEdit,
+      canDelete: !!raw.canDelete,
     });
   },
 
@@ -225,6 +234,31 @@ Page({
         ? `/pages/submit/index?id=${this.data.catId}&from=my`
         : `/pages/submit/index?id=${this.data.catId}`;
     wx.navigateTo({ url });
+  },
+
+  // 提交者删除自己的待审/被驳回提交：管理员侧不再需要审核
+  onDelete() {
+    if (!this.data.canDelete) return;
+    wx.showModal({
+      title: this.data.txt.deleteTitle,
+      content: this.data.type === 'edit' ? this.data.txt.deleteEditContent : this.data.txt.deleteContent,
+      confirmText: this.data.txt.confirmDelete,
+      cancelText: this.data.txt.cancel,
+      confirmColor: '#b4453c',
+      success: async (res) => {
+        if (!res.confirm) return;
+        try {
+          await callApi('deleteMySubmission', {
+            catId: this.data.catId,
+            photoId: this.data.type === 'photo' ? this.data.photoId : undefined,
+          });
+          wx.showToast({ title: this.data.txt.deleteSuccess, icon: 'success' });
+          setTimeout(() => wx.navigateBack(), 700);
+        } catch (e) {
+          wx.showToast({ title: t(keyForError(e)), icon: 'none' });
+        }
+      },
+    });
   },
 
   onViewCat() {
