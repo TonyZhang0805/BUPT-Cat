@@ -20,10 +20,15 @@ async function seed(ctx) {
 
   await removeWhere(db, CATS, { seeded: true });
   await removeWhere(db, COMMENTS, { seeded: true });
-  // 清点赞记录，避免与重置后的 likeTotal 漂移
+  // 只清种子猫的点赞记录：用户自己投稿的猫的赞不能连带清掉，
+  // 否则这些猫的 likeTotal 会永久偏高（演示前跑 seed 会静默丢真实点赞）。
+  const seedCatIds = cats.map((cat) => cat._id);
   try {
-    const exists = db.command && db.command.exists ? db.command.exists(true) : true;
-    await removeWhere(db, LIKES, { catId: exists });
+    if (db.command && db.command.in) {
+      await removeWhere(db, LIKES, { catId: db.command.in(seedCatIds) });
+    } else {
+      for (const catId of seedCatIds) await removeWhere(db, LIKES, { catId });
+    }
   } catch (e) {
     /* 清理失败不阻塞 seed */
   }

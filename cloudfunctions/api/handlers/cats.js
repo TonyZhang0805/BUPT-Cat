@@ -41,7 +41,7 @@ async function attachMyLikeCount(db, userId, cats) {
 
 async function listCats({ db, user, payload }) {
   const tab = payload.tab || 'xitucheng';
-  const sort = payload.sort || 'newest';
+  const sort = payload.sort || 'likes';
   const where = { ...tabFilter(tab), status: 'approved', deleted: false };
 
   const res = await db.collection(CATS).where(where).limit(MAX_LIMIT).get();
@@ -117,7 +117,10 @@ async function bumpLikeCount(db, userId, catId, delta) {
 // 喵星猫同样可以点赞（owner 需求：同学想起去世的猫还是想给它点赞）
 async function like({ db, user, payload }) {
   const cat = await findCat(db, payload.catId);
-  if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+  if (!cat || cat.deleted || cat.status !== 'approved') {
+    // 待审/被驳回的档案对用户不存在：不能靠 submitCat 返回的 _id 提前刷赞
+    throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+  }
 
   const count = await bumpLikeCount(db, user._id, cat._id, 1);
   const likeTotal = await bumpLikeTotal(db, cat._id, 1);
@@ -128,7 +131,9 @@ async function like({ db, user, payload }) {
 // 喵星猫同样可以取消赞
 async function unlike({ db, user, payload }) {
   const cat = await findCat(db, payload.catId);
-  if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+  if (!cat || cat.deleted || cat.status !== 'approved') {
+    throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+  }
 
   const existing = await readLike(db, user._id, cat._id);
   if (!existing || !existing.count) return { count: 0, likeTotal: cat.likeTotal || 0 };

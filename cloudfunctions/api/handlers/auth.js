@@ -10,7 +10,7 @@ const {
   projectUser,
   newUserDoc,
 } = require('../lib/auth-util');
-const { DEFAULT_CONFIG } = require('../lib/bootstrap');
+const { DEFAULT_CONFIG, readConfigStrict } = require('../lib/bootstrap');
 
 const USERS = 'users';
 const CONFIG = 'config';
@@ -20,13 +20,34 @@ async function findOne(db, collection, where) {
   return (res && res.data && res.data[0]) || null;
 }
 
-async function readConfig(db) {
-  try {
-    const res = await db.collection(CONFIG).doc('app').get();
-    return (res && res.data) || null;
-  } catch (e) {
-    return null;
+// 读 config/app：文档不存在返回 null；其它读取异常向上抛（fail-closed）。
+// 绝不能把瞬时错误当成「未认领」——那会让任意新微信用户变成 owner。
+const readConfig = readConfigStrict;
+
+// 首次部署/新环境：确保 config/app 存在并认领 owner。
+// 返回 true 表示本次调用真的拿到了 owner 身份（写后回读校验，并发下只有一个赢家）。
+async function claimOwner(db, openid) {
+  const cfg = await readConfig(db);
+  if (!cfg) {
+    try {
+      // add 是原子的：_id 冲突说明已被并发请求认领
+      await db.collection(CONFIG).add({
+        data: { _id: 'app', ...DEFAULT_CONFIG, ownerClaimed: true, ownerOpenid: openid },
+      });
+      return true;
+    } catch (e) {
+      const fresh = await readConfig(db);
+      if (!fresh) throw e; // 不是「已被别人创建」，而是写失败：不能假装认领成功
+      return false;
+    }
   }
+  if (cfg.ownerClaimed) return false;
+
+  await db.collection(CONFIG).doc('app').update({
+    data: { ownerClaimed: true, ownerOpenid: openid },
+  });
+  const fresh = await readConfig(db);
+  return !!fresh && fresh.ownerOpenid === openid;
 }
 
 async function updateUser(db, userId, data) {
@@ -54,14 +75,28 @@ async function login({ db, cloud }) {
   let claimedOwner = false;
 
   if (!user) {
-    const cfg = (await readConfig(db)) || DEFAULT_CONFIG;
-    const role = cfg.ownerClaimed ? 'user' : 'owner';
+    const cfg = await readConfig(db);
+    const role = cfg && cfg.ownerClaimed ? 'user' : 'owner';
     user = await createUser(db, newUserDoc({ openid: OPENID, role }));
     if (role === 'owner') {
-      await db.collection(CONFIG).doc('app').update({
-        data: { ownerClaimed: true, ownerOpenid: OPENID },
-      });
-      claimedOwner = true;
+      try {
+        const claimed = await claimOwner(db, OPENID);
+        if (!claimed) {
+          // 并发下被别人抢先认领：降级为普通用户，绝不能出现两个 owner
+          user = { ...user, role: 'user' };
+          await updateUser(db, user._id, { role: 'user' });
+        }
+        claimedOwner = claimed;
+      } catch (e) {
+        // 认领失败：把刚建出来的 owner 半成品回滚掉。
+        // 否则用户文档已是 owner 而 config 仍未认领，重试登录会跳过认领直接拿到 owner。
+        try {
+          await db.collection(USERS).doc(user._id).remove();
+        } catch (e2) {
+          /* 回滚尽力而为，原始错误优先抛出 */
+        }
+        throw e;
+      }
     }
   }
 
