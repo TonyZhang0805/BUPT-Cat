@@ -24,6 +24,12 @@ Page({
     this.load();
   },
 
+  // 从详情/编辑页返回时刷新列表，避免看到的还是旧状态
+  onShow() {
+    if (this.loadedOnce) this.load();
+    else this.loadedOnce = true;
+  },
+
   refreshLang() {
     this.setData({ txt: buildText() });
     const nav = this.selectComponent('#nav');
@@ -51,6 +57,12 @@ Page({
 
   onTapCat(e) {
     const id = e.currentTarget.dataset.id;
+    const status = e.currentTarget.dataset.status;
+    // 待审/被驳回的档案详情接口取不到，跳过去只会显示「猫咪不存在」，改为提示当前状态
+    if (status !== 'approved') {
+      wx.showToast({ title: t(STATUS_KEYS[status] || 'status.pending'), icon: 'none' });
+      return;
+    }
     wx.navigateTo({ url: `/pages/detail/index?id=${id}` });
   },
   // 下拉刷新：重新拉我的投稿列表

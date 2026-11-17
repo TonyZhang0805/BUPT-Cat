@@ -87,9 +87,10 @@
         <button id="btn-upload-photo" class="btn-ghost" bindtap="onUploadPhoto">{{txt.uploadPhoto}}</button>
       </view>
 
-      <view class="admin-actions" wx:if="{{isAdmin}}">
-        <view class="admin-btn" bindtap="onEditCat">{{txt.editCat}}</view>
-        <view class="admin-btn danger" bindtap="onDeleteCat">{{txt.deleteCat}}</view>
+      <view class="admin-actions" wx:if="{{isAdmin || cat.canEdit}}">
+        <!-- 管理员恒可编辑；普通登录用户需服务端下发 canEdit（仅已通过档案） -->
+        <view class="admin-btn" wx:if="{{isAdmin || cat.canEdit}}" bindtap="onEditCat">{{txt.editCat}}</view>
+        <view class="admin-btn danger" wx:if="{{isAdmin}}" bindtap="onDeleteCat">{{txt.deleteCat}}</view>
       </view>
     </view>
 

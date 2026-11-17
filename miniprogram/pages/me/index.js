@@ -1,6 +1,7 @@
 const { t } = require('../../utils/i18n');
 const { callApi, getToken, setToken, clearToken } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
+const { displayNickname } = require('../../utils/cats');
 const { updateTabBar } = require('../../utils/tabbar');
 
 const ROLE_KEY = { user: 'me.role.user', admin: 'me.role.admin', owner: 'me.role.owner' };
@@ -48,6 +49,7 @@ Page({
     user: null,
     roleLabel: '',
     nicknameDraft: '',
+    nicknameDisplay: '', // 展示用昵称：系统默认昵称也要按当前语言翻译
     avatarPreview: '', // 页面展示用（本地临时图 或 云存储临时链接）
     avatarFileId: '', // 服务端存的 fileID（cloud://...）
     avatarTempPath: '', // 刚选中、还没上传的头像本地路径
@@ -68,6 +70,7 @@ Page({
     const role = (this.data.user && this.data.user.role) || 'user';
     this.setData({
       txt: buildText(),
+      nicknameDisplay: displayNickname(this.data.user && this.data.user.nickname) || '',
       roleLabel: t(roleKey(role)),
       credentialLabel: t(credentialKey(this.data.user)),
     });
@@ -90,6 +93,7 @@ Page({
       const patch = {
         loggedIn: true,
         user,
+        nicknameDisplay: displayNickname(user.nickname) || '',
         roleLabel: t(roleKey(user.role)),
         credentialLabel: t(credentialKey(user)),
       };
@@ -102,8 +106,13 @@ Page({
       }
       this.setData(patch);
     } catch (e) {
-      if (e && e.code === 'UNAUTHORIZED') clearToken();
-      this.setData({ loggedIn: false, user: null });
+      // 只有鉴权失败才退出登录；网络错误保留当前登录态，只提示
+      if (e && e.code === 'UNAUTHORIZED') {
+        clearToken();
+        this.setData({ loggedIn: false, user: null });
+        return;
+      }
+      wx.showToast({ title: t(keyForError(e)), icon: 'none' });
     }
   },
 
@@ -189,6 +198,7 @@ Page({
         user,
         busy: false,
         nicknameDraft: user.nickname,
+        nicknameDisplay: displayNickname(user.nickname) || '',
         avatarFileId: user.avatarUrl || '',
         avatarTempPath: '',
         avatarPreview: await this.resolveAvatar(user.avatarUrl),

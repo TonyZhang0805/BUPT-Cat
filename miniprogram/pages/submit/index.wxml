@@ -9,7 +9,7 @@
 
     <view class="field">
       <text class="label">{{txt.campus}}</text>
-      <picker mode="selector" range="{{campusLabels}}" data-field="campusIndex" bindchange="onPicker">
+      <picker mode="selector" range="{{campusLabels}}" value="{{form.campusIndex}}" data-field="campusIndex" bindchange="onPicker">
         <view class="picker">{{campusLabels[form.campusIndex]}}</view>
       </picker>
     </view>
@@ -17,22 +17,23 @@
     <view class="row">
       <view class="field half">
         <text class="label">{{txt.birthYear}}</text>
-        <picker mode="selector" range="{{yearLabels}}" data-field="birthYearIndex" bindchange="onPicker">
+        <picker mode="selector" range="{{yearLabels}}" value="{{form.birthYearIndex}}" data-field="birthYearIndex" bindchange="onPicker">
           <view class="picker">{{yearLabels[form.birthYearIndex]}}</view>
         </picker>
       </view>
       <view class="field half">
         <text class="label">{{txt.birthMonth}}</text>
-        <picker mode="selector" range="{{monthLabels}}" data-field="birthMonthIndex" bindchange="onPicker">
+        <picker mode="selector" range="{{monthLabels}}" value="{{form.birthMonthIndex}}" data-field="birthMonthIndex" bindchange="onPicker">
           <view class="picker">{{monthLabels[form.birthMonthIndex]}}</view>
         </picker>
       </view>
     </view>
     <view class="field-hint">{{txt.birthHint}}</view>
 
-    <view class="field">
+    <!-- 性别只有新建、或管理员编辑时才可改；普通用户编辑时整块隐藏 -->
+    <view class="field" wx:if="{{!isEdit || isAdmin}}">
       <text class="label">{{txt.sex}}</text>
-      <picker mode="selector" range="{{sexLabels}}" data-field="sexIndex" bindchange="onPicker">
+      <picker mode="selector" range="{{sexLabels}}" value="{{form.sexIndex}}" data-field="sexIndex" bindchange="onPicker">
         <view class="picker">{{sexLabels[form.sexIndex]}}</view>
       </picker>
       <view class="hint">{{txt.sexHint}}</view>

@@ -28,6 +28,10 @@ function clearToken() {
 function handleUnauthorized(err) {
   if (!err || err.code !== 'UNAUTHORIZED') return;
   clearToken();
+  // 登录页自身触发的 UNAUTHORIZED 不能 reLaunch 自己，否则页面上的错误提示会被丢掉
+  const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+  const current = (pages && pages[pages.length - 1]) || null;
+  if (current && current.route === 'pages/login/index') return;
   wx.reLaunch({
     url: '/pages/login/index',
     fail() {
