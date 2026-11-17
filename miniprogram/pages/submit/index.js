@@ -42,6 +42,9 @@ function buildText(isAdmin) {
     inCatStar: t('form.inCatStar'),
     isMissing: t('form.isMissing'),
     submit: t('btn.submit'),
+    resubmit: t('submit.resubmit'),
+    myHint: t('submit.myHint'),
+    photoReplace: t('submit.photoReplace'),
     // 管理员提交直接生效，文案不能再说「等待审核」
     hint: isAdmin ? t('submit.hintAdmin') : t('submit.photoHint'),
     sexHint: t('form.sexHint'),
@@ -110,6 +113,8 @@ Page({
     breedLabelText: '',
     isAdmin: false,
     isEdit: false,
+    isMySubmission: false,
+    existingPhotos: [],
     // 提交时可选填一张照片：本地预览 + 提交时才上传
     photoPreview: '',
     photoTempFile: null,
@@ -134,6 +139,7 @@ Page({
 
   onLoad(query) {
     this.editId = (query && query.id) || '';
+    this.fromMy = !!(query && query.from === 'my');
     // 未登录不进入表单：填完再登录会被 reLaunch 掉，已填内容全丢
     if (!getToken()) {
       wx.showToast({ title: t('err.UNAUTHORIZED'), icon: 'none' });
@@ -147,6 +153,7 @@ Page({
     const month = photoMonth.currentMonth();
     this.setData({
       isEdit: !!this.editId,
+      isMySubmission: this.fromMy && !!this.editId,
       photoTakenMonth: month,
       photoTakenMonthLabel: photoMonth.monthLabel(month),
       currentMonth: month,
@@ -160,13 +167,28 @@ Page({
       tagOptions: tagOptions([]),
     });
     this.refreshLang();
-    if (this.editId) this.loadForEdit();
+    if (this.editId) {
+      if (this.fromMy) this.loadMySubmissionForEdit();
+      else this.loadForEdit();
+    }
   },
 
   async loadForEdit() {
     try {
       const res = await callApi('getCat', { id: this.editId });
-      const cat = res.cat;
+      let cat = res.cat;
+      // 普通用户编辑自己的已通过猫：表单要回填「上一次待审编辑」的内容，
+      // 否则再提交会把用户自己刚改的内容覆盖回旧值。
+      if (!this.data.isAdmin && cat && cat._id) {
+        try {
+          const mine = await callApi('getMySubmission', { catId: cat._id });
+          if (mine && mine.pendingEdit && mine.pendingEdit.fields) {
+            cat = { ...cat, ...mine.pendingEdit.fields };
+          }
+        } catch (e) {
+          /* 不是本人投稿时保持 getCat 结果 */
+        }
+      }
       // 服务端把 relations 作为 getCat 的顶层字段返回（不是 cat.relations）；兼容老形状
       const catRelations = (res && res.relations) || cat.relations || [];
       const yearIndex = Math.max(0, YEARS.indexOf(cat.birthYear));
@@ -230,6 +252,86 @@ Page({
     }
   },
 
+  // 从「我的提交」进入：读自己的待审/被驳回新猫，允许修改全部字段、关系与照片。
+  async loadMySubmissionForEdit() {
+    try {
+      const res = await callApi('getMySubmission', { catId: this.editId });
+      const cat = (res && res.cat) || {};
+      const catRelations = (res && res.relations) || [];
+      const yearIndex = Math.max(0, YEARS.indexOf(cat.birthYear));
+      const monthIndex = Math.max(0, MONTHS.indexOf(cat.birthMonth));
+      const sexIndex = Math.max(0, SEX_VALUES.indexOf(cat.sex));
+      const breed = breedUtil.isValidBreed(cat.breed) ? (cat.breed || null) : null;
+      const pos = breedUtil.pickerValueOf(breed);
+      const relations = catRelations.map((rel) => ({
+        catId: rel.catId,
+        name: rel.name,
+        campus: rel.campus,
+        sex: rel.sex,
+        type: rel.type,
+        coverFileId: rel.coverFileId || null,
+        coverUrl: '',
+      }));
+      const coverFileIds = relations.map((rel) => rel.coverFileId).filter(Boolean);
+      if (coverFileIds.length) {
+        const urlMap = await resolveTempUrls(coverFileIds);
+        relations.forEach((rel) => {
+          rel.coverUrl = (rel.coverFileId && urlMap[rel.coverFileId]) || PLACEHOLDER;
+        });
+      } else {
+        relations.forEach((rel) => {
+          rel.coverUrl = PLACEHOLDER;
+        });
+      }
+      const photos = (cat.photos || []).filter((photo) => photo && photo.fileId);
+      const photoUrlMap = await resolveTempUrls(photos.map((photo) => photo.fileId));
+      const existingPhotos = photos
+        .map((photo) => ({
+          photoId: photo.photoId,
+          url: photoUrlMap[photo.fileId] || '',
+          takenMonth: photo.takenMonth || '',
+          monthLabel: photoMonth.isValidMonth(photo.takenMonth) ? photoMonth.monthLabel(photo.takenMonth) : '',
+        }));
+      const month =
+        (existingPhotos.filter((photo) => photoMonth.isValidMonth(photo.takenMonth))[0] || {}).takenMonth ||
+        photoMonth.currentMonth();
+      this.setData({
+        titleKey: 'submit.editMySubmissionTitle',
+        form: {
+          name: cat.name || '',
+          campusIndex: Math.max(0, CAMPUSES.indexOf(cat.campus)),
+          birthYearIndex: yearIndex,
+          birthMonthIndex: monthIndex,
+          sexIndex,
+          breed,
+          breedGroupIndex: pos.groupIndex,
+          breedKeyIndex: pos.keyIndex,
+          intro: cat.intro || '',
+          tags: (cat.personalityTags || []).slice(),
+          location: cat.location || '',
+          isNeutered: !!cat.isNeutered,
+          isAdopted: !!cat.isAdopted,
+          isInCatStar: !!cat.isInCatStar,
+          isMissing: !!cat.isMissing,
+        },
+        breedRange: breedUtil.pickerRange(pos.groupIndex),
+        breedPickerValue: [pos.groupIndex, pos.keyIndex],
+        breedLabelText: breedUtil.breedLabel(breed) || t('breed.unknown'),
+        relations,
+        existingPhotos,
+        photoTakenMonth: month,
+        photoTakenMonthLabel: photoMonth.monthLabel(month),
+        tagOptions: tagOptions(cat.personalityTags || []),
+      });
+      this.setData({ relCampusTabs: this.buildRelCampusTabs() });
+      this.decorateRelations(relations);
+      const nav = this.selectComponent('#nav');
+      if (nav && nav.refreshLang) nav.refreshLang();
+    } catch (e) {
+      wx.showToast({ title: t(keyForError(e)), icon: 'none' });
+    }
+  },
+
   refreshLang() {
     const form = this.data.form;
     this.setData({
@@ -245,6 +347,9 @@ Page({
       photoTakenMonthLabel: photoMonth.monthLabel(this.data.photoTakenMonth || photoMonth.currentMonth()),
       relCampusTabs: this.buildRelCampusTabs(),
     });
+    if (this.data.isMySubmission) {
+      this.setData({ titleKey: 'submit.editMySubmissionTitle', 'txt.hint': t('submit.myHint') });
+    }
     this.decorateRelations(this.data.relations);
     this.refreshRelationTypeOptions();
     const nav = this.selectComponent('#nav');
@@ -332,6 +437,13 @@ Page({
 
   onRemovePhoto() {
     this.setData({ photoTempFile: null, photoPreview: '' });
+  },
+
+  onRemoveExistingPhoto(e) {
+    if (this.data.busy) return;
+    const photoId = e.currentTarget.dataset.id;
+    const existingPhotos = (this.data.existingPhotos || []).filter((photo) => photo.photoId !== photoId);
+    this.setData({ existingPhotos });
   },
 
   // 新建猫照片的拍摄月份（只到月，默认本月）
@@ -581,16 +693,18 @@ Page({
     };
     // 性别：新建时所有人可填；编辑时只有管理员能改。普通用户编辑不发送 sex，
     // 服务端同样会剔除，避免「改了没生效」的假象
-    if (!this.editId || this.data.isAdmin) payload.sex = SEX_VALUES[form.sexIndex];
+    if (!this.editId || this.data.isAdmin || this.data.isMySubmission) {
+      payload.sex = SEX_VALUES[form.sexIndex];
+    }
     // 状态位：提交新猫时所有人都能填；编辑时只有管理员能改（服务端同样兜底）
-    if (!this.editId || this.data.isAdmin) {
+    if (!this.editId || this.data.isAdmin || this.data.isMySubmission) {
       payload.isNeutered = form.isNeutered;
       payload.isAdopted = form.isAdopted;
       payload.isInCatStar = form.isInCatStar;
       payload.isMissing = form.isMissing;
     }
     // 关系：新建时所有人可填；已通过档案的编辑仅管理员（PRD §3.2）
-    if (!this.editId || this.data.isAdmin) {
+    if (!this.editId || this.data.isAdmin || this.data.isMySubmission) {
       payload.relations = (this.data.relations || []).map((rel) => ({
         catId: rel.catId,
         type: rel.type,
@@ -617,6 +731,39 @@ Page({
           wx.showToast({ title: this.data.txt.photoFailed, icon: 'none' });
           return;
         }
+      }
+
+      if (this.data.isMySubmission) {
+        let photoFileId;
+        let photoSize;
+        if (this.data.photoTempFile) {
+          try {
+            const uploaded = await this.uploadSubmitPhoto();
+            if (uploaded) {
+              photoFileId = uploaded.fileId;
+              photoSize = uploaded.size;
+            }
+          } catch (err) {
+            this.setData({ busy: false });
+            wx.hideLoading();
+            wx.showToast({ title: this.data.txt.photoFailed, icon: 'none' });
+            return;
+          }
+        }
+        await callApi('updateMySubmission', {
+          catId: this.editId,
+          fields: payload,
+          relations: payload.relations,
+          keepPhotoIds: (this.data.existingPhotos || []).map((photo) => photo.photoId),
+          photoFileId,
+          photoSize,
+          photoTakenMonth: this.data.photoTakenMonth,
+        });
+        this.setData({ busy: false });
+        wx.hideLoading();
+        wx.showToast({ title: t('my.resubmitSuccess'), icon: 'success' });
+        setTimeout(() => wx.navigateBack(), 800);
+        return;
       }
 
       if (this.editId) {

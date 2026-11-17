@@ -133,6 +133,13 @@ module.exports = {
 
   'audit.pendingPhotos': 'Pending photos',
   'audit.reviewHint': 'Tap an item to see the full content',
+  'audit.searchPlaceholder': 'Search cat / submitter',
+  'audit.filterType': 'Review type',
+  'audit.filterUser': 'Submitter',
+  'audit.allUsers': 'All users',
+  'audit.typeAll': 'All types',
+  'audit.emptySearch': 'No reviews match',
+  'audit.total': '{n} pending',
   'audit.photoUploader': 'Uploader',
   'audit.title': 'Review',
   'audit.empty': 'Nothing to review',
@@ -221,6 +228,11 @@ module.exports = {
   'submit.photoChange': 'Replace photo',
   'submit.photoRemove': 'Remove',
   'submit.photoMonthHint': 'Defaults to this month',
+  'submit.editMySubmissionTitle': 'Edit submission',
+  'submit.resubmit': 'Resubmit for review',
+  'submit.myHint': 'Saving replaces the same review entry, so admins see the updated content',
+  'submit.photoReplace': 'Replace photo',
+  'submit.keepPhoto': 'Keep this photo',
   'submit.photoFailed': 'Photo upload failed, please try again',
 
   // Review detail
@@ -261,6 +273,26 @@ module.exports = {
 
   'my.rejectReason': 'Reason for rejection',
   'my.pendingEditHint': 'An edit is awaiting review',
+  'my.searchPlaceholder': 'Search cat / submitter',
+  'my.filterType': 'Submission type',
+  'my.filterStatus': 'Review status',
+  'my.statusAll': 'All statuses',
+  'my.typeAll': 'All types',
+  'my.type.new': 'New cat',
+  'my.type.photo': 'Photo',
+  'my.type.edit': 'Edit request',
+  'my.emptySearch': 'No submissions match',
+  'my.submitTime': 'Submitted',
+  'my.viewDetail': 'View submission',
+  'my.editSubmission': 'Edit and resubmit',
+  'my.resubmitSuccess': 'Resubmitted for review',
+  'my.submissionDetail': 'Submission detail',
+  'my.replacePhoto': 'Replace photo',
+  'my.photoMonth': 'Taken',
+  'my.currentPhoto': 'Current photo',
+  'my.noPhoto': 'No photo',
+  'my.currentStatus': 'Status',
+  'my.editHint': 'Saving replaces the same review entry, so admins see the updated content',
 
   // Users (admin)
   'users.title': 'Users',
@@ -305,6 +337,8 @@ module.exports = {
   'photoUpload.selected': '{n}/{max} selected',
   'photoUpload.hint': 'Up to 9 photos; one upload shares the same shooting month',
   'photoUpload.empty': 'No photos selected',
+  'photoUpload.replace': 'Save changes',
+  'photoUpload.replaceTitle': 'Replace pending photo',
 
   // Photo wall (grouped by month)
   'gallery.title': 'Photo wall',
@@ -376,6 +410,7 @@ module.exports = {
   'err.init.forbidden': 'Initialization is closed',
   'err.validation': 'Bad request',
   'err.cat.notFound': 'Cat not found',
+  'err.cat.notPendingEdit': 'This submission cannot be edited now',
   'err.comment.notFound': 'Comment not found',
   'err.user.notFound': 'User not found',
   'err.photo.tooLarge': 'Photo is still over 5MB after compression. Try another one or crop it.',
@@ -498,9 +533,6 @@ module.exports = {
   'users.roleFilter': 'Role',
   'users.roleAll': 'All',
   'users.searchEmpty': 'No matching users',
-  'users.initCollections': 'Initialize new collections',
-  'users.initCollectionsHint': 'Tap once after deploying this version to create cat_favorites and cat_relations; existing collections are kept.',
-  'users.initCollectionsDone': 'Initialized ({n} collections created)',
 
   // Form: breed / missing / relations
   'form.breed': 'Breed',

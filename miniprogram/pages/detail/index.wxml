@@ -115,6 +115,8 @@
             />
             <view class="photo-badge" wx:if="{{item.isCover}}">{{txt.coverBadge}}</view>
             <view class="photo-badge pending" wx:elif="{{item.pending}}">{{txt.pendingBadge}}</view>
+            <!-- 拍摄年月悬浮在右上角；折叠时也能一眼看到 -->
+            <view class="photo-month-badge" wx:if="{{item.monthLabel}}">{{item.monthLabel}}</view>
             <view class="photo-tools" wx:if="{{isAdmin && !item.pending}}">
               <view class="photo-tool" wx:if="{{!item.isCover}}" data-id="{{item.photoId}}" catchtap="onSetCoverTap">{{txt.setCover}}</view>
               <view class="photo-tool danger" data-id="{{item.photoId}}" catchtap="onDeletePhotoTap">{{txt.deletePhoto}}</view>

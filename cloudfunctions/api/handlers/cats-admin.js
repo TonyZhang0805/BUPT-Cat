@@ -6,7 +6,7 @@ const { projectCat } = require('../lib/project');
 const { validateCatFields, canApprove, initialTimestamps, changedTimestamps } = require('../lib/cat-edit');
 const { isValidFileId, MAX_PHOTO_BYTES, randomPhotoId } = require('../lib/photo-util');
 const { resolveTakenMonth } = require('../lib/photo-month');
-const { prepareRelations, persistRelations, removeRelationsForCat } = require('../lib/relations');
+const { prepareRelations, persistRelations, removeRelationsForCat, relationsForCat } = require('../lib/relations');
 const { removeWhere } = require('../lib/db-util');
 
 const FAVORITES = 'cat_favorites';
@@ -15,6 +15,74 @@ const CATS = 'cats';
 const MAX_LIMIT = 100;
 
 const hasOwn = (obj, key) => !!obj && Object.prototype.hasOwnProperty.call(obj, key);
+
+// 待审/我的提交条目需要展示提交者昵称（审计用户筛选/我的投稿）。
+// 一次 in 查询即可；users 集合读失败时按空处理，不阻塞审核列表。
+async function fetchUsersByIds(db, ids) {
+  const uniq = [];
+  (ids || []).forEach((id) => {
+    if (id && uniq.indexOf(id) < 0) uniq.push(id);
+  });
+  const map = new Map();
+  if (!uniq.length) return map;
+  try {
+    const cmd = db.command || {};
+    const res = await db
+      .collection('users')
+      .where({ _id: cmd.in ? cmd.in(uniq) : uniq })
+      .limit(MAX_LIMIT)
+      .get();
+    ((res && res.data) || []).forEach((u) => {
+      if (u && u._id) map.set(u._id, u);
+    });
+  } catch (e) {
+    /* users 读失败按未知昵称处理 */
+  }
+  return map;
+}
+
+function userLabel(user) {
+  if (!user) return '';
+  return user.nickname || user.username || '';
+}
+
+function firstPhotoFileId(cat) {
+  const photos = (cat && cat.photos) || [];
+  const hit = photos.filter((p) => p && p.fileId)[0];
+  return hit ? hit.fileId : null;
+}
+
+// 我的提交条目：new（新猫）/ edit（待审编辑）/ photo（待审照片）
+function mySubmissionItem(type, cat, extra) {
+  return Object.assign(
+    {
+      type,
+      status: 'pending',
+      catId: cat._id,
+      catName: cat.name || '',
+      campus: cat.campus || '',
+      thumbFileId: firstPhotoFileId(cat),
+      submittedAt: cat.createdAt || 0,
+    },
+    extra || {}
+  );
+}
+
+// 审核中心条目：同一份 pending 数据同时给旧分组（兼容）和新扁平 items
+function pendingItem(type, cat, extra) {
+  return Object.assign(
+    {
+      type,
+      status: 'pending',
+      catId: cat._id,
+      catName: cat.name || '',
+      campus: cat.campus || '',
+      thumbFileId: firstPhotoFileId(cat),
+      submittedAt: cat.createdAt || 0,
+    },
+    extra || {}
+  );
+}
 
 // 关系入参：submitCat 读 payload.relations；updateCat 兼容 payload.relations / payload.fields.relations。
 // 不传 = 本次不改关系（PRD §5.2：关系不通过 pickWritable，单独校验与保存）。
@@ -239,6 +307,7 @@ function flattenPendingPhotos(cats) {
         campus: cat.campus,
         photoId: photo.photoId,
         fileId: photo.fileId,
+        uploaderId: photo.uploaderId || null,
         uploaderNickname: photo.uploaderNickname || null,
         takenMonth: photo.takenMonth || null,
         createdAt: photo.createdAt || 0,
@@ -255,7 +324,8 @@ function countPendingFrom(cats) {
   return { newCats, edits, photos, total: newCats + edits + photos };
 }
 
-// 待审列表：新建待审 + 待审编辑 + 待审照片
+// 待审列表：新建待审 + 待审编辑 + 待审照片。
+// 除旧的三组数组外，额外返回扁平 items（审核中心新版一条条展示，带类型/提交者）。
 async function listPending({ db, user }) {
   if (!canApprove(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
   const res = await db
@@ -267,12 +337,61 @@ async function listPending({ db, user }) {
   const all = (res && res.data) || [];
   const pendingNew = all.filter((c) => c.status === 'pending');
   const pendingEdits = all.filter((c) => c.status === 'approved' && c.pendingEdit);
+  const pendingPhotos = flattenPendingPhotos(all);
+
+  const userIds = [];
+  pendingNew.forEach((c) => c.submittedBy && userIds.push(c.submittedBy));
+  pendingEdits.forEach((c) => {
+    if (c.submittedBy) userIds.push(c.submittedBy);
+    if (c.pendingEdit && c.pendingEdit.editBy) userIds.push(c.pendingEdit.editBy);
+  });
+  pendingPhotos.forEach((p) => p.uploaderId && userIds.push(p.uploaderId));
+  const usersById = await fetchUsersByIds(db, userIds);
+
+  const newItems = pendingNew.map((cat) => {
+    const submitterId = cat.submittedBy || '';
+    return pendingItem('new', cat, {
+      submittedAt: cat.createdAt || 0,
+      submitterId,
+      submitterName: userLabel(usersById.get(submitterId)),
+    });
+  });
+  const editItems = pendingEdits.map((cat) => {
+    const submitterId = (cat.pendingEdit && cat.pendingEdit.editBy) || cat.submittedBy || '';
+    return pendingItem('edit', cat, {
+      submittedAt: (cat.pendingEdit && cat.pendingEdit.editAt) || cat.updatedAt || 0,
+      submitterId,
+      submitterName: userLabel(usersById.get(submitterId)),
+    });
+  });
+  const photoItems = pendingPhotos.map((photo) =>
+    pendingItem('photo', { _id: photo.catId, name: photo.catName, campus: photo.campus }, {
+      thumbFileId: photo.fileId,
+      submittedAt: photo.createdAt || 0,
+      photoId: photo.photoId,
+      takenMonth: photo.takenMonth || null,
+      submitterId: photo.uploaderId || '',
+      submitterName:
+        displayNicknameForAudit(photo.uploaderNickname) || userLabel(usersById.get(photo.uploaderId)),
+    })
+  );
+  const items = newItems
+    .concat(editItems)
+    .concat(photoItems)
+    .sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
+
   return {
     pendingNew: pendingNew.map((c) => projectCat(c, user.role, user._id)),
     pendingEdits: pendingEdits.map((c) => projectCat(c, user.role, user._id)),
-    pendingPhotos: flattenPendingPhotos(all),
+    pendingPhotos,
+    items,
     counts: countPendingFrom(all),
   };
+}
+
+// 审核列表里的昵称只做兜底展示；前端 displayNickname 仍会把「铲屎官_x」翻译成系统文案
+function displayNicknameForAudit(name) {
+  return name || '';
 }
 
 // 审核红点：审核中心入口显示待审总数（新提交 + 待审编辑 + 待审照片）
@@ -400,7 +519,219 @@ async function listMySubmissions({ db, user }) {
     }
     return projected;
   });
-  return { cats };
+
+  // 扁平 items：自己提交的新猫 / 待审编辑 / 自己上传的待审照片
+  const items = [];
+  ((res && res.data) || []).forEach((cat) => {
+    if (cat.status === 'approved' && cat.pendingEdit) {
+      items.push(
+        mySubmissionItem('edit', cat, {
+          status: 'pending',
+          submittedAt: (cat.pendingEdit && cat.pendingEdit.editAt) || cat.updatedAt || 0,
+        })
+      );
+      return;
+    }
+    if (cat.status === 'pending' || cat.status === 'rejected' || cat.status === 'approved') {
+      items.push(
+        mySubmissionItem('new', cat, {
+          status: cat.status,
+          submittedAt: cat.createdAt || 0,
+          rejectReason: cat.status === 'rejected' ? cat.rejectReason || null : null,
+        })
+      );
+    }
+  });
+
+  // 待审照片可能在别人的已通过猫上：扫一遍已通过猫，按 uploaderId 过滤
+  try {
+    const allRes = await db
+      .collection(CATS)
+      .where({ status: 'approved', deleted: false })
+      .limit(MAX_LIMIT)
+      .get();
+    ((allRes && allRes.data) || []).forEach((cat) => {
+      (cat.photos || []).forEach((photo) => {
+        if (!photo || photo.status !== 'pending' || photo.uploaderId !== user._id) return;
+        items.push(
+          mySubmissionItem('photo', cat, {
+            status: 'pending',
+            photoId: photo.photoId,
+            thumbFileId: photo.fileId,
+            takenMonth: photo.takenMonth || null,
+            submittedAt: photo.createdAt || 0,
+          })
+        );
+      });
+    });
+  } catch (e) {
+    /* 读已通过猫失败：只展示自己的新猫/编辑，不阻塞页面 */
+  }
+
+  items.sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
+  return { cats, items };
+}
+
+// 我的提交详情：待审新猫 getCat 取不到，单独给提交者本人开一个受控读取入口。
+async function getMySubmission({ db, user, payload }) {
+  const cat = await findCat(db, payload && payload.catId);
+  if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+  const photoId = payload && payload.photoId;
+
+  if (photoId) {
+    const photo = (cat.photos || []).filter((p) => p && p.photoId === photoId)[0];
+    if (!photo || photo.uploaderId !== user._id) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+    return {
+      type: 'photo',
+      status: photo.status === 'pending' ? 'pending' : 'approved',
+      canEdit: photo.status === 'pending',
+      cat: { _id: cat._id, name: cat.name || '', campus: cat.campus || '' },
+      photo: {
+        photoId: photo.photoId,
+        fileId: photo.fileId,
+        status: photo.status,
+        takenMonth: photo.takenMonth || null,
+        createdAt: photo.createdAt || 0,
+      },
+    };
+  }
+
+  if (cat.submittedBy !== user._id) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+  const type = cat.pendingEdit ? 'edit' : 'new';
+  const projected = projectCat(cat, user.role, user._id);
+  projected.rejectReason = cat.rejectReason || null;
+  projected.pendingEdit = cat.pendingEdit
+    ? { editAt: cat.pendingEdit.editAt, fields: cat.pendingEdit.fields }
+    : null;
+  return {
+    type,
+    status: cat.status,
+    canEdit: type === 'new' ? cat.status === 'pending' || cat.status === 'rejected' : !!cat.pendingEdit,
+    cat: projected,
+    pendingEdit: projected.pendingEdit,
+    relations: await relationsForCat(db, cat),
+  };
+}
+
+// 编辑自己的待审/被驳回新猫：复用同一条待审记录（管理员只看到原条目内容变化）
+async function updateMySubmission({ db, cloud, user, payload }) {
+  const cat = await findCat(db, payload && payload.catId);
+  if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+  if (cat.submittedBy !== user._id) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+  if (cat.status !== 'pending' && cat.status !== 'rejected') {
+    throw new ApiError('CONFLICT', 'err.cat.notPendingEdit');
+  }
+
+  const patch = (payload && payload.fields) || payload || {};
+  const merged = {
+    name: cat.name,
+    campus: cat.campus,
+    birthYear: cat.birthYear,
+    birthMonth: cat.birthMonth,
+    intro: cat.intro,
+    personalityTags: cat.personalityTags,
+    sex: cat.sex,
+    breed: cat.breed,
+    location: cat.location,
+    isNeutered: cat.isNeutered,
+    isAdopted: cat.isAdopted,
+    isInCatStar: cat.isInCatStar,
+    isMissing: cat.isMissing,
+    ...patch,
+  };
+  const checked = validateCatFields(user.role, 'submitCat', merged);
+  if (!checked.ok) throw new ApiError('VALIDATION', checked.errorKey);
+
+  const now = Date.now();
+  const envId = (cloud && cloud.getWXContext && cloud.getWXContext().ENV) || '';
+  const oldPhotos = (cat.photos || []).filter((p) => p && p.photoId);
+  const keepIds = Array.isArray(payload && payload.keepPhotoIds)
+    ? payload.keepPhotoIds
+    : oldPhotos.map((p) => p.photoId);
+  const photos = oldPhotos.filter((p) => keepIds.indexOf(p.photoId) >= 0);
+
+  if (payload && payload.photoFileId) {
+    if (!isValidFileId(payload.photoFileId, envId)) {
+      throw new ApiError('VALIDATION', 'err.photo.invalidFileId');
+    }
+    if (payload.photoSize && Number(payload.photoSize) > MAX_PHOTO_BYTES) {
+      throw new ApiError('VALIDATION', 'err.photo.tooLarge');
+    }
+    const takenMonth = resolveTakenMonth(payload.photoTakenMonth, now);
+    if (!takenMonth) throw new ApiError('VALIDATION', 'err.photo.monthInvalid');
+    photos.push({
+      photoId: randomPhotoId(),
+      fileId: payload.photoFileId,
+      uploaderId: user._id,
+      uploaderNickname: user.nicknameSet ? user.nickname : null,
+      status: 'pending',
+      takenMonth,
+      createdAt: now,
+    });
+  }
+
+  const flags = {
+    isNeutered: !!checked.value.isNeutered,
+    isAdopted: !!checked.value.isAdopted,
+    isInCatStar: !!checked.value.isInCatStar,
+    isMissing: !!checked.value.isMissing,
+  };
+  const tsPatch = changedTimestamps(cat, flags, now);
+  const coverPhotoId =
+    cat.coverPhotoId && photos.some((p) => p.photoId === cat.coverPhotoId)
+      ? cat.coverPhotoId
+      : photos[0]
+      ? photos[0].photoId
+      : null;
+
+  await db.collection(CATS).doc(cat._id).update({
+    data: {
+      ...checked.value,
+      ...tsPatch,
+      photos,
+      coverPhotoId,
+      status: 'pending',
+      rejectReason: null,
+      updatedAt: now,
+    },
+  });
+
+  if (hasOwn(payload, 'relations')) {
+    const relationItems = await prepareRelations(db, cat._id, payload.relations);
+    await persistRelations(db, { _id: cat._id, sex: checked.value.sex }, relationItems, {
+      now,
+      actorId: user._id,
+    });
+  }
+  return { submitted: true };
+}
+
+// 替换自己的一张待审照片（照片墙/新猫上传后的照片）：保留同 photoId，审核条目不变
+async function replaceMyPendingPhoto({ db, cloud, user, payload }) {
+  const cat = await findCat(db, payload && payload.catId);
+  if (!cat || cat.deleted || cat.status !== 'approved') throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+  const photos = (cat.photos || []).slice();
+  const index = photos.findIndex((p) => p && p.photoId === payload.photoId);
+  if (index < 0) throw new ApiError('NOT_FOUND', 'err.photo.notFound');
+  if (photos[index].uploaderId !== user._id || photos[index].status !== 'pending') {
+    throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+  }
+  const envId = (cloud && cloud.getWXContext && cloud.getWXContext().ENV) || '';
+  if (!isValidFileId(payload.fileId, envId)) throw new ApiError('VALIDATION', 'err.photo.invalidFileId');
+  if (payload.size && Number(payload.size) > MAX_PHOTO_BYTES) {
+    throw new ApiError('VALIDATION', 'err.photo.tooLarge');
+  }
+  const takenMonth = resolveTakenMonth(payload.takenMonth);
+  if (!takenMonth) throw new ApiError('VALIDATION', 'err.photo.monthInvalid');
+  const now = Date.now();
+  photos[index] = {
+    ...photos[index],
+    fileId: payload.fileId,
+    takenMonth,
+    createdAt: now,
+  };
+  await db.collection(CATS).doc(cat._id).update({ data: { photos, updatedAt: now } });
+  return { photo: photos[index] };
 }
 
 module.exports = {
@@ -414,4 +745,7 @@ module.exports = {
   approvePhoto,
   rejectPhoto,
   listMySubmissions,
+  getMySubmission,
+  updateMySubmission,
+  replaceMyPendingPhoto,
 };

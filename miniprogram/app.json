@@ -11,6 +11,7 @@
     "pages/submit/index",
     "pages/audit/index",
     "pages/my/index",
+    "pages/my-submission/index",
     "pages/favorites/index",
     "pages/credentials/index",
     "pages/review/index"

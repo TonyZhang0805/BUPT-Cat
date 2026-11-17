@@ -1,5 +1,5 @@
 <view class="page">
-  <nav-bar id="nav" title-key="photoUpload.title" show-back="{{true}}"></nav-bar>
+  <nav-bar id="nav" title-key="{{titleKey}}" show-back="{{true}}"></nav-bar>
 
   <view class="card">
     <view class="cat-line" wx:if="{{catName}}">
@@ -47,7 +47,7 @@
           catchtap="onRemove"
         >×</view>
       </view>
-      <view class="photo-add" wx:if="{{photos.length < 9 && !uploading}}" id="btn-pick-photo" bindtap="onPick">
+      <view class="photo-add" wx:if="{{(replaceMode ? photos.length < 1 : photos.length < 9) && !uploading}}" id="btn-pick-photo" bindtap="onPick">
         <text class="photo-add-plus">＋</text>
         <text class="photo-add-text">{{photos.length ? txt.addMore : txt.pick}}</text>
       </view>
@@ -60,6 +60,6 @@
       class="btn-primary"
       bindtap="onUpload"
       disabled="{{uploading || !photos.length}}"
-    >{{txt.upload}}</button>
+    >{{replaceMode ? txt.replace : txt.upload}}</button>
   </view>
 </view>

@@ -14,6 +14,7 @@ function buildText() {
     pick: t('photoUpload.pick'),
     addMore: t('photoUpload.addMore'),
     upload: t('photoUpload.upload'),
+    replace: t('photoUpload.replace'),
     selected: t('photoUpload.selected'),
     empty: t('photoUpload.empty'),
     remove: t('common.delete'),
@@ -31,6 +32,9 @@ Page({
   data: {
     catId: '',
     catName: '',
+    titleKey: 'photoUpload.title',
+    replacePhotoId: '',
+    replaceMode: false,
     txt: {},
     photos: [],
     uploading: false,
@@ -41,7 +45,9 @@ Page({
   },
 
   onLoad(query) {
-    const month = photoMonth.currentMonth();
+    const replacePhotoId = (query && query.replacePhotoId) || '';
+    const queryMonth = (query && query.takenMonth) || '';
+    const month = photoMonth.isValidMonth(queryMonth) ? queryMonth : photoMonth.currentMonth();
     let catName = (query && query.name) || '';
     try {
       catName = decodeURIComponent(catName);
@@ -51,6 +57,9 @@ Page({
     this.setData({
       catId: (query && (query.catId || query.id)) || '',
       catName,
+      titleKey: replacePhotoId ? 'photoUpload.replaceTitle' : 'photoUpload.title',
+      replacePhotoId,
+      replaceMode: !!replacePhotoId,
       txt: buildText(),
       takenMonth: month,
       takenMonthLabel: photoMonth.monthLabel(month),
@@ -90,7 +99,9 @@ Page({
   // 一次最多 9 张；可分多次选择，已选照片可删除
   onPick() {
     if (this.data.uploading) return;
-    const remain = MAX_PICK_COUNT - (this.data.photos || []).length;
+    const remain = this.data.replaceMode
+      ? 1
+      : MAX_PICK_COUNT - (this.data.photos || []).length;
     if (remain <= 0) {
       wx.showToast({ title: this.data.txt.hint, icon: 'none' });
       return;
@@ -102,9 +113,8 @@ Page({
       success: (res) => {
         const picked = (res.tempFiles || []).filter(Boolean).slice(0, remain);
         if (!picked.length) return;
-        const photos = (this.data.photos || []).concat(
-          picked.map((file) => ({ tempFilePath: file.tempFilePath, size: file.size || 0 }))
-        );
+        const newPhotos = picked.map((file) => ({ tempFilePath: file.tempFilePath, size: file.size || 0 }));
+        const photos = this.data.replaceMode ? newPhotos.slice(0, 1) : (this.data.photos || []).concat(newPhotos);
         this.setData({
           photos,
           countLabel: t('photoUpload.selected', { n: photos.length, max: MAX_PICK_COUNT }),
@@ -152,6 +162,39 @@ Page({
 
     this.setData({ uploading: true });
     const total = photos.length;
+
+    // 更换自己的待审照片：同一 photoId 原地替换，管理员审核条目不会新增
+    if (this.data.replaceMode) {
+      wx.showLoading({ title: '1/1', mask: true });
+      try {
+        const prepared = await preparePhoto(photos[0]);
+        const up = await wx.cloud.uploadFile({
+          cloudPath: `cats/${this.data.catId}/${Date.now()}_replace.jpg`,
+          filePath: prepared.tempFilePath,
+        });
+        await callApi('replaceMyPendingPhoto', {
+          catId: this.data.catId,
+          photoId: this.data.replacePhotoId,
+          fileId: up.fileID,
+          size: prepared.size,
+          takenMonth,
+        });
+        wx.hideLoading();
+        this.setData({ uploading: false });
+        wx.showToast({ title: t('my.resubmitSuccess'), icon: 'success' });
+        setTimeout(() => {
+          wx.navigateBack({
+            fail: () => wx.redirectTo({ url: `/pages/detail/index?id=${this.data.catId}` }),
+          });
+        }, 900);
+      } catch (err) {
+        wx.hideLoading();
+        this.setData({ uploading: false });
+        wx.showToast({ title: t(keyForError(err)), icon: 'none' });
+      }
+      return;
+    }
+
     const failed = [];
     let ok = 0;
     let pendingCount = 0;
