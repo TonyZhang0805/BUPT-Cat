@@ -325,6 +325,7 @@ function flattenPendingPhotos(cats) {
         uploaderId: photo.uploaderId || null,
         uploaderNickname: photo.uploaderNickname || null,
         takenMonth: photo.takenMonth || null,
+        batchId: photo.batchId || null,
         createdAt: photo.createdAt || 0,
       });
     });
@@ -332,10 +333,49 @@ function flattenPendingPhotos(cats) {
   return rows.sort((a, b) => b.createdAt - a.createdAt);
 }
 
+// 一次提交（batchId）的多张照片合成一条审核；没有 batchId 的旧数据按
+// 「猫 + 上传者」合并，这样历史上同一人往同一只猫传的多张待审照片也能一次审完。
+function photoGroupKey(row) {
+  if (!row) return '';
+  if (row.batchId) return `batch:${row.batchId}`;
+  return `legacy:${row.catId}:${row.uploaderId || 'unknown'}`;
+}
+
+function groupPendingPhotos(cats) {
+  const groups = new Map();
+  flattenPendingPhotos(cats).forEach((row) => {
+    const key = photoGroupKey(row);
+    let group = groups.get(key);
+    if (!group) {
+      group = {
+        groupId: key,
+        catId: row.catId,
+        catName: row.catName,
+        campus: row.campus,
+        uploaderId: row.uploaderId || '',
+        uploaderNickname: row.uploaderNickname || null,
+        photoIds: [],
+        photoCount: 0,
+        thumbFileId: null,
+        takenMonth: null,
+        submittedAt: 0,
+      };
+      groups.set(key, group);
+    }
+    group.photoIds.push(row.photoId);
+    group.photoCount = group.photoIds.length;
+    if (!group.thumbFileId) group.thumbFileId = row.fileId;
+    if (!group.takenMonth) group.takenMonth = row.takenMonth;
+    if ((row.createdAt || 0) > group.submittedAt) group.submittedAt = row.createdAt || 0;
+  });
+  return Array.from(groups.values()).sort((a, b) => b.submittedAt - a.submittedAt);
+}
+
 function countPendingFrom(cats) {
   const newCats = cats.filter((c) => c.status === 'pending').length;
   const edits = cats.filter((c) => c.status === 'approved' && c.pendingEdit).length;
-  const photos = flattenPendingPhotos(cats).length;
+  // 红点/「共 N 条待审」按审核条目计数：同一次提交的多张照片算 1 条
+  const photos = groupPendingPhotos(cats).length;
   return { newCats, edits, photos, total: newCats + edits + photos };
 }
 
@@ -353,6 +393,7 @@ async function listPending({ db, user }) {
   const pendingNew = all.filter((c) => c.status === 'pending');
   const pendingEdits = all.filter((c) => c.status === 'approved' && c.pendingEdit);
   const pendingPhotos = flattenPendingPhotos(all);
+  const photoGroups = groupPendingPhotos(all);
 
   const userIds = [];
   pendingNew.forEach((c) => c.submittedBy && userIds.push(c.submittedBy));
@@ -362,6 +403,9 @@ async function listPending({ db, user }) {
   });
   pendingPhotos.forEach((p) => p.uploaderId && userIds.push(p.uploaderId));
   const usersById = await fetchUsersByIds(db, userIds);
+  // 优先用 users 表的最新昵称（用户可能之后设置/修改了昵称）；读不到再退回照片上存的旧值
+  const uploaderNameFor = (uploaderId, storedNickname) =>
+    userLabel(usersById.get(uploaderId)) || displayNicknameForAudit(storedNickname) || '';
 
   const newItems = pendingNew.map((cat) => {
     const submitterId = cat.submittedBy || '';
@@ -379,15 +423,18 @@ async function listPending({ db, user }) {
       submitterName: userLabel(usersById.get(submitterId)),
     });
   });
-  const photoItems = pendingPhotos.map((photo) =>
-    pendingItem('photo', { _id: photo.catId, name: photo.catName, campus: photo.campus }, {
-      thumbFileId: photo.fileId,
-      submittedAt: photo.createdAt || 0,
-      photoId: photo.photoId,
-      takenMonth: photo.takenMonth || null,
-      submitterId: photo.uploaderId || '',
-      submitterName:
-        displayNicknameForAudit(photo.uploaderNickname) || userLabel(usersById.get(photo.uploaderId)),
+  const photoItems = photoGroups.map((group) =>
+    pendingItem('photo', { _id: group.catId, name: group.catName, campus: group.campus }, {
+      thumbFileId: group.thumbFileId,
+      submittedAt: group.submittedAt,
+      // 兼容旧客户端：photoId 给组内第一张；新客户端用 groupId + photoIds 打开批量审核
+      photoId: group.photoIds[0] || null,
+      groupId: group.groupId,
+      photoIds: group.photoIds,
+      photoCount: group.photoCount,
+      takenMonth: group.takenMonth || null,
+      submitterId: group.uploaderId || '',
+      submitterName: uploaderNameFor(group.uploaderId, group.uploaderNickname),
     })
   );
   const items = newItems
@@ -479,42 +526,129 @@ async function reject({ db, user, payload }) {
   throw new ApiError('CONFLICT', 'err.audit.nothingPending');
 }
 
-// 照片审核：通过单张待审照片（没有封面时自动设为封面）
-async function approvePhoto({ db, user, payload }) {
-  if (!canApprove(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
-  const cat = await findCat(db, payload.catId);
-  if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
-  if (cat.status !== 'approved') throw new ApiError('CONFLICT', 'err.audit.photoInPendingCat');
-
+// 批量照片审核的统一实现：只处理「当前仍是 pending」的照片，
+// 已被别的管理员处理掉的照片跳过（幂等，不报错），全部处理完这条审核自然消失。
+async function applyPhotoReview({ db, cloud, cat, photoIds, action }) {
   const photos = (cat.photos || []).slice();
-  const index = photos.findIndex((p) => p && p.photoId === payload.photoId);
-  if (index < 0) throw new ApiError('NOT_FOUND', 'err.photo.notFound');
-  if (photos[index].status === 'approved') throw new ApiError('CONFLICT', 'err.audit.nothingPending');
-
-  photos[index] = { ...photos[index], status: 'approved' };
-  const coverPhotoId = cat.coverPhotoId || photos[index].photoId;
-  await db.collection(CATS).doc(cat._id).update({
-    data: { photos, coverPhotoId, updatedAt: Date.now() },
+  const removedFiles = [];
+  let approved = 0;
+  let rejected = 0;
+  photoIds.forEach((photoId) => {
+    const index = photos.findIndex((p) => p && p.photoId === photoId && p.status === 'pending');
+    if (index < 0) return;
+    if (action === 'approve') {
+      photos[index] = { ...photos[index], status: 'approved' };
+      approved += 1;
+    } else {
+      removedFiles.push(photos[index].fileId);
+      photos.splice(index, 1);
+      rejected += 1;
+    }
   });
-  return { approved: true, coverPhotoId };
+  const remaining = photos.filter((p) => p && p.status === 'pending').length;
+  if (!approved && !rejected) {
+    return { approved: 0, rejected: 0, remaining, coverPhotoId: cat.coverPhotoId || null, changed: false };
+  }
+  const now = Date.now();
+  let coverPhotoId = cat.coverPhotoId || null;
+  const coverOk =
+    coverPhotoId && photos.some((p) => p && p.photoId === coverPhotoId && p.status === 'approved');
+  if (!coverOk) {
+    const firstApproved = photos.filter((p) => p && p.status === 'approved')[0];
+    coverPhotoId = firstApproved ? firstApproved.photoId : null;
+  }
+  await db.collection(CATS).doc(cat._id).update({
+    data: { photos, coverPhotoId, updatedAt: now },
+  });
+  // 驳回的照片文件不再被引用，尽力清理（失败不阻塞审核）
+  await deleteCloudFiles(cloud, removedFiles);
+  return { approved, rejected, remaining, coverPhotoId, changed: true };
 }
 
-// 照片驳回：直接把这张待审照片从档案里移除（若正好是封面则置空回退）
-async function rejectPhoto({ db, user, payload }) {
+// 审核入参里的照片 id：支持 photoIds 数组（批量）与单个 photoId（旧客户端兼容）
+function normalizePhotoIds(payload) {
+  const out = [];
+  const push = (id) => {
+    if (typeof id === 'string' && id && out.indexOf(id) < 0) out.push(id);
+  };
+  if (payload && Array.isArray(payload.photoIds)) payload.photoIds.forEach(push);
+  if (payload && payload.photoId) push(payload.photoId);
+  return out.slice(0, 50);
+}
+
+// 照片审核详情（审核中心点进一条「N 张待审照片」）：
+// 只返回这次提交里仍是待审的照片，供管理员勾选/放大/批量通过或驳回。
+async function getPhotoReview({ db, user, payload }) {
+  if (!canApprove(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+  const cat = await findCat(db, payload && payload.catId);
+  if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+  if (cat.status !== 'approved') throw new ApiError('CONFLICT', 'err.audit.photoInPendingCat');
+
+  const ids = normalizePhotoIds(payload);
+  if (!ids.length) throw new ApiError('VALIDATION', 'err.audit.noSelection');
+  const pending = (cat.photos || []).filter(
+    (p) => p && p.status === 'pending' && ids.indexOf(p.photoId) >= 0
+  );
+  if (!pending.length) throw new ApiError('CONFLICT', 'err.audit.nothingPending');
+  const usersById = await fetchUsersByIds(db, pending.map((p) => p.uploaderId));
+  const photos = pending.map((photo) => ({
+    photoId: photo.photoId,
+    fileId: photo.fileId,
+    status: photo.status,
+    takenMonth: photo.takenMonth || null,
+    createdAt: photo.createdAt || 0,
+    uploaderId: photo.uploaderId || '',
+    uploaderName:
+      userLabel(usersById.get(photo.uploaderId)) || displayNicknameForAudit(photo.uploaderNickname) || '',
+  }));
+  return {
+    cat: { _id: cat._id, name: cat.name || '', campus: cat.campus || '' },
+    photos,
+    uploaderName: photos[0] ? photos[0].uploaderName : '',
+  };
+}
+
+// 批量审核照片：approve 通过的置 approved（无封面时补封面）；reject 驳回的从档案移除。
+// 未选中的照片保持待审（下次还能再审），全部审完这条审核条目自然从列表消失。
+async function reviewPhotos({ db, cloud, user, payload }) {
+  if (!canApprove(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+  const action = payload && payload.action;
+  if (action !== 'approve' && action !== 'reject') {
+    throw new ApiError('VALIDATION', 'err.audit.actionInvalid');
+  }
+  const cat = await findCat(db, payload.catId);
+  if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+  if (cat.status !== 'approved') throw new ApiError('CONFLICT', 'err.audit.photoInPendingCat');
+  const ids = normalizePhotoIds(payload);
+  if (!ids.length) throw new ApiError('VALIDATION', 'err.audit.noSelection');
+  const out = await applyPhotoReview({ db, cloud, cat, photoIds: ids, action });
+  if (!out.changed) throw new ApiError('CONFLICT', 'err.audit.nothingPending');
+  return out;
+}
+
+// 照片审核：通过单张待审照片（没有封面时自动设为封面）——旧接口保留兼容
+async function approvePhoto({ db, cloud, user, payload }) {
   if (!canApprove(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
   const cat = await findCat(db, payload.catId);
   if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
   if (cat.status !== 'approved') throw new ApiError('CONFLICT', 'err.audit.photoInPendingCat');
-
   const target = (cat.photos || []).filter((p) => p && p.photoId === payload.photoId)[0];
   if (!target) throw new ApiError('NOT_FOUND', 'err.photo.notFound');
   if (target.status !== 'pending') throw new ApiError('CONFLICT', 'err.audit.nothingPending');
+  const out = await applyPhotoReview({ db, cloud, cat, photoIds: [payload.photoId], action: 'approve' });
+  return { approved: true, coverPhotoId: out.coverPhotoId };
+}
 
-  const photos = (cat.photos || []).filter((p) => p && p.photoId !== payload.photoId);
-  const coverPhotoId = cat.coverPhotoId === payload.photoId ? null : cat.coverPhotoId || null;
-  await db.collection(CATS).doc(cat._id).update({
-    data: { photos, coverPhotoId, updatedAt: Date.now() },
-  });
+// 照片驳回：直接把这张待审照片从档案里移除（若正好是封面则置空回退）——旧接口保留兼容
+async function rejectPhoto({ db, cloud, user, payload }) {
+  if (!canApprove(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+  const cat = await findCat(db, payload.catId);
+  if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+  if (cat.status !== 'approved') throw new ApiError('CONFLICT', 'err.audit.photoInPendingCat');
+  const target = (cat.photos || []).filter((p) => p && p.photoId === payload.photoId)[0];
+  if (!target) throw new ApiError('NOT_FOUND', 'err.photo.notFound');
+  if (target.status !== 'pending') throw new ApiError('CONFLICT', 'err.audit.nothingPending');
+  await applyPhotoReview({ db, cloud, cat, photoIds: [payload.photoId], action: 'reject' });
   return { rejected: true };
 }
 
@@ -858,6 +992,8 @@ module.exports = {
   reject,
   approvePhoto,
   rejectPhoto,
+  getPhotoReview,
+  reviewPhotos,
   listMySubmissions,
   getMySubmission,
   updateMySubmission,

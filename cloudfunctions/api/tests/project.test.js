@@ -117,7 +117,7 @@ test('payload 非对象时不崩', () => {
   assert.deepEqual(pickWritable('user', 'submitCat', null), {});
 });
 
-test('待审照片：本人可见（带待审），其他人看不到，管理员可见', () => {
+test('待审照片：本人可见（带待审），其他人和管理员公开页面都看不到；audit 入口管理员可见', () => {
   const withPending = {
     ...cat,
     photos: [
@@ -134,7 +134,11 @@ test('待审照片：本人可见（带待审），其他人看不到，管理�
   assert.equal(stranger.photos[0].photoId, 'p1');
 
   const adminView = projectCat(withPending, 'admin');
-  assert.equal(adminView.photos.length, 2);
+  assert.equal(adminView.photos.length, 1, '管理员公开浏览不再看到待审照片');
+
+  const auditView = projectCat(withPending, 'admin', undefined, { audit: true });
+  assert.equal(auditView.photos.length, 2, '审核详情走 audit 入口才返回待审照片');
+  assert.equal(projectCat(withPending, 'user', 'u9', { audit: true }).photos.length, 1, 'audit 只对管理员生效');
 });
 
 test('可写字段：普通用户提交新猫可填绝育/领养/喵星，但仍不能填 location；编辑时不能改这些状态位', () => {
