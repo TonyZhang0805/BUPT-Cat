@@ -11,7 +11,7 @@ const { ApiError } = require('../lib/respond');
 const { projectCat } = require('../lib/project');
 const { ensureCollection, removeWhere } = require('../lib/db-util');
 const { fetchCatsByIds } = require('../lib/relations');
-const { sortCats } = require('../lib/cats-util');
+const { normalizeSort, sortCats } = require('../lib/cats-util');
 const { attachMyLikeCount } = require('./cats');
 
 const CATS = 'cats';
@@ -125,7 +125,7 @@ function normalizeCampus(value) {
 // sort 与 listCats 同口径：只认 'newest'，其余一律按点赞数（避免客户端传错就报错）。
 async function listFavorites({ db, user, payload }) {
   const campus = normalizeCampus(payload && payload.campus);
-  const sort = payload && payload.sort === 'newest' ? 'newest' : 'likes';
+  const sort = normalizeSort(payload && payload.sort);
 
   let rows = [];
   try {
