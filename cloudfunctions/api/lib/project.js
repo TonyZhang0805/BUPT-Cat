@@ -70,8 +70,6 @@ function projectCat(cat, role, viewerId) {
   if (!cat || typeof cat !== 'object') return null;
   const out = pick(cat, PUBLIC_CAT_FIELDS);
   if (isAdmin(role)) Object.assign(out, pick(cat, ADMIN_CAT_FIELDS));
-  // 客户端据此决定是否显示「编辑档案」：管理员直接改；普通登录用户只能对已通过的档案提修改（→ 待审）
-  out.canEdit = isAdmin(role) || (!!viewerId && cat.status === 'approved');
   out.photos = Array.isArray(cat.photos)
     ? cat.photos.filter((p) => photoVisible(p, role, viewerId)).map((p) => projectPhoto(p, role))
     : [];

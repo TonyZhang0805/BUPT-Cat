@@ -67,11 +67,11 @@ test('updateCat：管理员直接写入本体', async () => {
   assert.equal(db.writes[0].data.name, '管理员改名');
 });
 
-test('updateCat：普通用户改别人的已通过猫 → 同样写入 pendingEdit（设计 §2.2：可提修改）', async () => {
-  const db = fakeDb(cat);
-  const out = await updateCat({ db, user: { _id: 'u9', role: 'user' }, payload: { id: 'c1', fields: { name: '路人纠错' } } });
-  assert.equal(out.pending, true);
-  assert.equal(db.writes[0].data.pendingEdit.__set.fields.name, '路人纠错');
+test('updateCat：普通用户改别人提交的猫 → FORBIDDEN（owner 2026-11-17 决定：不能编辑任意档案）', async () => {
+  await assert.rejects(
+    () => updateCat({ db: fakeDb(cat), user: { _id: 'u9', role: 'user' }, payload: { id: 'c1', fields: { name: '路人纠错' } } }),
+    (e) => e.code === 'FORBIDDEN'
+  );
 });
 
 test('updateCat：普通用户改待审/被驳回的猫 → CONFLICT（不能绕过审核）', async () => {

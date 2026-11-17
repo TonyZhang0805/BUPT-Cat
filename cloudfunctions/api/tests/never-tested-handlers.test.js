@@ -307,12 +307,11 @@ test('listMySubmissions：只返回本人未删投稿，并带上自己的驳回
   assert.deepEqual(approved.pendingEdit, { editAt: 111, fields: { name: '新名字' } }, '提交者能看到待审编辑摘要');
   assert.equal('editBy' in approved.pendingEdit, false, '摘要不泄露编辑人 userId');
   assert.equal('location' in approved, false, '普通用户看不到 location');
-  assert.equal(approved.canEdit, true, '已通过的猫本人可继续提编辑');
+  assert.equal('canEdit' in approved, false, '投影不再下发 canEdit（普通用户无编辑入口）');
 
   const pending = byId['mine-pending'];
   assert.equal(pending.rejectReason, '信息不全');
   assert.equal(pending.pendingEdit, null);
-  assert.equal(pending.canEdit, false);
 });
 
 test('listMySubmissions：没有本人投稿时返回空数组', async () => {
