@@ -119,8 +119,8 @@ Page({
         cat.birthYear && cat.birthMonth ? t('cat.birth', { y: cat.birthYear, m: cat.birthMonth }) : '',
       isAdmin: ROLE_ADMIN(user),
       uploaderNickname: displayNickname((cover && cover.uploaderNickname) || null),
-      // 品种行：标签行下面「品种 · xx」；未知（null）不显示
-      breedLine: cat.breed ? t('cat.breed') + ' · ' + breedLabel(cat.breed) : '',
+      // 品种标签：性别右侧；未知（null）不显示
+      breedLabel: cat.breed ? breedLabel(cat.breed) : '',
       favoriteTotal: cat.favoriteTotal || 0,
       labels: {
         inCatStar: t('cat.inCatStar'),

@@ -14,6 +14,8 @@
       <view class="title-row">
         <text class="name">{{cat.name}}</text>
         <image wx:if="{{sexIcon}}" class="sex" src="{{sexIcon}}" mode="aspectFit" />
+        <!-- 品种：性别右侧的浅绿标签；未知（null）不显示 -->
+        <text class="breed-chip" wx:if="{{breedLabel}}">{{breedLabel}}</text>
       </view>
 
       <view class="meta-row">
@@ -56,9 +58,6 @@
         <!-- 失踪：灰色标签，false 时不渲染 -->
         <text class="chip chip-missing" wx:if="{{cat.isMissing}}">{{labels.missing}}</text>
       </view>
-
-      <!-- 品种行：标签行下面一行「品种 · xx」，未知不显示 -->
-      <view class="breed-line" wx:if="{{breedLine}}">{{breedLine}}</view>
 
       <view class="section" wx:if="{{cat.intro}}">
         <view class="section-title">{{txt.intro}}</view>

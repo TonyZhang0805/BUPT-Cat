@@ -61,6 +61,9 @@
 .title-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 14rpx;
+  row-gap: 10rpx;
 }
 
 .name {
@@ -72,7 +75,18 @@
 .sex {
   width: 36rpx;
   height: 36rpx;
-  margin-left: 12rpx;
+  flex: none;
+}
+
+/* 品种标签：与绝育/领养同视觉，浅绿底 + 深绿字；性别右侧 */
+.breed-chip {
+  flex: none;
+  padding: 6rpx 18rpx;
+  font-size: 24rpx;
+  line-height: 1.5;
+  color: var(--color-primary, #2f6b4f);
+  background: var(--color-primary-soft, #e6efe9);
+  border-radius: 8rpx;
 }
 
 .meta-row {
@@ -396,12 +410,6 @@
 .chip-missing {
   color: var(--color-missing, #6f7773);
   background: var(--color-missing-soft, #edeeeb);
-}
-
-.breed-line {
-  margin-top: 14rpx;
-  font-size: 24rpx;
-  color: var(--color-text-muted, #6f7773);
 }
 
 .relation-list {

@@ -10,6 +10,8 @@
       <text class="name">{{cat.name}}</text>
       <image class="sex" wx:if="{{cat.sex === 'male'}}" src="/images/sex-male.png" mode="aspectFit" />
       <image class="sex" wx:elif="{{cat.sex === 'female'}}" src="/images/sex-female.png" mode="aspectFit" />
+      <!-- 品种：性别右侧的浅绿标签；未知（null）不显示 -->
+      <text class="breed-tag" wx:if="{{cat.breedLabel}}">{{cat.breedLabel}}</text>
     </view>
 
     <view class="row-meta">
@@ -58,9 +60,6 @@
       <!-- 失踪：灰色标签，false 时完全不显示 -->
       <text class="tag tag-missing" wx:if="{{cat.isMissing}}">{{labels.missing}}</text>
     </view>
-
-    <!-- 品种：在标签行下面，灰色小字；未知（null）不显示 -->
-    <view class="row-breed" wx:if="{{cat.breedLabel}}">{{cat.breedLabel}}</view>
 
     <view class="row-tags" wx:if="{{cat.tagLabels.length}}">
       <text class="tag tag-personal" wx:for="{{cat.tagLabels}}" wx:key="*this">{{item}}</text>
