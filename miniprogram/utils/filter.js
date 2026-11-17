@@ -1,15 +1,17 @@
-// 首页筛选纯函数（F30）：组内多选 OR、组间 AND。
+// 首页 / 收藏页筛选纯函数（F30 / F46）：组内多选 OR、组间 AND。
 //
+// 六组：性别、品种、绝育、领养、失踪、返回喵星。首页与收藏页共用同一份逻辑
+// （文案与面板由 utils/filter-panel.js 统一生成），保证「收藏页筛选与首页完全一样」。
 // 设计要点：
 //   - 无副作用、不依赖 wx：入参 filters 不会被修改（toggle 返回新对象），方便单测。
 //   - 叠加顺序由页面负责：先按校区 tab 取列表，再按名字搜索，最后 applyFilters。
 //   - 「未知」品种在 filters 里用 '__unknown__' 表示（存库是 null，WXML 不能直接传 null）。
 
 const UNKNOWN_BREED = '__unknown__';
-const GROUPS = ['sex', 'breed', 'neutered', 'adopted'];
+const GROUPS = ['sex', 'breed', 'neutered', 'adopted', 'missing', 'catStar'];
 
 function emptyFilters() {
-  return { sex: [], breed: [], neutered: [], adopted: [] };
+  return { sex: [], breed: [], neutered: [], adopted: [], missing: [], catStar: [] };
 }
 
 function cloneFilters(filters) {
@@ -19,6 +21,8 @@ function cloneFilters(filters) {
     breed: (source.breed || []).slice(),
     neutered: (source.neutered || []).slice(),
     adopted: (source.adopted || []).slice(),
+    missing: (source.missing || []).slice(),
+    catStar: (source.catStar || []).slice(),
   };
 }
 
@@ -67,6 +71,12 @@ function matches(cat, filters) {
     return false;
   }
   if (filters.adopted && filters.adopted.length && !hasValue(filters.adopted, boolValue(cat.isAdopted))) {
+    return false;
+  }
+  if (filters.missing && filters.missing.length && !hasValue(filters.missing, boolValue(cat.isMissing))) {
+    return false;
+  }
+  if (filters.catStar && filters.catStar.length && !hasValue(filters.catStar, boolValue(cat.isInCatStar))) {
     return false;
   }
   return true;

@@ -3,22 +3,12 @@ const { callApi, getToken, setToken } = require('../../utils/api');
 const { updateTabBar } = require('../../utils/tabbar');
 const { keyForError } = require('../../utils/errors');
 const { resolveCoverFileId, resolveTempUrls, cardLabels, decorateCards } = require('../../utils/cats');
-const { filterGroups: breedFilterGroups } = require('../../utils/breeds');
+const { buildFilterGroups } = require('../../utils/filter-panel');
+const { applyListQuery, emptyTextKey } = require('../../utils/cat-list');
 const filterUtil = require('../../utils/filter');
 
 const TABS = ['xitucheng', 'shahe', 'memorial'];
 const TAB_KEYS = { xitucheng: 'tab.xitucheng', shahe: 'tab.shahe', memorial: 'tab.memorial' };
-
-// 性别 / 绝育 / 领养三个固定组的筛选选项（品种组由 utils/breeds.js 生成）
-const SEX_FILTERS = [
-  { value: 'male', labelKey: 'filter.male' },
-  { value: 'female', labelKey: 'filter.female' },
-  { value: 'unknown', labelKey: 'filter.sexUnknown' },
-];
-const BOOL_FILTERS = [
-  { value: 'yes', labelKey: 'filter.yes' },
-  { value: 'no', labelKey: 'filter.no' },
-];
 
 function buildLabels() {
   return cardLabels();
@@ -36,55 +26,6 @@ function buildText() {
     done: t('filter.done'),
     loading: t('common.loading'),
   };
-}
-
-// 筛选面板：4 组 chips，品种组按大类分组（40 项含「未知」）
-function buildFilterGroups(filters) {
-  const active = filters || filterUtil.emptyFilters();
-  const on = (group, value) => (active[group] || []).indexOf(value) >= 0;
-  return [
-    {
-      key: 'sex',
-      title: t('filter.sex'),
-      options: SEX_FILTERS.map((item) => ({
-        value: item.value,
-        label: t(item.labelKey),
-        active: on('sex', item.value),
-      })),
-    },
-    {
-      key: 'breed',
-      title: t('filter.breed'),
-      breedGroups: breedFilterGroups().map((group) => ({
-        key: group.key,
-        label: group.label,
-        options: group.options.map((option) => {
-          // 未知品种存 null，WXML 不能传 null → 用 sentinel
-          const value = option.value || filterUtil.UNKNOWN_BREED;
-          return { value, label: option.label, active: on('breed', value) };
-        }),
-      })),
-      options: [],
-    },
-    {
-      key: 'neutered',
-      title: t('filter.neutered'),
-      options: BOOL_FILTERS.map((item) => ({
-        value: item.value,
-        label: t(item.labelKey),
-        active: on('neutered', item.value),
-      })),
-    },
-    {
-      key: 'adopted',
-      title: t('filter.adopted'),
-      options: BOOL_FILTERS.map((item) => ({
-        value: item.value,
-        label: t(item.labelKey),
-        active: on('adopted', item.value),
-      })),
-    },
-  ];
 }
 
 Page({
@@ -191,14 +132,11 @@ Page({
   applyFilter() {
     const { search, activeTab, filters } = this.data;
     const source = this.allCats || decorateCards(this.data.rawCats || [], this.data.urlMap);
-    const q = (search || '').trim();
-    let list = q ? source.filter((cat) => (cat.name || '').indexOf(q) >= 0) : source.slice();
-    list = filterUtil.applyFilters(list, filters);
-    let emptyText;
-    if (filterUtil.selectedCount(filters) > 0) emptyText = t('filter.empty');
-    else if (q) emptyText = t('list.emptySearch', { q });
-    else emptyText = activeTab === 'memorial' ? t('list.memorialEmpty') : t('list.empty');
-    this.setData({ cats: list, emptyText });
+    const cats = applyListQuery(source, { tab: activeTab, search, filters });
+    const key = emptyTextKey({ tab: activeTab, search, filters });
+    const q = String(search || '').trim();
+    const emptyText = key === 'list.emptySearch' ? t(key, { q }) : t(key);
+    this.setData({ cats, emptyText });
   },
 
   onTabTap(e) {

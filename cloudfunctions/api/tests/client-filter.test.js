@@ -72,3 +72,43 @@ test('selectedCount 统计所有组内的选项数', () => {
   assert.equal(filter.selectedCount(filters), 3);
   assert.equal(filter.isEmpty(filters), false);
 });
+
+test('失踪 / 返回喵星：yes/no 双向都支持，且与其它组 AND 叠加', () => {
+  const list = cats.concat([
+    { _id: 'c5', name: '失踪猫', sex: 'female', breed: 'orange', isMissing: true, isInCatStar: false },
+    { _id: 'c6', name: '喵星猫', sex: 'female', breed: 'lihua', isMissing: false, isInCatStar: true },
+  ]);
+
+  const missing = filter.emptyFilters();
+  missing.missing = ['yes'];
+  assert.deepEqual(ids(filter.applyFilters(list, missing)), ['c5']);
+
+  const notMissing = filter.emptyFilters();
+  notMissing.missing = ['no'];
+  assert.deepEqual(ids(filter.applyFilters(list, notMissing)), ['c1', 'c2', 'c3', 'c4', 'c6']);
+
+  const catStar = filter.emptyFilters();
+  catStar.catStar = ['yes'];
+  assert.deepEqual(ids(filter.applyFilters(list, catStar)), ['c6']);
+
+  const notCatStar = filter.emptyFilters();
+  notCatStar.catStar = ['no'];
+  assert.deepEqual(ids(filter.applyFilters(list, notCatStar)), ['c1', 'c2', 'c3', 'c4', 'c5']);
+
+  // 组间 AND：失踪=是 且 喵星=否 且 母 → c5
+  const both = filter.emptyFilters();
+  both.missing = ['yes'];
+  both.catStar = ['no'];
+  both.sex = ['female'];
+  assert.deepEqual(ids(filter.applyFilters(list, both)), ['c5']);
+});
+
+test('selectedCount 把失踪 / 返回喵星也计入筛选红点', () => {
+  let filters = filter.emptyFilters();
+  filters = filter.toggle(filters, 'missing', 'yes');
+  filters = filter.toggle(filters, 'catStar', 'no');
+  assert.equal(filter.selectedCount(filters), 2);
+  assert.equal(filter.isEmpty(filters), false);
+  assert.deepEqual(filter.emptyFilters().missing, []);
+  assert.deepEqual(filter.emptyFilters().catStar, []);
+});
