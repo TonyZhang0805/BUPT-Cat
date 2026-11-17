@@ -24,10 +24,18 @@ function validateContent(raw) {
   return { ok: true, value };
 }
 
-function canDeleteComment(user, comment) {
+// 删除权限（owner 2026-11-17 收紧）：
+// - 自己的评论：可删
+// - owner（总管理员）：可删任何人
+// - admin（普通管理员）：只能删普通用户的评论，不能删其他管理员 / owner 的
+// - 普通用户：只能删自己的
+// authorRole 是评论作者的角色（查不到作者时传 null → admin 保守不删）
+function canDeleteComment(user, comment, authorRole) {
   if (!user || !comment) return false;
-  if (isAdmin(user.role)) return true;
-  return comment.userId === user._id;
+  if (comment.userId === user._id) return true;
+  if (user.role === 'owner') return true;
+  if (user.role === 'admin') return authorRole === 'user';
+  return false;
 }
 
 module.exports = { MAX_LENGTH, canComment, validateContent, canDeleteComment, isAdmin };
