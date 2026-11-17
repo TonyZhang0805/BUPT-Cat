@@ -975,6 +975,24 @@ owner 确认：标签扩到 12 个（含新增「怕人」），每只猫最多�
 6. `check-i18n` 不扫 `showStage('...')` / WXML `title-key` 这类动态 key；本次已补缺失文案，但门禁未硬化。
 7. `listUsers` / `listComments` 的 100 条上限、账号注销 >100 点赞的计数回补仍未修（属已知上限）。
 
+
+## v2.13.1 并发取消赞修复验收（2026-11-18 凌晨）
+
+**问题**：同一用户同一瞬间连点两次「取消赞」，两个 `unlike` 请求都读到 `count=1`，都走「钉回 0、不扣 likeTotal」分支 → 个人计数归零，但 `likeTotal` 永久虚高 1。
+
+**修复**：`unlike` 从「读-改-写」改为「条件自减（CAS）+ 冲突重读」——以读到的 `count` 作为 `where` 条件更新 `count-1`，只有 `updated===1` 才扣 `likeTotal`；`count<=0`、无记录、连续冲突（重试 3 次）都只返回当前值，不扣总数。不回补历史已偏高的计数，只保证今后不再新增 skew。
+
+| 编号 | 结果 | 证据 |
+|---|---|---|
+| F71-1 | 单测并发用例：count=1 两个 `unlike` 并发 5 轮 → 最终 `count=0`、`likeTotal` 只减 1 | `like-unlike.test.js`（共享假 db + latency 放大竞态） |
+| F71-2 | count=3 两个并发取消 → `count=1`、`likeTotal` 减 2 | 同上 |
+| F71-3 | CAS 连续 3 次冲突 → 返回当前 `{count, likeTotal}`，总数不变 | 同上（注入 updated:0 的假 db） |
+| F71-4 | 真实云 E2E（owner，猫「小白」）：操作前 `mine=0,total=0` → 点赞 `{count:1,likeTotal:1}` → 并发两次取消 `[{count:0,total:0},{count:0,total:0}]` → 操作后 `mine=0,total=0`（修复前会是 total=1） | 模拟器 `automation_evaluate` 结果 |
+
+**自动化**：云函数单测 **499/499**（v2.13.1 新增 3 条并发/冲突用例）；i18n **543/543**；品种/标签一致；全部 JS `node --check` 通过。云函数已部署（104 files / 186.5 KB，`execution_success`）。
+
+**测试数据**：只对「小白」做了一次点赞 + 两次取消，结束后 `myLikeCount=0`、`likeTotal=0`，与操作前一致；未改照片/用户数据，未跑 `reset`/`seed`。体验版未上传。
+
 ## 独立审查与修复（2026-11-17 晚，v2 合入后）
 
 两个只读 reviewer（后端/小程序端）审查 v2 diff，发现并已修复：

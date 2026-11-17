@@ -57,6 +57,11 @@ function makeDb(initial) {
           async get() {
             return { data: rows() };
           },
+          async update({ data }) {
+            const hit = rows();
+            hit.forEach((doc) => applyData(doc, data));
+            return { stats: { updated: hit.length } };
+          },
         };
       },
     };
