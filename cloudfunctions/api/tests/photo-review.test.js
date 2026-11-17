@@ -155,7 +155,7 @@ test('approve：通过新提交时照片一起过审并补封面', async () => {
       name: '待审新猫',
       status: 'pending',
       deleted: false,
-      photos: [pendingPhoto(), pendingPhoto({ photoId: 'ph2', createdAt: 6 })],
+      photos: [pendingPhoto({ takenMonth: '2001-03' }), pendingPhoto({ photoId: 'ph2', createdAt: 6 })],
       coverPhotoId: null,
     },
   ]);
@@ -165,16 +165,25 @@ test('approve：通过新提交时照片一起过审并补封面', async () => {
   assert.equal(saved.status, 'approved');
   assert.equal(saved.photos.every((p) => p.status === 'approved'), true);
   assert.equal(saved.coverPhotoId, 'ph1');
+  assert.equal(saved.photos[0].takenMonth, '2001-03', '审核通过保留拍摄月份');
 });
 
 test('approvePhoto：通过单张待审照片，无封面时自动成为封面', async () => {
   const db = makeDb([
-    { _id: 'c1', name: '猫', status: 'approved', deleted: false, photos: [pendingPhoto()], coverPhotoId: null },
+    {
+      _id: 'c1',
+      name: '猫',
+      status: 'approved',
+      deleted: false,
+      photos: [pendingPhoto({ takenMonth: '2001-03' })],
+      coverPhotoId: null,
+    },
   ]);
   const out = await approvePhoto({ db, user: owner, payload: { catId: 'c1', photoId: 'ph1' } });
   assert.equal(out.approved, true);
   assert.equal(out.coverPhotoId, 'ph1');
   assert.equal(db.state[0].photos[0].status, 'approved');
+  assert.equal(db.state[0].photos[0].takenMonth, '2001-03', '单张通过也保留拍摄月份');
 
   // 重复审核同一张 → CONFLICT
   await assert.rejects(
@@ -231,4 +240,28 @@ test('新提交档案的照片不进「待审照片」队列，也不能单独�
   const after = await listPending({ db, user: owner });
   assert.deepEqual(after.counts, { newCats: 0, edits: 0, photos: 0, total: 0 });
   assert.equal(db.state[0].photos[0].status, 'approved');
+});
+
+test('submitCat：照片拍摄月份随档案保存；缺省本月；非法/未来月份被拒', async () => {
+  const db = makeDb([]);
+  await submitCat({
+    db,
+    cloud,
+    user,
+    payload: { name: '带月份图', photoFileId: FILE_ID, photoTakenMonth: '2001-03' },
+  });
+  assert.equal(db.state[0].photos[0].takenMonth, '2001-03');
+
+  const db2 = makeDb([]);
+  await submitCat({ db: db2, cloud, user, payload: { name: '默认月份', photoFileId: FILE_ID } });
+  assert.match(db2.state[0].photos[0].takenMonth, /^\d{4}-(0[1-9]|1[0-2])$/);
+
+  for (const month of ['2026-13', '2999-01']) {
+    const bad = makeDb([]);
+    await assert.rejects(
+      () => submitCat({ db: bad, cloud, user, payload: { name: '坏月份', photoFileId: FILE_ID, photoTakenMonth: month } }),
+      (e) => e.code === 'VALIDATION' && e.msgKey === 'err.photo.monthInvalid'
+    );
+    assert.equal(bad.state.length, 0);
+  }
 });

@@ -26,7 +26,7 @@ const PUBLIC_CAT_FIELDS = [
 
 const ADMIN_CAT_FIELDS = ['location', 'pendingEdit', 'rejectReason'];
 
-const PUBLIC_PHOTO_FIELDS = ['photoId', 'fileId', 'uploaderNickname', 'status', 'createdAt'];
+const PUBLIC_PHOTO_FIELDS = ['photoId', 'fileId', 'uploaderNickname', 'status', 'createdAt', 'takenMonth'];
 const ADMIN_PHOTO_FIELDS = ['uploaderId'];
 
 // 客户端可写字段（服务端字段永远不接受客户端传入）

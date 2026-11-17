@@ -2,6 +2,7 @@ const { t } = require('../../utils/i18n');
 const { callApi } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
 const { resolveTempUrls, displayNickname } = require('../../utils/cats');
+const photoMonth = require('../../utils/photo-month');
 
 const CAMPUS_KEYS = { xitucheng: 'tab.xitucheng', shahe: 'tab.shahe' };
 
@@ -77,6 +78,7 @@ Page({
         ...photo,
         campusLabel: campusLabel(photo.campus),
         uploader: displayNickname(photo.uploaderNickname) || '',
+        monthLabel: photoMonth.isValidMonth(photo.takenMonth) ? photoMonth.monthLabel(photo.takenMonth) : '',
         url: urlMap[photo.fileId] || '',
       })),
       counts: this.counts || { newCats: 0, edits: 0, photos: 0, total: 0 },

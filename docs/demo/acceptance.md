@@ -684,6 +684,22 @@ owner 反馈：首页筛选增加「是否失踪 / 是否返回喵星」；收�
 
 **测试数据**：为验证纪念墙临时收藏「年糕」，验后已取消；收藏总数回到 4，`cat_favorites` 无新增残留。
 
+## v2.2 增补验收（2026-11-17 晚）
+
+owner 反馈：详情页照片太多导致下方内容难找；需要照片 3 行折叠 + 独立照片墙（按月分组/筛选/放大），并支持上传照片选择拍摄月份。
+
+| 编号 | 结果 | 证据 |
+|---|---|---|
+| F49 | 详情页照片墙最多 3 行：管理员 2 列显示 6 张、普通用户 3 列显示 9 张；7 张（管理员）时出现「展开全部 7 张 ›」，6 张时无按钮；点按钮进入照片墙页；照片墙只收真实照片，占位图不出现；管理员可在照片墙对任意照片「设为封面/删除」 | `v2-2-detail-collapsed3.jpg`、`v2-2-detail-admin7b.jpg`、`v2-2-gallery-manage-menu.jpg` |
+| F50 | 照片墙顶部「西特乐 / 共 11 张照片」；按月倒序分组，标题「2026年11月」「2025年3月」；点格子全屏预览 1/11；顶部月份 chips 可多选（全部 / 2026-11 / 2025-3），选中后只显示对应分组 | `v2-2-gallery-multimonth2.jpg`、`v2-2-gallery-filter-one.jpg`、`v2-2-gallery-filter-two.jpg`、`v2-2-gallery-preview2.jpg` |
+| F51 | 详情上传前可选「拍摄时间 2026年11月」；新建猫表单可选拍摄月份；真实接口上传 `takenMonth=2025-03` 后照片归到 2025年3月；审核中心列表与审核详情显示「2025年3月」；存量 16 只猫 / 45 张照片已补 2026-11（二次执行 0 更新） | `v2-2-submit-month2.jpg`、`v2-2-audit-month.jpg`、`v2-2-review-month.jpg`、`v2-2-gallery-upload-month.jpg` |
+
+**实现**：`Photo.takenMonth='YYYY-MM'`；`lib/photo-month.js`（UTC+8 当前月、格式/未来校验、兜底）；`uploadPhoto` / `submitCat` 接收月份；`projectPhoto` 暴露；owner-only `backfillPhotoMonths` 迁移；客户端 `utils/photo-month.js`（分组/筛选/折叠边界）+ `pages/gallery`；详情/提交页月份 picker；审核页月份展示。
+
+**自动化**：单测 **378/378**（v2.2 新增 16 条）；i18n **448/448**；品种一致性 OK；全部 JS `node --check` 通过。云函数已部署（82 files / 140.4 KB，`execution_success`）。
+
+**测试数据**：临时把「西特乐」1 张照片改为 2025-03 验证分组/筛选后已恢复 2026-11；临时待审照片（2025年3月）已在审核页驳回删除；临时上传照片已删除；线上照片恢复 11 张、全部 2026-11。
+
 ## 独立审查与修复（2026-11-17 晚，v2 合入后）
 
 两个只读 reviewer（后端/小程序端）审查 v2 diff，发现并已修复：
