@@ -80,6 +80,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.meta-actions {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  margin-left: auto;
 }
 
 .meta {
@@ -350,4 +359,94 @@
   padding: 28rpx 0;
   font-size: 24rpx;
   color: var(--color-text-muted, #6f7773);
+}
+
+
+/* ---------- v2：收藏星 / 失踪灰标签 / 品种行 / 关系卡 ---------- */
+.fav-pill {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  height: 64rpx;
+  padding: 0 18rpx;
+  border-radius: 999rpx;
+  background: #f4f5f2;
+}
+
+.fav-ico {
+  width: 36rpx;
+  height: 36rpx;
+}
+
+.fav-num {
+  min-width: 36rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--color-text-muted, #6f7773);
+}
+
+.fav-pill.is-fav {
+  background: var(--color-star-soft, #fbf2dc);
+}
+
+.fav-pill.is-fav .fav-num {
+  color: var(--color-star, #e8b33c);
+}
+
+.chip-missing {
+  color: var(--color-missing, #6f7773);
+  background: var(--color-missing-soft, #edeeeb);
+}
+
+.breed-line {
+  margin-top: 14rpx;
+  font-size: 24rpx;
+  color: var(--color-text-muted, #6f7773);
+}
+
+.relation-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20rpx;
+}
+
+/* 每张关系卡：圆头像 / 名字 / 关系竖排，文字允许换行（F28） */
+.relation-card {
+  width: 150rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20rpx 10rpx 16rpx;
+  box-sizing: border-box;
+  background: var(--color-bg, #f4f5f3);
+  border-radius: 16rpx;
+}
+
+.relation-hover {
+  opacity: 0.75;
+}
+
+.relation-avatar {
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: 50%;
+  background: var(--color-placeholder, #e9eae6);
+}
+
+.relation-name {
+  margin-top: 12rpx;
+  max-width: 100%;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--color-text, #1f2421);
+  text-align: center;
+  word-break: break-all;
+}
+
+.relation-type {
+  margin-top: 4rpx;
+  font-size: 22rpx;
+  color: var(--color-text-muted, #6f7773);
+  text-align: center;
+  word-break: break-all;
 }

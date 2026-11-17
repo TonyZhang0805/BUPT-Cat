@@ -1,4 +1,4 @@
-# BUPT 校园猫 · 设计文档 v1.7
+# BUPT 校园猫 · 设计文档 v1.8
 
 | | |
 |---|---|
@@ -259,13 +259,13 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
    │ 鉴权中间件：token → user → role
    │ 数据层：cats / comments / likes / users / config
    ▼
-云数据库（5 集合，全部"所有用户不可读写"）
+云数据库（7 集合，全部"所有用户不可读写"）
 云存储（图片，fileID）
 ```
 
 ### 4.2 前端
 
-- 页面：`index`（列表/纪念墙）、`detail`、`submit`、`audit`、`me`、`users`、`my`、`login`、`credentials`（账号密码）、`review`（审核详情）。
+- 页面：`index`（列表/纪念墙，含筛选器）、`stats`（数据看板，tab 中间）、`favorites`（我的收藏）、`detail`、`submit`、`audit`、`me`、`users`、`my`、`login`、`credentials`（账号密码）、`review`（审核详情）。
 - 全局组件：`components/nav-bar`（自定义导航栏 + 语言切换）、`components/cat-card`（列表卡片，列表/纪念墙复用）。
 - 不引第三方框架；design tokens（主色/中性色/圆角/间距/字号）落在 `app.wxss` 变量。
 - 统一 `utils/api.js`（拼 action、带 token）+ `utils/errors.js`（code / msgKey → 文案）+ `utils/i18n.js`（语言与 `t()`）。
@@ -283,13 +283,14 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
 | 认证 | `login` `logout` `register` `loginByPassword` `bindWechat` `setProfile` `getMe` |
 | 账号 | `setCredentials` `changePassword` `deleteAccount` |
 | 猫 | `listCats` `getCat` `submitCat` `updateCat` `deleteCat` |
-| 互动 | `like` `unlike` `addComment` `deleteComment` |
+| 互动 | `like` `unlike` `addComment` `deleteComment` `favorite` `unfavorite` `listFavorites` |
 | 审批 | `listPending` `countPending` `approve` `reject` `approvePhoto` `rejectPhoto` `listMySubmissions` |
 | 图片 | `uploadPhoto` `setCover` `deletePhoto` |
+| 数据 | `getStats`（公开） `listCatOptions`（关系选择器） |
 | 管理 | `listUsers` `muteUser` `setRole` `transferOwner` `updateContact` |
 | 配置 | `getConfig` `updateConfig`（仅 owner） |
-| AI | `aiAsk`（仅接口） |
-| 开发 | `seed` `reset`（仅 owner 或本地调用） |
+| AI | `aiAsk`（仅接口） `getAiSnapshot`（只读、脱敏） |
+| 开发 | `seed` `reset` `ensureCollections`（仅 owner 或本地调用） |
 
 ### 4.4 认证细节
 
@@ -301,7 +302,8 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
 
 ### 4.5 数据裁剪（白名单投影）
 
-- `listCats` / `getCat` 对**非 admin** 返回的字段**白名单**：`_id name campus birthYear birthMonth intro photos(仅 approved) coverPhotoId sex isNeutered isAdopted isInCatStar personalityTags likeTotal status createdAt`。
+- `listCats` / `getCat` 对**非 admin** 返回的字段**白名单**：`_id name campus birthYear birthMonth intro photos(仅 approved) coverPhotoId sex breed isNeutered isAdopted isMissing isInCatStar personalityTags likeTotal favoriteTotal status createdAt`。
+- `getCat` 额外返回 `relations`（已通过猫的 `{catId,name,campus,sex,type,coverFileId}`，`type` 为当前猫视角的关系 key）；`listCats` 不返回关系。
 - **新增任何展示字段，必须同时更新本节白名单**，否则普通用户永远看不到（第 2/4 步会直接挂）。
 - 非 admin 的返回体里**不得出现** `location`、`pendingEdit`、`rejectReason`、`photos[].uploaderId`。
 - **照片可见性**：`approved` 所有人可见；`pending` 仅管理员 + **上传者本人**可见（`projectCat(cat, role, viewerId)`），非上传者的普通用户拿不到别人的待审照片。
@@ -312,11 +314,11 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
 
 | 角色 / action | 允许写入 |
 |---|---|
-| 普通用户 `submitCat` | `name campus birthYear birthMonth intro personalityTags sex isNeutered isAdopted isInCatStar`（`location` 仍剔除） |
-| 普通用户 `updateCat` | `name campus birthYear birthMonth intro personalityTags`（`sex` 与三个状态位剔除） |
-| admin / owner | 上述 + `sex location isNeutered isAdopted isInCatStar` |
+| 普通用户 `submitCat` | `name campus birthYear birthMonth intro personalityTags sex breed isNeutered isAdopted isMissing isInCatStar` + `relations`（`location` 仍剔除） |
+| 普通用户 `updateCat` | `name campus birthYear birthMonth intro personalityTags breed`（`sex`、状态位、`relations` 剔除） |
+| admin / owner | 上述 + `sex location isNeutered isAdopted isMissing isInCatStar` + `relations` |
 
-`likeTotal` `status` `photos` `coverPhotoId` `deleted` `submittedBy` **永远不接受客户端传入**。
+`likeTotal` `favoriteTotal` `status` `photos` `coverPhotoId` `deleted` `submittedBy` **永远不接受客户端传入**。关系不通过 `pickWritable`，在 `submitCat`/`updateCat` 单独校验后写 `cat_relations`；普通用户 `pendingEdit` 不接受关系。
 
 ### 4.6 图片与删除语义
 
@@ -358,6 +360,10 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
 | `photos` | `Photo[]` | 见 5.3 |
 | `coverPhotoId` | string \| null | 管理员指定；空则取最早 approved |
 | `isNeutered` / `isAdopted` / `isInCatStar` | boolean | 三个独立布尔 |
+| `isMissing` | boolean | 失踪（灰色标签）；与 `isInCatStar` 互斥 |
+| `breed` | string \| null | 品种 key（见 v2 PRD §3.1）；`null` = 未知，不展示 |
+| `favoriteTotal` | number | 收藏数冗余计数，排序/展示用 |
+| `adoptedAt` / `neuteredAt` / `missingAt` / `catStarAt` | number \| null | 状态变更时间，看板「本月」用；取消状态时清空 |
 | `sex` | `'male' \| 'female' \| null` | ♂ / ♀ 图标；`null` = 未识别，不显示 |
 | `personalityTags` | string[] | **枚举 key**（`gentle` 等），按语言映射显示 |
 | `location` | string | **仅 admin/owner 可写、可读** |
@@ -388,6 +394,28 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
 | `userId` / `catId` | string | |
 | `count` | number | ≥0，减不到负数 |
 
+### 5.4.1 `cat_favorites`
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `_id` | string | **`${userId}_${catId}`** 复合主键，天然去重 |
+| `userId` / `catId` | string | |
+| `createdAt` | number | |
+
+收藏是布尔关系，一人一猫一条；`cats.favoriteTotal` 冗余计数（原子 inc + 负数兜底）。
+
+### 5.4.2 `cat_relations`
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `_id` | string | **`${aId}_${bId}`**，`aId < bId` |
+| `aId` / `bId` | string | 两端猫 id（字典序） |
+| `type` | string | `bId` 相对 `aId` 的关系 key：`friend/mother/father/son/daughter/child` |
+| `createdBy` | string | userId |
+| `createdAt` / `updatedAt` | number | |
+
+只存一份规范关系，读详情时按视角推导另一端；一对猫最多一条，编辑覆盖。
+
 ### 5.5 `comments`
 
 | 字段 | 类型 | 说明 |
@@ -416,10 +444,12 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
 `cats`: `campus+status+deleted` / `isInCatStar+status+deleted` / `likeTotal`(desc) / `createdAt`(desc) / `submittedBy`
 `comments`: `catId+deleted+createdAt`
 `cat_likes`: `catId`
+`cat_favorites`: `userId+createdAt` / `catId`
+`cat_relations`: `aId` / `bId`
 
 ### 5.8 集合权限
 
-五个集合**全部**设为「所有用户不可读写」。云函数以管理员身份读写，不受该规则限制。这样即使有人拿到 envId 反编译，也读不到 `location`。
+七个集合（`users` `cats` `cat_likes` `cat_favorites` `cat_relations` `comments` `config`）**全部**设为「所有用户不可读写」。云函数以管理员身份读写，不受该规则限制。这样即使有人拿到 envId 反编译，也读不到 `location`。
 
 ---
 
@@ -482,6 +512,16 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
 ---
 
 ## 8. 变更记录
+
+**v1.8（2026-11-18，owner 需求）** 新增 v2 功能（详见 `2026-11-18-bupt-cat-v2-prd.md`）：
+
+1. `cats` 增加 `breed`（40 项品种，未知为 null）、`isMissing`、`favoriteTotal`、`adoptedAt/neuteredAt/missingAt/catStarAt`；`isMissing` 与 `isInCatStar` 互斥。
+2. 新增 `cat_favorites`、`cat_relations` 两个集合；收藏数冗余到 `cats.favoriteTotal`；关系只存规范关系、读时双向推导（父母/孩子按性别自动映射）。
+3. 新增 action：`favorite` `unfavorite` `listFavorites` `listCatOptions` `getStats` `getAiSnapshot` `ensureCollections`。
+4. 列表页新增性别/品种/绝育/领养筛选；用户管理新增昵称/用户名/微信号搜索 + 角色筛选。
+5. 底部 tabBar 改为 首页 / 数据 / 我的；新增数据看板与「我的收藏」页。
+6. 新增只读脱敏 `getAiSnapshot` 供后续 AI 取数；`aiAsk` 仍为占位。
+7. 种子数据补品种、失踪、时间戳与示例关系；部署后需 owner 初始化两个新集合，权限仍为「所有用户不可读写」。
 
 **v1.7 修订（2026-11-17，owner 决定）** 本期不提供「普通用户编辑已通过档案」的前端入口：详情页「编辑档案」仅管理员可见；服务端恢复为只有提交者可以通过接口提交待审编辑（与 v1.6 及之前实现一致）。§2.2 矩阵中「编辑猫信息 / 普通用户 ✅ → 待审」本期不交付前端入口。
 

@@ -14,25 +14,37 @@
 
     <view class="row-meta">
       <text class="meta">{{cat.birthLabel}}</text>
-      <view class="like-pill">
-        <view
-          class="like-seg like-up {{cat.myLikeCount > 0 ? 'is-liked' : ''}}"
-          data-id="{{cat._id}}"
-          catchtap="onLikeTap"
-        >
+      <view class="meta-actions">
+        <view class="like-pill">
+          <view
+            class="like-seg like-up {{cat.myLikeCount > 0 ? 'is-liked' : ''}}"
+            data-id="{{cat._id}}"
+            catchtap="onLikeTap"
+          >
+            <image
+              class="like-ico"
+              src="{{cat.myLikeCount > 0 ? '/images/like-heart-active.png' : '/images/like-heart.png'}}"
+              mode="aspectFit"
+            />
+          </view>
+          <view class="like-num">{{cat.likeTotal}}</view>
+          <view
+            class="like-seg like-down {{cat.myLikeCount > 0 ? '' : 'seg-disabled'}}"
+            data-id="{{cat._id}}"
+            catchtap="onUnlikeTap"
+          >
+            <image class="like-ico" src="/images/unlike-heart.png" mode="aspectFit" />
+          </view>
+        </view>
+
+        <!-- 收藏星在点赞右侧，同时显示收藏数（PRD §3.7） -->
+        <view class="fav-pill {{cat.myFavorited ? 'is-fav' : ''}}" catchtap="onFavoriteTap">
           <image
-            class="like-ico"
-            src="{{cat.myLikeCount > 0 ? '/images/like-heart-active.png' : '/images/like-heart.png'}}"
+            class="fav-ico"
+            src="{{cat.myFavorited ? '/images/favorite-star-active.png' : '/images/favorite-star.png'}}"
             mode="aspectFit"
           />
-        </view>
-        <view class="like-num">{{cat.likeTotal}}</view>
-        <view
-          class="like-seg like-down {{cat.myLikeCount > 0 ? '' : 'seg-disabled'}}"
-          data-id="{{cat._id}}"
-          catchtap="onUnlikeTap"
-        >
-          <image class="like-ico" src="/images/unlike-heart.png" mode="aspectFit" />
+          <text class="fav-num">{{cat.favoriteTotal}}</text>
         </view>
       </view>
     </view>
@@ -40,11 +52,15 @@
     <view class="row-tags">
       <text class="tag" wx:if="{{cat.isNeutered}}">{{labels.neutered}}</text>
       <text class="tag tag-muted" wx:else>{{labels.notNeutered}}</text>
-      <block wx:if="{{!cat.isInCatStar}}">
-        <text class="tag tag-adopt" wx:if="{{cat.isAdopted}}">{{labels.adopted}}</text>
-        <text class="tag tag-muted" wx:else>{{labels.notAdopted}}</text>
-      </block>
+      <!-- 领养标签对喵星猫也显示（PRD §3.3） -->
+      <text class="tag tag-adopt" wx:if="{{cat.isAdopted}}">{{labels.adopted}}</text>
+      <text class="tag tag-muted" wx:else>{{labels.notAdopted}}</text>
+      <!-- 失踪：灰色标签，false 时完全不显示 -->
+      <text class="tag tag-missing" wx:if="{{cat.isMissing}}">{{labels.missing}}</text>
     </view>
+
+    <!-- 品种：在标签行下面，灰色小字；未知（null）不显示 -->
+    <view class="row-breed" wx:if="{{cat.breedLabel}}">{{cat.breedLabel}}</view>
 
     <view class="row-tags" wx:if="{{cat.tagLabels.length}}">
       <text class="tag tag-personal" wx:for="{{cat.tagLabels}}" wx:key="*this">{{item}}</text>

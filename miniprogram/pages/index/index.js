@@ -2,21 +2,27 @@ const { t } = require('../../utils/i18n');
 const { callApi, getToken, setToken } = require('../../utils/api');
 const { updateTabBar } = require('../../utils/tabbar');
 const { keyForError } = require('../../utils/errors');
-const { PLACEHOLDER, resolveCoverFileId, resolveTempUrls, displayNickname } = require('../../utils/cats');
+const { PLACEHOLDER, resolveCoverFileId, resolveTempUrls, displayNickname, cardLabels, decorateCards } = require('../../utils/cats');
 const { tagLabel } = require('../../utils/tags');
+const { filterGroups: breedFilterGroups } = require('../../utils/breeds');
+const filterUtil = require('../../utils/filter');
 
 const TABS = ['xitucheng', 'shahe', 'memorial'];
 const TAB_KEYS = { xitucheng: 'tab.xitucheng', shahe: 'tab.shahe', memorial: 'tab.memorial' };
 
+// 性别 / 绝育 / 领养三个固定组的筛选选项（品种组由 utils/breeds.js 生成）
+const SEX_FILTERS = [
+  { value: 'male', labelKey: 'filter.male' },
+  { value: 'female', labelKey: 'filter.female' },
+  { value: 'unknown', labelKey: 'filter.sexUnknown' },
+];
+const BOOL_FILTERS = [
+  { value: 'yes', labelKey: 'filter.yes' },
+  { value: 'no', labelKey: 'filter.no' },
+];
+
 function buildLabels() {
-  return {
-    inCatStar: t('cat.inCatStar'),
-    neutered: t('cat.neutered'),
-    notNeutered: t('cat.notNeutered'),
-    adopted: t('cat.adopted'),
-    notAdopted: t('cat.notAdopted'),
-    like: t('cat.likes', { n: 0 }),
-  };
+  return cardLabels();
 }
 
 function buildText() {
@@ -26,27 +32,60 @@ function buildText() {
     tabs: TABS.map((tab) => t(TAB_KEYS[tab])),
     sorts: { newest: t('list.sort.newest'), likes: t('list.sort.likes') },
     addCat: t('btn.addCat'),
+    filter: t('filter.title'),
+    reset: t('filter.reset'),
+    done: t('filter.done'),
+    loading: t('common.loading'),
   };
 }
 
-// 卡片派生文案在这里统一生成：切换语言时重新跑一遍即可
-function decorate(cats, urlMap) {
-  return (cats || []).map((cat) => {
-    const coverFileId = resolveCoverFileId(cat);
-    const coverPhoto = (cat.photos || []).filter((p) => p && p.fileId === coverFileId)[0] || null;
-    return {
-      ...cat,
-      coverUrl: (coverFileId && urlMap[coverFileId]) || PLACEHOLDER,
-      uploaderNickname: displayNickname(
-        coverPhoto && coverPhoto.uploaderNickname ? coverPhoto.uploaderNickname : null
-      ),
-      birthLabel:
-        cat.birthYear && cat.birthMonth ? t('cat.birth', { y: cat.birthYear, m: cat.birthMonth }) : '',
-      likeTotal: cat.likeTotal || 0,
-      myLikeCount: cat.myLikeCount || 0,
-      tagLabels: (cat.personalityTags || []).map((key) => tagLabel(key)),
-    };
-  });
+// 筛选面板：4 组 chips，品种组按大类分组（40 项含「未知」）
+function buildFilterGroups(filters) {
+  const active = filters || filterUtil.emptyFilters();
+  const on = (group, value) => (active[group] || []).indexOf(value) >= 0;
+  return [
+    {
+      key: 'sex',
+      title: t('filter.sex'),
+      options: SEX_FILTERS.map((item) => ({
+        value: item.value,
+        label: t(item.labelKey),
+        active: on('sex', item.value),
+      })),
+    },
+    {
+      key: 'breed',
+      title: t('filter.breed'),
+      breedGroups: breedFilterGroups().map((group) => ({
+        key: group.key,
+        label: group.label,
+        options: group.options.map((option) => {
+          // 未知品种存 null，WXML 不能传 null → 用 sentinel
+          const value = option.value || filterUtil.UNKNOWN_BREED;
+          return { value, label: option.label, active: on('breed', value) };
+        }),
+      })),
+      options: [],
+    },
+    {
+      key: 'neutered',
+      title: t('filter.neutered'),
+      options: BOOL_FILTERS.map((item) => ({
+        value: item.value,
+        label: t(item.labelKey),
+        active: on('neutered', item.value),
+      })),
+    },
+    {
+      key: 'adopted',
+      title: t('filter.adopted'),
+      options: BOOL_FILTERS.map((item) => ({
+        value: item.value,
+        label: t(item.labelKey),
+        active: on('adopted', item.value),
+      })),
+    },
+  ];
 }
 
 Page({
@@ -62,6 +101,11 @@ Page({
     cats: [],
     loading: false,
     emptyText: '',
+    // 筛选（F30）：组内 OR、组间 AND，与搜索/校区 tab/排序叠加
+    filters: filterUtil.emptyFilters(),
+    filterGroups: [],
+    filterVisible: false,
+    filterBadge: 0,
   },
 
   onLoad() {
@@ -105,9 +149,14 @@ Page({
   },
 
   refreshLang() {
-    this.setData({ txt: buildText(), labels: buildLabels() });
+    this.setData({
+      txt: buildText(),
+      labels: buildLabels(),
+      filterGroups: buildFilterGroups(this.data.filters),
+      filterBadge: filterUtil.selectedCount(this.data.filters),
+    });
     if (this.data.rawCats && this.data.rawCats.length) {
-      this.allCats = decorate(this.data.rawCats, this.data.urlMap);
+      this.allCats = decorateCards(this.data.rawCats, this.data.urlMap);
       this.applyFilter();
     }
     const nav = this.selectComponent('#nav');
@@ -129,7 +178,7 @@ Page({
       const urlMap = await resolveTempUrls(fileIds);
       if (seq !== this.loadSeq) return;
       this.setData({ rawCats: cats || [], urlMap, loading: false });
-      this.allCats = decorate(cats || [], urlMap);
+      this.allCats = decorateCards(cats || [], urlMap);
       this.applyFilter();
     } catch (e) {
       if (seq !== this.loadSeq) return; // 过期请求的失败不要再 toast
@@ -141,12 +190,15 @@ Page({
   // 过滤永远基于「全量已渲染列表」this.allCats，不能拿上一次过滤结果再过滤：
   // 否则删掉搜索词后列表恢复不回来（曾出现「删空后只剩最后一次命中的猫」）。
   applyFilter() {
-    const { search, activeTab } = this.data;
-    const source = this.allCats || decorate(this.data.rawCats || [], this.data.urlMap);
+    const { search, activeTab, filters } = this.data;
+    const source = this.allCats || decorateCards(this.data.rawCats || [], this.data.urlMap);
     const q = (search || '').trim();
-    const list = q ? source.filter((cat) => (cat.name || '').indexOf(q) >= 0) : source.slice();
-    let emptyText = activeTab === 'memorial' ? t('list.memorialEmpty') : t('list.empty');
-    if (q) emptyText = t('list.emptySearch', { q });
+    let list = q ? source.filter((cat) => (cat.name || '').indexOf(q) >= 0) : source.slice();
+    list = filterUtil.applyFilters(list, filters);
+    let emptyText;
+    if (filterUtil.selectedCount(filters) > 0) emptyText = t('filter.empty');
+    else if (q) emptyText = t('list.emptySearch', { q });
+    else emptyText = activeTab === 'memorial' ? t('list.memorialEmpty') : t('list.empty');
     this.setData({ cats: list, emptyText });
   },
 
@@ -168,6 +220,42 @@ Page({
   onSearch(e) {
     this.setData({ search: e.detail.value });
     this.applyFilter();
+  },
+
+  // ---- 筛选面板（F30）----
+  openFilter() {
+    this.setData({ filterVisible: true });
+  },
+
+  closeFilter() {
+    this.setData({ filterVisible: false });
+  },
+
+  onFilterToggle(e) {
+    const group = e.currentTarget.dataset.group;
+    const value = e.currentTarget.dataset.value;
+    if (!group || value === undefined || value === null) return;
+    const filters = filterUtil.toggle(this.data.filters, group, value);
+    this.setData({
+      filters,
+      filterGroups: buildFilterGroups(filters),
+      filterBadge: filterUtil.selectedCount(filters),
+    });
+    this.applyFilter();
+  },
+
+  onFilterReset() {
+    const filters = filterUtil.emptyFilters();
+    this.setData({
+      filters,
+      filterGroups: buildFilterGroups(filters),
+      filterBadge: 0,
+    });
+    this.applyFilter();
+  },
+
+  onFilterDone() {
+    this.closeFilter();
   },
 
   // 点赞 / 取消赞（列表页也能操作）：后端并发控制 + 个人计数上限，前端只同步结果
@@ -206,6 +294,49 @@ Page({
     this.setData({ rawCats: patch(this.data.rawCats || []), cats: patch(this.data.cats || []) });
   },
 
+  // 收藏 / 取消收藏（F39）：未登录跳登录；以服务端返回为准，连点只应用最后一次
+  onCardFavorite(e) {
+    this.changeFavorite(e.detail && e.detail.id, 'favorite');
+  },
+
+  onCardUnfavorite(e) {
+    this.changeFavorite(e.detail && e.detail.id, 'unfavorite');
+  },
+
+  async changeFavorite(catId, action) {
+    if (!catId) return;
+    if (!getToken()) {
+      wx.showToast({ title: t('fav.loginRequired'), icon: 'none' });
+      wx.navigateTo({ url: '/pages/login/index' });
+      return;
+    }
+    this.favSeqByCat = this.favSeqByCat || {};
+    const seq = (this.favSeqByCat[catId] || 0) + 1;
+    this.favSeqByCat[catId] = seq;
+    try {
+      const res = await callApi(action, { catId });
+      if (seq !== this.favSeqByCat[catId]) return;
+      this.applyFavoriteResult(catId, action === 'favorite', res && res.favoriteTotal);
+    } catch (e) {
+      wx.showToast({ title: t(keyForError(e)), icon: 'none' });
+    }
+  },
+
+  applyFavoriteResult(catId, myFavorited, favoriteTotal) {
+    const patch = (list) =>
+      (list || []).map((cat) =>
+        cat._id === catId
+          ? Object.assign({}, cat, {
+              myFavorited,
+              favoriteTotal:
+                typeof favoriteTotal === 'number' ? favoriteTotal : cat.favoriteTotal || 0,
+            })
+          : cat
+      );
+    this.allCats = patch(this.allCats || []);
+    this.setData({ rawCats: patch(this.data.rawCats || []), cats: patch(this.data.cats || []) });
+  },
+
   onCardSelect(e) {
     const id = e.detail && e.detail.id;
     if (!id) return;
@@ -220,7 +351,7 @@ Page({
     }
     wx.navigateTo({ url: '/pages/submit/index' });
   },
-  // 下拉刷新：重新拉当前 tab 的列表（保留搜索词与排序）
+  // 下拉刷新：重新拉当前 tab 的列表（保留搜索词、排序与筛选）
   async onPullDownRefresh() {
     try {
       await this.loadCats();

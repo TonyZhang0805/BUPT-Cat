@@ -1,8 +1,13 @@
 'use strict';
 
 const { ApiError } = require('./respond');
+const { ensureCollection } = require('./db-util');
 
-const COLLECTIONS = ['users', 'cats', 'cat_likes', 'comments', 'config'];
+// 全部集合。v2 新增 cat_favorites（收藏）与 cat_relations（猫际关系）。
+const COLLECTIONS = ['users', 'cats', 'cat_likes', 'comments', 'config', 'cat_favorites', 'cat_relations'];
+
+// v2 新增集合（owner 在「用户管理 → 配置」点「初始化新集合」时创建）
+const V2_COLLECTIONS = ['cat_favorites', 'cat_relations'];
 
 const DEFAULT_CONFIG = {
   ownerClaimed: false,
@@ -71,4 +76,28 @@ async function initCollections(db) {
   return { created, existed };
 }
 
-module.exports = { COLLECTIONS, DEFAULT_CONFIG, getConfig, initCollections, readConfigDoc, readConfigStrict, isMissingDocError };
+// v2：owner-only 幂等初始化集合（PRD §5.1 ensureCollections）。
+// 只处理 v2 新增集合：老集合一定已存在，重复 createCollection 只会制造无谓错误。
+// 忽略「已存在」错误；其它错误向上抛（不能把权限/网络错误静默吞掉）。
+async function ensureCollections(db) {
+  const created = [];
+  const existed = [];
+  for (const name of V2_COLLECTIONS) {
+    // ensureCollection 返回 true=本次新建，false=已存在/环境不支持
+    const isNew = await ensureCollection(db, name);
+    (isNew ? created : existed).push(name);
+  }
+  return { created, existed };
+}
+
+module.exports = {
+  COLLECTIONS,
+  V2_COLLECTIONS,
+  DEFAULT_CONFIG,
+  getConfig,
+  initCollections,
+  ensureCollections,
+  readConfigDoc,
+  readConfigStrict,
+  isMissingDocError,
+};

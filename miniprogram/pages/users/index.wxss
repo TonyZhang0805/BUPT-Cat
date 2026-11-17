@@ -125,3 +125,37 @@
 .wechat-id {
   word-break: break-all;
 }
+
+/* ---------- v2：用户搜索 + 角色筛选 ---------- */
+.user-tools {
+  margin-bottom: 20rpx;
+}
+
+.user-search {
+  height: 76rpx;
+  padding: 0 24rpx;
+  box-sizing: border-box;
+  font-size: 26rpx;
+  background: var(--color-surface, #ffffff);
+  border-radius: 16rpx;
+}
+
+.role-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 16rpx;
+}
+
+.role-chip {
+  padding: 10rpx 24rpx;
+  font-size: 24rpx;
+  color: var(--color-text-muted, #6f7773);
+  background: var(--color-surface, #ffffff);
+  border-radius: 999rpx;
+}
+
+.role-chip-active {
+  color: #ffffff;
+  background: var(--color-primary, #2f6b4f);
+}

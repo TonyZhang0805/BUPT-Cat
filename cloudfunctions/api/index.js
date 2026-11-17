@@ -16,6 +16,10 @@ const seedHandlers = require('./handlers/seed');
 const catsAdmin = require('./handlers/cats-admin');
 const admin = require('./handlers/admin');
 const photos = require('./handlers/photos');
+const favorites = require('./handlers/favorites');
+const stats = require('./handlers/stats');
+const ai = require('./handlers/ai');
+const maintenance = require('./handlers/maintenance');
 const { ApiError } = require('./lib/respond');
 
 // auth: true = 必须登录；'optional' = 带 token 就解析用户（用于字段裁剪）；false = 不解析
@@ -39,6 +43,17 @@ const ACTIONS = {
   getCat: { auth: 'optional', run: cats.getCat },
   like: { auth: true, run: cats.like },
   unlike: { auth: true, run: cats.unlike },
+  listCatOptions: { auth: 'optional', run: cats.listCatOptions },
+  favorite: { auth: true, run: favorites.favorite },
+  unfavorite: { auth: true, run: favorites.unfavorite },
+  listFavorites: { auth: true, run: favorites.listFavorites },
+
+  // v2 数据看板 / AI 快照：公开只读（看板无需登录，PRD §3.6）
+  getStats: { auth: false, run: stats.getStats },
+  getAiSnapshot: { auth: false, run: ai.getAiSnapshot },
+
+  // owner 维护：幂等创建缺失集合（PRD §5.1 / §7）
+  ensureCollections: { auth: true, run: maintenance.ensureCollections },
 
   listComments: { auth: 'optional', run: comments.listComments },
   addComment: { auth: true, run: comments.addComment },

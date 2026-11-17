@@ -1,0 +1,43 @@
+<view class="page">
+  <nav-bar id="nav" title-key="fav.title" show-back="{{true}}"></nav-bar>
+
+  <block wx:if="{{loginRequired}}">
+    <view class="empty">
+      <view class="empty-title">{{txt.loginRequired}}</view>
+      <view class="login-btn" bindtap="goLogin">{{txt.login}}</view>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view class="summary">{{totalLabel}}</view>
+
+    <view class="campus-tabs">
+      <view
+        wx:for="{{tabs}}"
+        wx:key="*this"
+        wx:for-item="tab"
+        class="campus-tab {{activeCampus === tab ? 'campus-tab-active' : ''}}"
+        data-campus="{{tab}}"
+        bindtap="onCampusTap"
+      >{{txt.tabs[index]}}</view>
+    </view>
+
+    <view class="list">
+      <cat-card
+        wx:for="{{cats}}"
+        wx:key="_id"
+        cat="{{item}}"
+        cover-url="{{item.coverUrl}}"
+        labels="{{labels}}"
+        bind:select="onCardSelect"
+        bind:like="onCardLike"
+        bind:unlike="onCardUnlike"
+        bind:favorite="onCardFavorite"
+        bind:unfavorite="onCardUnfavorite"
+      ></cat-card>
+    </view>
+
+    <view class="empty" wx:if="{{!loading && !cats.length}}">{{txt.empty}}</view>
+    <view class="loading" wx:if="{{loading}}">{{txt.loading}}</view>
+  </block>
+</view>

@@ -60,17 +60,20 @@ test('getConfig：已有文档时只返回公开开关（不带 ownerOpenid）',
   assert.equal('ownerOpenid' in cfg, false);
 });
 
-test('initCollections：建出 5 个集合', async () => {
+test('initCollections：建出全部集合（含 v2 新集合）', async () => {
   const db = fakeDb();
   const out = await initCollections(db);
   assert.deepEqual(out.created.sort(), [...COLLECTIONS].sort());
   for (const name of COLLECTIONS) assert.equal(db.collections.has(name), true);
+  // v2 新增集合必须在 COLLECTIONS 里，部署后 ensureCollections 才能建出来
+  assert.ok(COLLECTIONS.includes('cat_favorites'));
+  assert.ok(COLLECTIONS.includes('cat_relations'));
 });
 
 test('initCollections：已存在的集合跳过而不报错（幂等）', async () => {
   const db = fakeDb({ existing: ['users', 'cats'] });
   const out = await initCollections(db);
-  assert.deepEqual(out.created.sort(), ['cat_likes', 'comments', 'config']);
+  assert.deepEqual(out.created.sort(), ['cat_favorites', 'cat_likes', 'cat_relations', 'comments', 'config']);
   assert.deepEqual(out.existed.sort(), ['cats', 'users']);
 });
 
