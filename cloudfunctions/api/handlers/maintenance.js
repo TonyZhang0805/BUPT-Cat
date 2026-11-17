@@ -7,6 +7,7 @@ const { ApiError } = require('../lib/respond');
 const { isOwner } = require('../lib/auth');
 const { ensureCollections: createMissingCollections } = require('../lib/bootstrap');
 const { currentMonth, isValidMonth } = require('../lib/photo-month');
+const { mutateCat } = require('../lib/cat-store');
 
 const CATS = 'cats';
 const PAGE_SIZE = 100;
@@ -35,19 +36,21 @@ async function backfillPhotoMonths({ db, user }) {
       .get();
     const rows = (res && res.data) || [];
     for (const cat of rows) {
-      const photos = Array.isArray(cat.photos) ? cat.photos : [];
-      if (!photos.length) continue;
-      let changed = false;
-      const next = photos.map((photo) => {
-        if (!photo || isValidMonth(photo.takenMonth)) return photo;
-        changed = true;
-        updatedPhotos += 1;
-        return { ...photo, takenMonth: month };
+      // 迁移也会整段写 photos，走乐观锁：迁移期间用户上传/审核照片不会被覆盖丢失
+      const out = await mutateCat(db, cat._id, (fresh) => {
+        const photos = Array.isArray(fresh.photos) ? fresh.photos : [];
+        if (!photos.length) return null;
+        let changed = 0;
+        const next = photos.map((photo) => {
+          if (!photo || isValidMonth(photo.takenMonth)) return photo;
+          changed += 1;
+          return { ...photo, takenMonth: month };
+        });
+        if (!changed) return null;
+        return { data: { photos: next }, result: { changed } };
       });
-      if (!changed) continue;
-      await db.collection(CATS).doc(cat._id).update({
-        data: { photos: next, updatedAt: Date.now() },
-      });
+      if (!out.ok || !out.changed) continue;
+      updatedPhotos += out.result.changed;
       updatedCats += 1;
     }
     if (rows.length < PAGE_SIZE) break;

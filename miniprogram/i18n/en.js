@@ -442,6 +442,7 @@ module.exports = {
   'err.MUTED': 'You are muted',
   'err.VALIDATION': 'Invalid input',
   'err.CONFLICT': 'Conflict, please refresh',
+  'err.common.busy': 'Too many concurrent changes, please retry',
   'err.AI_NOT_CONFIGURED': 'AI is not available yet',
   'err.unknownAction': 'Unknown action',
   'err.unauthorized': 'Session expired, please log in again',

@@ -24,6 +24,17 @@ function coverFileId(photos, coverPhotoId) {
   return (photo && photo.fileId) || null;
 }
 
+// 写库侧的封面回退：当前封面已失效时，回退到数组里第一张 approved 照片（没有就 null）。
+// 审核 / 删除照片后写回时用它，避免把 coverPhotoId 留成指向已不存在照片的悬空值。
+function nextCover(photos, coverPhotoId) {
+  const list = Array.isArray(photos) ? photos : [];
+  const coverOk =
+    coverPhotoId && list.some((p) => p && p.photoId === coverPhotoId && p.status === 'approved');
+  if (coverOk) return coverPhotoId;
+  const first = list.filter((p) => p && p.status === 'approved')[0];
+  return first ? first.photoId : null;
+}
+
 // tab → 查询条件
 function tabFilter(tab) {
   // 纪念墙单独一个 tab；校区 tab 包含该校区所有猫（含已回喵星的）
@@ -48,4 +59,4 @@ function sortCats(cats, sort) {
   return list;
 }
 
-module.exports = { resolveCover, coverFileId, tabFilter, normalizeSort, sortCats, approvedPhotos };
+module.exports = { resolveCover, coverFileId, nextCover, tabFilter, normalizeSort, sortCats, approvedPhotos };
