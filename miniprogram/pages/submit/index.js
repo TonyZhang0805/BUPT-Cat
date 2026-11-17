@@ -11,7 +11,7 @@ for (let y = 2026; y >= 2010; y -= 1) YEARS.push(y);
 const MONTHS = [null];
 for (let m = 1; m <= 12; m += 1) MONTHS.push(m);
 
-function buildText() {
+function buildText(isAdmin) {
   return {
     title: t('submit.title'),
     name: t('form.name'),
@@ -28,7 +28,8 @@ function buildText() {
     adopted: t('form.adopted'),
     inCatStar: t('form.inCatStar'),
     submit: t('btn.submit'),
-    hint: t('submit.photoHint'),
+    // 管理员提交直接生效，文案不能再说「等待审核」
+    hint: isAdmin ? t('submit.hintAdmin') : t('submit.photoHint'),
     sexHint: t('form.sexHint'),
     photoTitle: t('submit.photoTitle'),
     photoHintOne: t('submit.photoHintOne'),
@@ -118,7 +119,7 @@ Page({
   refreshLang() {
     this.setData({
       titleKey: this.editId ? 'submit.editTitle' : 'submit.title',
-      txt: buildText(),
+      txt: buildText(this.data.isAdmin),
       campusLabels: [t('submit.campusXitucheng'), t('submit.campusShahe')],
       sexLabels: [t('cat.sex.unknown'), t('cat.sex.male'), t('cat.sex.female')],
       yearLabels: YEARS.map((year) => (year === null ? t('form.birthUnknown') : String(year))),
@@ -234,13 +235,19 @@ Page({
       if (this.editId) {
         await callApi('updateCat', { id: this.editId, fields: payload });
         this.setData({ busy: false });
-        wx.showToast({ title: t('form.submitSuccess'), icon: 'success' });
+        wx.showToast({
+          title: this.data.isAdmin ? t('submit.successAdmin') : t('form.submitSuccess'),
+          icon: 'success',
+        });
         setTimeout(() => wx.navigateBack(), 800);
         return;
       }
       await callApi('submitCat', payload);
       this.setData({ busy: false });
-      wx.showToast({ title: t('form.submitSuccess'), icon: 'success' });
+      wx.showToast({
+        title: this.data.isAdmin ? t('submit.successAdmin') : t('form.submitSuccess'),
+        icon: 'success',
+      });
       setTimeout(() => wx.navigateBack(), 800);
     } catch (e) {
       this.setData({ busy: false });

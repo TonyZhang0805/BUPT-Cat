@@ -237,6 +237,8 @@ module.exports = {
   'review.alreadyHandled': '该条已被其他审核员处理，请刷新列表',
   'review.photoHint': '通过后会展示在猫咪详情页',
   'submit.title': '添加猫咪',
+  'submit.hintAdmin': '管理员提交后直接生效，立即展示在列表里',
+  'submit.successAdmin': '已保存并生效',
   'submit.photoHint': '提交后由管理员审核，通过后展示在列表里',
   'submit.campusXitucheng': '西土城',
   'submit.campusShahe': '沙河',
