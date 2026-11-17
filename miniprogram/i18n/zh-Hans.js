@@ -427,6 +427,8 @@ module.exports = {
   'filter.breed': '品种',
   'filter.neutered': '绝育',
   'filter.adopted': '领养',
+  'filter.missing': '失踪',
+  'filter.catStar': '返回喵星',
   'filter.male': '公',
   'filter.female': '母',
   'filter.sexUnknown': '未识别',

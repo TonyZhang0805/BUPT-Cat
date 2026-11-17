@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { resolveCover, tabFilter, sortCats } = require('../lib/cats-util');
+const { resolveCover, tabFilter, normalizeSort, sortCats } = require('../lib/cats-util');
 
 const photos = [
   { photoId: 'p2', status: 'approved', createdAt: 200 },
@@ -50,4 +50,11 @@ test('sortCats：未知排序回退到 newest，且不改动入参数组', () =>
   const input = [c1, c2];
   assert.deepEqual(sortCats(input, 'weird').map((c) => c.createdAt), [300, 100]);
   assert.deepEqual(input, [c1, c2]);
+});
+
+test('normalizeSort：newest 保留，未传 / likes / 非法值都归一为 likes', () => {
+  assert.equal(normalizeSort('newest'), 'newest');
+  assert.equal(normalizeSort('likes'), 'likes');
+  assert.equal(normalizeSort(undefined), 'likes');
+  assert.equal(normalizeSort('hot'), 'likes');
 });

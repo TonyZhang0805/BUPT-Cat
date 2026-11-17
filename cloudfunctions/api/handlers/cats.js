@@ -2,7 +2,7 @@
 
 const { ApiError } = require('../lib/respond');
 const { projectCat } = require('../lib/project');
-const { resolveCover, coverFileId, tabFilter, sortCats } = require('../lib/cats-util');
+const { resolveCover, coverFileId, tabFilter, normalizeSort, sortCats } = require('../lib/cats-util');
 const { relationsForCat } = require('../lib/relations');
 
 const CATS = 'cats';
@@ -72,7 +72,7 @@ async function attachMyFavorites(db, userId, cats) {
 
 async function listCats({ db, user, payload }) {
   const tab = payload.tab || 'xitucheng';
-  const sort = payload.sort || 'likes';
+  const sort = normalizeSort(payload.sort);
   const where = { ...tabFilter(tab), status: 'approved', deleted: false };
 
   const res = await db.collection(CATS).where(where).limit(MAX_LIMIT).get();
