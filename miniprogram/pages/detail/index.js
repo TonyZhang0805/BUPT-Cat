@@ -6,6 +6,7 @@ const { tagLabel } = require('../../utils/tags');
 const { breedLabel } = require('../../utils/breeds');
 const { relationLabel } = require('../../utils/relations');
 const { preparePhoto } = require('../../utils/image');
+const photoMonth = require('../../utils/photo-month');
 const ROLE_ADMIN = (user) => user && (user.role === 'admin' || user.role === 'owner');
 const MAX_PICK_COUNT = 9; // 微信 chooseMedia 单次最多 9 张
 
@@ -40,6 +41,9 @@ function buildText() {
     uploadSuccess: t('photo.uploadSuccess'),
     uploadFailed: t('photo.failed'),
     tooLarge: t('photo.tooLarge'),
+    takenMonth: t('photo.takenMonth'),
+    takenMonthHint: t('photo.takenMonthHint'),
+    expandAll: t('photo.expandAll'),
   };
 }
 
@@ -50,6 +54,15 @@ Page({
     cat: null,
     coverUrl: PLACEHOLDER,
     photoUrls: [],
+    // 折叠展示：超过 3 行只显示前 3 行，展开按钮跳照片墙
+    photoDisplay: [],
+    photoOverflow: false,
+    photoTotalLabel: '',
+    expandLabel: '',
+    // 上传拍摄月份：默认本月，一次上传的几张共用
+    takenMonth: '',
+    takenMonthLabel: '',
+    currentMonth: '',
     tags: [],
     sexIcon: '',
     likeTotal: 0,
@@ -63,7 +76,14 @@ Page({
   },
 
   onLoad(query) {
-    this.setData({ id: (query && query.id) || '', txt: buildText() });
+    const month = photoMonth.currentMonth();
+    this.setData({
+      id: (query && query.id) || '',
+      txt: buildText(),
+      takenMonth: month,
+      takenMonthLabel: photoMonth.monthLabel(month),
+      currentMonth: month,
+    });
     this.refreshLang();
     // 冷启动直达详情时 globalData.user 可能还没就绪，先补一次身份（否则管理员看不到编辑/删除入口）
     this.ensureUser().then(() => this.loadAll());
@@ -94,10 +114,14 @@ Page({
   },
 
   refreshLang() {
-    this.setData({ txt: buildText() });
+    this.setData({
+      txt: buildText(),
+      takenMonthLabel: photoMonth.monthLabel(this.data.takenMonth || photoMonth.currentMonth()),
+    });
     const nav = this.selectComponent('#nav');
     if (nav && nav.refreshLang) nav.refreshLang();
     if (this.data.cat) this.decorate(this.data.cat);
+    if (this.data.photoUrls && this.data.photoUrls.length) this.applyPhotoDisplay();
     if (this.rawRelations) this.setData({ relations: this.buildRelationCards() });
   },
 
@@ -163,21 +187,51 @@ Page({
       // 关系原始数据留一份：切语言时只重建 typeLabel，不用重新请求
       this.rawRelations = relations;
       this.relationUrlMap = urlMap;
+      const photoUrls = (cat.photos || []).map((p) => ({
+        photoId: p.photoId,
+        url: urlMap[p.fileId] || PLACEHOLDER,
+        isCover: !!coverPhoto && coverPhoto.photoId === p.photoId,
+        pending: p.status !== 'approved',
+      }));
       this.setData({
         loadError: '',
         coverUrl: (coverFileId && urlMap[coverFileId]) || PLACEHOLDER,
-        photoUrls: (cat.photos || []).map((p) => ({
-          photoId: p.photoId,
-          url: urlMap[p.fileId] || PLACEHOLDER,
-          isCover: !!coverPhoto && coverPhoto.photoId === p.photoId,
-          pending: p.status !== 'approved',
-        })),
+        photoUrls,
         relations: this.buildRelationCards(),
       });
+      this.applyPhotoDisplay();
       this.decorate(cat);
     } catch (e) {
       this.setData({ loadError: t(keyForError(e)) });
     }
+  },
+
+  // 照片墙折叠：超过 3 行时只渲染前 3 行，按钮进入按月分组的照片墙
+  applyPhotoDisplay() {
+    const photos = this.data.photoUrls || [];
+    const isAdmin = ROLE_ADMIN(getApp().globalData.user);
+    const folded = photoMonth.collapsePhotos(photos, isAdmin);
+    this.setData({
+      photoDisplay: folded.display,
+      photoOverflow: folded.overflow,
+      photoTotalLabel: photos.length ? t('gallery.total', { n: photos.length }) : '',
+      expandLabel: photos.length ? t('photo.expandAll', { n: photos.length }) : '',
+    });
+  },
+
+  // 上传前选拍摄月份（只到月）；一次上传的几张共用同一个值
+  onTakenMonthChange(e) {
+    const month = String((e.detail && e.detail.value) || '').slice(0, 7);
+    if (!photoMonth.isValidMonth(month)) return;
+    this.setData({
+      takenMonth: month,
+      takenMonthLabel: photoMonth.monthLabel(month),
+    });
+  },
+
+  onOpenGallery() {
+    if (!this.data.id) return;
+    wx.navigateTo({ url: `/pages/gallery/index?catId=${this.data.id}` });
   },
 
   async loadComments() {
@@ -328,8 +382,10 @@ Page({
   // 逐张「压缩 → 上传 → 登记」：串行执行，避免 9 张图并发压缩/上传把内存和弱网打爆
   async uploadPhotos(files) {
     const total = files.length;
+    const takenMonth = this.data.takenMonth || photoMonth.currentMonth();
     let ok = 0;
     let fail = 0;
+    let firstError = null;
     let pendingCount = 0; // 开启照片审核时，登记后是「待审」状态
     for (let i = 0; i < total; i += 1) {
       wx.showLoading({ title: `${i + 1}/${total}`, mask: true });
@@ -339,11 +395,17 @@ Page({
           cloudPath: `cats/${this.data.id}/${Date.now()}_${i}.jpg`,
           filePath: photo.tempFilePath,
         });
-        const res = await callApi('uploadPhoto', { catId: this.data.id, fileId: up.fileID, size: photo.size });
+        const res = await callApi('uploadPhoto', {
+          catId: this.data.id,
+          fileId: up.fileID,
+          size: photo.size,
+          takenMonth,
+        });
         if (res && res.status === 'pending') pendingCount += 1;
         ok += 1;
       } catch (err) {
         fail += 1;
+        if (!firstError) firstError = err;
         console.warn('[detail] 第 ' + (i + 1) + ' 张上传失败', err);
       }
     }
@@ -353,6 +415,9 @@ Page({
       wx.showToast({ title: t('photo.uploadPending', { n: pendingCount }), icon: 'none' });
     } else if (fail === 0) {
       wx.showToast({ title: this.data.txt.uploadSuccess, icon: 'success' });
+    } else if (ok === 0 && firstError && firstError.msgKey) {
+      // 全部失败时优先给出具体原因（如拍摄月份非法），而不是笼统的「上传失败」
+      wx.showToast({ title: t(keyForError(firstError)), icon: 'none' });
     } else {
       wx.showToast({ title: t('photo.uploadPartial', { ok, fail }), icon: 'none' });
     }

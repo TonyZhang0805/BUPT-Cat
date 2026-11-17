@@ -220,6 +220,7 @@ module.exports = {
   'submit.photoPick': '选择照片',
   'submit.photoChange': '更换照片',
   'submit.photoRemove': '移除',
+  'submit.photoMonthHint': '不选默认本月',
   'submit.photoFailed': '照片上传失败，请重试',
 
   // 审核详情
@@ -292,6 +293,18 @@ module.exports = {
   'photo.pendingBadge': '待审',
   'photo.deleteConfirm': '删除后不可恢复，确定删除这张照片？',
   'photo.failed': '上传失败，请重试',
+  'photo.takenMonth': '拍摄时间',
+  'photo.takenMonthHint': '不选默认本月；一次上传的照片共用同一拍摄时间',
+  'photo.expandAll': '展开全部 {n} 张',
+
+  // 照片墙（按月分组）
+  'gallery.title': '照片墙',
+  'gallery.total': '共 {n} 张照片',
+  'gallery.all': '全部',
+  'gallery.filterHint': '按月份筛选（可多选）',
+  'gallery.monthTitle': '{y}年{m}月',
+  'gallery.loadFailed': '照片加载失败，请重试',
+  'gallery.empty': '还没有照片',
 
   // AI（v1 仅保留接口）
   'ai.title': '问问 AI',
@@ -358,6 +371,7 @@ module.exports = {
   'err.user.notFound': '用户不存在',
   'err.photo.tooLarge': '图片过大（压缩后仍超过 5MB），请换一张或裁剪后再传',
   'err.photo.notFound': '照片不存在',
+  'err.photo.monthInvalid': '拍摄时间不合法（不能晚于本月）',
   'err.network': '网络异常，请重试',
 
   // ===== v2 新增（F26–F41）：品种 / 关系 / 失踪 / 筛选 / 看板 / 收藏 / 用户搜索 =====

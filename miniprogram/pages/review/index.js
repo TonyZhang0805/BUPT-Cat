@@ -5,6 +5,7 @@ const { resolveTempUrls, displayNickname } = require('../../utils/cats');
 const { tagLabel } = require('../../utils/tags');
 const { breedLabel } = require('../../utils/breeds');
 const { relationLabel } = require('../../utils/relations');
+const photoMonth = require('../../utils/photo-month');
 
 const CAMPUS_KEYS = { xitucheng: 'tab.xitucheng', shahe: 'tab.shahe' };
 
@@ -41,6 +42,7 @@ function buildText() {
     alreadyHandled: t('review.alreadyHandled'),
     photoHint: t('review.photoHint'),
     photoUploader: t('audit.photoUploader'),
+    takenMonth: t('photo.takenMonth'),
     relations: t('cat.relations'),
     photos: t('cat.photos'),
     noPhotos: t('cat.noPhotos'),
@@ -68,6 +70,7 @@ Page({
     relations: [],
     photoUrls: [],
     focusPhotoUrl: '',
+    focusPhotoMonth: '',
     confirmApprove: false,
     rejecting: false,
     reason: '',
@@ -151,6 +154,7 @@ Page({
       photoId: photo.photoId,
       url: urlMap[photo.fileId] || '',
       pending: photo.status !== 'approved',
+      monthLabel: photoMonth.isValidMonth(photo.takenMonth) ? photoMonth.monthLabel(photo.takenMonth) : '',
     }));
     const relations = ((this.relations || [])).map((rel) => ({
       catId: rel.catId,
@@ -173,6 +177,7 @@ Page({
       relations,
       photoUrls,
       focusPhotoUrl: (focus && focus.url) || '',
+      focusPhotoMonth: (focus && focus.monthLabel) || '',
     });
   },
 

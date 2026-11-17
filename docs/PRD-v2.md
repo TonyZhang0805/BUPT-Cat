@@ -1,9 +1,9 @@
 # BUPT 校园猫 v2 PRD / 开发计划 / 测试验收
 
-- 版本：v2.1
-- 日期：2026-11-17（v2.1 增补：收藏页纪念墙/搜索/筛选/排序、首页失踪与喵星筛选）
-- 状态：v2.0 已完成并合入；v2.1 增补开发完成
-- 范围：品种、猫际关系、失踪标签、筛选器、用户搜索/筛选、数据看板、收藏（含纪念墙/搜索/筛选/排序）、AI 取数接口（只预留，不做 AI 问答）
+- 版本：v2.2
+- 日期：2026-11-17（v2.2 增补：照片墙三行折叠 + 按月分组筛选、照片拍摄月份）
+- 状态：v2.0/v2.1 已完成并合入；v2.2 开发完成
+- 范围：品种、猫际关系、失踪标签、筛选器、用户搜索/筛选、数据看板、收藏（含纪念墙/搜索/筛选/排序）、照片墙与拍摄月份、AI 取数接口（只预留，不做 AI 问答）
 - 基线：设计文档 v1.7；现有 203 条单测、i18n 308 key
 
 ## 1. 目标与成功标准
@@ -112,12 +112,25 @@
 - 不含 location、照片 URL、uploader、openid、token、评论等。
 - `aiAsk` 仍返回 `AI_NOT_CONFIGURED`，本次不实现真实问答。
 
+### 3.9 照片墙与拍摄月份（F49–F51）
+
+- **详情页折叠**：照片墙最多显示 **3 行**；普通用户 3 列（9 张）、管理员 2 列（管理员格子带「设为封面/删除」，6 张）。照片正好 3 行时不显示展开按钮；超过 3 行时显示「展开全部 N 张 ›」。
+- **照片墙页**（`pages/gallery/index?catId=`）：顶部显示猫名 + 「共 N 张照片」；照片按月分组，月份从**现在到过去**倒序，标题格式「2026年11月」（EN `2026-11`）；每月下面是该月照片格子，点任意照片可全屏放大、左右切换。管理员在照片墙页也能长按/点「⋯」对任意照片「设为封面/删除」，避免折叠后第 7 张以后失去管理入口。
+- **月份筛选**：页面顶部「全部 + 有照片的月份」chips，可多选；空选 = 全部；选中某几个就只显示对应月份分组。
+- **占位图排除**：照片墙只展示 `cats.photos` 里的真实照片（有 `fileId` 且临时链接可解析）；本地占位图不进入照片墙。
+- **上传拍摄月份**：详情页上传照片前可选「拍摄时间」（只选到月，picker `fields=month`）；一次上传的最多 9 张共用同一个拍摄时间。新建猫随档案上传的一张照片也可选拍摄时间；不选默认**本月**。
+- **服务端**：照片对象新增 `takenMonth: 'YYYY-MM'`；上传/提交时校验格式且不能晚于当前月，否则 `VALIDATION err.photo.monthInvalid`；缺省写当前月（UTC+8）。
+- **审核可见**：管理员在审核中心列表、审核详情（含新增单张照片审核）都能看到用户提交的拍摄月份。
+- **存量迁移**：新增 owner-only、幂等 action `backfillPhotoMonths`，把已有照片缺失的 `takenMonth` 统一补为当前月；本次已执行（16 只猫 / 45 张照片 → 2026-11）。
+
 ## 4. 数据模型
 
 ### 4.1 cats 新增
 
 ```js
 breed: null | 'lihua' | ... | 'mixed',
+// photos[] 子文档新增（PRD §3.9）
+// photo.takenMonth: 'YYYY-MM'，拍摄月份；老数据缺失时读取侧按当前月兜底
 isMissing: false,
 favoriteTotal: 0,
 adoptedAt: null | timestamp,
@@ -159,12 +172,13 @@ catStarAt: null | timestamp,
 | `getStats` | false | `{campus:'all'|'xitucheng'|'shahe'}` | 见 5.4 |
 | `getAiSnapshot` | false | `{}` | 见 5.5 |
 | `ensureCollections` | true(owner) | `{}` | `{created:[],existed:[]}` |
+| `backfillPhotoMonths` | true(owner) | `{}` | `{month:'YYYY-MM', updatedCats, updatedPhotos}`（幂等迁移） |
 
-改动：`listCats` / `getCat` 补 `breed/isMissing/favoriteTotal/myFavorited`，`getCat` 补 `relations`；`submitCat` / `updateCat` 支持品种、失踪、关系与时间戳；`approve` / `reject` / `deleteCat` / `seed` / `reset` 处理新集合清理。
+改动：`listCats` / `getCat` 补 `breed/isMissing/favoriteTotal/myFavorited`，`getCat` 补 `relations`；`submitCat` / `updateCat` 支持品种、失踪、关系与时间戳；`approve` / `reject` / `deleteCat` / `seed` / `reset` 处理新集合清理。v2.2：`uploadPhoto` 增加 `takenMonth`，`submitCat` 增加 `photoTakenMonth`，`projectPhoto` 暴露 `takenMonth`，新增 `backfillPhotoMonths`。
 
 ### 5.2 投影与可写字段
 
-- `PUBLIC_CAT_FIELDS` 增加 `breed`、`isMissing`、`favoriteTotal`。
+- `PUBLIC_CAT_FIELDS` 增加 `breed`、`isMissing`、`favoriteTotal`；`PUBLIC_PHOTO_FIELDS` 增加 `takenMonth`（普通用户/管理员/审核页都需要看）。
 - `BASE_WRITABLE` 增加 `breed`；`SUBMIT_USER_WRITABLE` 增加 `breed`、`isMissing`；`ADMIN_WRITABLE` 增加 `isMissing`。
 - 关系不通过 `pickWritable`，在 `submitCat`/`updateCat` 里单独校验与保存，普通用户 pendingEdit 不接受关系。
 - 非管理员仍拿不到 `location`、`pendingEdit`、`rejectReason`、`photos[].uploaderId`。
@@ -217,6 +231,7 @@ getStats(scope) -> {
 - **收藏**：`cat-card` 点赞右侧星 + 计数（`favoriteTotal/myFavorited`），事件 `favorite/unfavorite`；详情 `meta-row` 同样；新增 `pages/favorites`，`listFavorites` 拉数据，`onShow` 刷新；我的加入口。**v2.1**：收藏页增加纪念墙 tab 与搜索/筛选/排序，复用 `styles/list-toolbar.wxss`、`utils/filter-panel.js`、`utils/cat-list.js`，与首页视觉/逻辑一致。
 - **看板**：新增 `pages/stats`（tab 页），范围 segmented、6 个模块、进度条 inline width、性别图标、本月 5 宫格、品种网格；下拉刷新。
 - **筛选**：首页底部面板（**6 组** chips + 重置/完成），`utils/filter.js` 纯函数；筛选按钮红点。面板装配抽到 `utils/filter-panel.js`，首页/收藏页共用。
+- **照片墙（v2.2）**：详情页照片墙按 3 行折叠（`utils/photo-month.js` 的 `collapsePhotos`，管理员 2 列/用户 3 列）；新增 `pages/gallery` 按月分组、月份多选筛选、`wx.previewImage` 放大；详情/新建猫上传增加月份 picker，一次上传共用；审核页展示 `takenMonth`。
 - **用户搜索**：用户页搜索框 + 角色 chips；`utils/user-filter.js` 纯函数。
 - **样式**：`app.wxss` 增加星色/灰标签/进度条颜色变量；卡片元信息行允许 wrap。
 - **资源**：`scripts/gen-assets.py` 新增星形（空心灰/实心黄）、数据 tab 图标、未知性别图标。
@@ -238,6 +253,7 @@ getStats(scope) -> {
 3. **PR-C miniprogram**（`miniprogram/**`、`scripts/gen-assets.py`、`scripts/check-breeds.js`、CI）：tabBar/图标/工具/组件/页面/i18n/样式。
 4. **PR-D docs-final**：验收 F26–F45 + 截图、README/PROJECT-HANDOFF/final-report 更新。
 5. **PR-E v2.1**（2026-11-17）：首页筛选 +失踪/+返回喵星；收藏页纪念墙/搜索/筛选/排序；共享 `styles/list-toolbar.wxss`、`utils/filter-panel.js`、`utils/cat-list.js`；`listFavorites` 增加 `sort`；验收 F46–F48。
+6. **PR-F v2.2**（2026-11-17）：照片墙 3 行折叠 + `pages/gallery` 按月分组/筛选/放大；`Photo.takenMonth` + 上传/提交月份选择；审核可见；`backfillPhotoMonths` 存量迁移；验收 F49–F51。
 
 ### 顺序
 
@@ -247,9 +263,9 @@ PR-A 冻结契约 → PR-B 与 PR-C 并行 → 联调 → PR-D → 部署/验收
 
 ### 9.1 自动化
 
-- `cd cloudfunctions/api && node --test tests/*.test.js`：v2.0 后 350 条，v2.1 后 **362 条**全过（新增 12 条：筛选 2 + 列表查询 3 + 面板装配 3 + 排序归一化 1 + listCats 非法 sort 1 + 收藏 campus/sort 组合 1 + 收藏排序 1）。
+- `cd cloudfunctions/api && node --test tests/*.test.js`：v2.0 后 350 条，v2.1 后 362 条，v2.2 后 **378 条**全过（v2.2 新增 16 条：拍摄月份工具/上传/提交流程/迁移/客户端分组/折叠边界等）。
 - 新增单测：关系（pair/inverse/双向/校验/显示）、收藏（幂等/计数/列表/权限）、看板（口径/两套分母/月界/品种）、AI 快照、品种白名单/互斥/时间戳、投影、种子/reset、ensureCollections、客户端筛选/用户筛选纯函数。
-- `node scripts/check-i18n.js`：0 错误，zh/en 各 **436** key。
+- `node scripts/check-i18n.js`：0 错误，zh/en 各 **448** key。
 - `node scripts/check-breeds.js`：云端/客户端品种 key 完全一致，且每个 key 双语存在。
 - 全部 JS `node --check`；CI 加 check-breeds。
 - 开发者工具自动化：首页卡片、筛选、详情关系、编辑表单、看板范围、收藏页、用户搜索；截图 `docs/demo/v2-*.jpg`。
@@ -281,12 +297,15 @@ PR-A 冻结契约 → PR-B 与 PR-C 并行 → 联调 → PR-D → 部署/验收
 | F46 | 首页筛选新增「失踪」「返回喵星」两组（已/未），可与搜索、校区 tab、其它筛选叠加；收藏页面板 6 组完全一致 |
 | F47 | 收藏页新增「纪念墙」tab：只显示已收藏的喵星猫；灰卡/角标与首页一致；无数据显示「纪念墙上还没有猫咪」 |
 | F48 | 收藏页搜索、筛选、排序与首页完全一致；排序切「最新」后服务端按 `createdAt` 重排；切 tab/切语言后条件保留 |
+| F49 | 详情页照片不超过 3 行；正好 3 行无展开按钮；超过 3 行只显示 3 行 + 「展开全部 N 张」，点击进入照片墙页；占位图不进入照片墙 |
+| F50 | 照片墙顶部显示猫名/总张数；照片按月份从今到过去分组，标题「2026年11月」；点图可放大；顶部月份 chips 可多选/全部 |
+| F51 | 详情批量上传、新建猫上传均可选拍摄月份（同批共用，缺省本月）；照片落在对应月份；管理员审核能看到拍摄月份；存量照片已迁移到本月 |
 
 ### 9.3 完成定义
 
 - PR-A～D self-merge；CI 绿；单测/i18n/语法/品种一致性全过。
 - 云函数部署成功；两个集合创建；权限正确；日志无异常。
-- 自动化 + 手工 F26–F48 通过并截图。
+- 自动化 + 手工 F26–F51 通过并截图。
 - README / PROJECT-HANDOFF / acceptance / final-report 更新。
 - 体验版 1.0.5 上传并确认（上传前单独确认）。
 
@@ -300,3 +319,4 @@ PR-A 冻结契约 → PR-B 与 PR-C 并行 → 联调 → PR-D → 部署/验收
 - 体验版上传需 owner 在开发者工具确认。
 - 假设：关系目标含失踪/喵星、可跨校区；一对猫一条关系；收藏需登录；筛选客户端执行；收藏页排序支持 `likes`/`newest`（默认 likes）；未知品种不展示不统计；普通用户新建可填品种/关系/失踪。
 - v2.1 变更：首页筛选 4 → 6 组；收藏页新增纪念墙 tab、搜索、筛选、排序；`listFavorites` 增加 `sort` 入参；共享样式 `styles/list-toolbar.wxss`、筛选装配 `utils/filter-panel.js`、列表查询 `utils/cat-list.js`。
+- v2.2 变更：详情照片墙 3 行折叠；新增照片墙页按月分组/多选筛选/放大；照片增加 `takenMonth`（YYYY-MM，缺省本月、不能晚于本月）；上传/新建猫可选拍摄月份；管理员审核可见；`backfillPhotoMonths` 已把存量 16 只猫 / 45 张照片补为 2026-11；照片墙排除占位图。
