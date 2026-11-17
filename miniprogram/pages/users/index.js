@@ -1,6 +1,7 @@
 const { t } = require('../../utils/i18n');
 const { callApi } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
+const { displayNickname } = require('../../utils/cats');
 
 const ROLE_KEYS = { user: 'me.role.user', admin: 'me.role.admin', owner: 'me.role.owner' };
 
@@ -9,6 +10,7 @@ function buildText() {
     title: t('users.title'),
     role: t('me.role'),
     mute: t('users.mute'),
+    muteDays: t('users.muteDays'),
     unmute: t('users.unmute'),
     setAdmin: t('users.setAdmin'),
     removeAdmin: t('users.removeAdmin'),
@@ -52,12 +54,18 @@ Page({
   decorate() {
     const me = getApp().globalData.user || {};
     this.setData({ myId: me._id || '', isOwner: me.role === 'owner' });
-    const users = (this.data.rawUsers || []).map((u) => ({
-      ...u,
-      roleLabel: t(ROLE_KEYS[u.role] || ROLE_KEYS.user),
-      mutedLabel: u.mutedUntil && u.mutedUntil > Date.now() ? t('users.muted') : '',
-      actionable: u._id !== me._id && u.role !== 'owner',
-    }));
+    const isOwner = me.role === 'owner';
+    const users = (this.data.rawUsers || []).map((u) => {
+      // 禁言/解除禁言只对普通用户；管理员行只有创建者能操作（撤管理员/移交）
+      const canManage = u._id !== me._id && (u.role === 'user' || (u.role === 'admin' && isOwner));
+      return {
+        ...u,
+        nickname: displayNickname(u.nickname) || u.nickname,
+        roleLabel: t(ROLE_KEYS[u.role] || ROLE_KEYS.user),
+        mutedLabel: u.mutedUntil && u.mutedUntil > Date.now() ? t('users.muted') : '',
+        actionable: canManage,
+      };
+    });
     this.setData({ users });
   },
 
@@ -81,15 +89,19 @@ Page({
 
     const items = [];
     const actions = [];
-    const muted = target.mutedUntil && target.mutedUntil > Date.now();
-    items.push(muted ? this.data.txt.unmute : this.data.txt.mute);
-    actions.push(muted ? { kind: 'unmute' } : { kind: 'mute' });
+    // 禁言/解除禁言只针对普通用户；对管理员/创建者执行服务端必 403，不提供入口
+    if (target.role === 'user') {
+      const muted = target.mutedUntil && target.mutedUntil > Date.now();
+      items.push(muted ? this.data.txt.unmute : this.data.txt.mute);
+      actions.push(muted ? { kind: 'unmute' } : { kind: 'mute' });
+    }
     if (this.data.isOwner) {
       items.push(target.role === 'admin' ? this.data.txt.removeAdmin : this.data.txt.setAdmin);
       actions.push({ kind: target.role === 'admin' ? 'removeAdmin' : 'setAdmin' });
       items.push(this.data.txt.transferOwner);
       actions.push({ kind: 'transferOwner' });
     }
+    if (!items.length) return; // 无可执行操作时不弹空菜单
 
     const that = this;
     wx.showActionSheet({
@@ -131,7 +143,7 @@ Page({
       wx.showModal({
         title: this.data.txt.mute,
         editable: true,
-        placeholderText: this.data.txt.muteDays || 'days',
+        placeholderText: this.data.txt.muteDays,
         success(res) {
           if (!res.confirm) return resolve(0);
           const days = parseInt(res.content, 10);

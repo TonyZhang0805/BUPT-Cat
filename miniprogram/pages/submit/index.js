@@ -1,5 +1,5 @@
 const { t } = require('../../utils/i18n');
-const { callApi } = require('../../utils/api');
+const { callApi, getToken } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
 const { tagOptions } = require('../../utils/tags');
 const { preparePhoto } = require('../../utils/image');
@@ -73,6 +73,16 @@ Page({
 
   onLoad(query) {
     this.editId = (query && query.id) || '';
+    // 未登录不进入表单：填完再登录会被 reLaunch 掉，已填内容全丢
+    if (!getToken()) {
+      wx.showToast({ title: t('err.UNAUTHORIZED'), icon: 'none' });
+      setTimeout(() => {
+        const pages = getCurrentPages();
+        if (pages.length > 1) wx.navigateBack();
+        else wx.reLaunch({ url: '/pages/login/index' });
+      }, 600);
+      return;
+    }
     this.setData({ isEdit: !!this.editId });
     const user = getApp().globalData.user;
     const isAdmin = !!user && (user.role === 'admin' || user.role === 'owner');
@@ -188,6 +198,10 @@ Page({
   },
 
   async onSubmit() {
+    if (!getToken()) {
+      wx.showToast({ title: t('err.UNAUTHORIZED'), icon: 'none' });
+      return;
+    }
     if (this.data.busy) return;
     const form = this.data.form;
     // 出生年月选填：年或月任意一个为「不确定」→ 都按 null 提交（避免半截数据）
@@ -202,10 +216,12 @@ Page({
       campus: CAMPUSES[form.campusIndex],
       birthYear,
       birthMonth,
-      sex: SEX_VALUES[form.sexIndex],
       intro: form.intro,
       personalityTags: form.tags,
     };
+    // 性别：新建时所有人可填；编辑时只有管理员能改。普通用户编辑不发送 sex，
+    // 服务端同样会剔除，避免「改了没生效」的假象
+    if (!this.editId || this.data.isAdmin) payload.sex = SEX_VALUES[form.sexIndex];
     // 三个状态位：提交新猫时所有人都能填；编辑时只有管理员能改（服务端同样兜底）
     if (!this.editId || this.data.isAdmin) {
       payload.isNeutered = form.isNeutered;
@@ -216,6 +232,7 @@ Page({
     if (this.data.isAdmin) payload.location = form.location;
 
     this.setData({ busy: true });
+    wx.showLoading({ title: t('common.loading'), mask: true });
     try {
       // 新建时把选填照片一起带上去（编辑模式的照片在详情页管理）
       if (!this.editId && this.data.photoTempFile) {
@@ -227,6 +244,7 @@ Page({
           }
         } catch (e) {
           this.setData({ busy: false });
+          wx.hideLoading();
           wx.showToast({ title: this.data.txt.photoFailed, icon: 'none' });
           return;
         }
@@ -235,6 +253,7 @@ Page({
       if (this.editId) {
         await callApi('updateCat', { id: this.editId, fields: payload });
         this.setData({ busy: false });
+        wx.hideLoading();
         wx.showToast({
           title: this.data.isAdmin ? t('submit.successAdmin') : t('form.submitSuccess'),
           icon: 'success',
@@ -244,6 +263,7 @@ Page({
       }
       await callApi('submitCat', payload);
       this.setData({ busy: false });
+      wx.hideLoading();
       wx.showToast({
         title: this.data.isAdmin ? t('submit.successAdmin') : t('form.submitSuccess'),
         icon: 'success',
@@ -251,6 +271,7 @@ Page({
       setTimeout(() => wx.navigateBack(), 800);
     } catch (e) {
       this.setData({ busy: false });
+      wx.hideLoading();
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
     }
   },

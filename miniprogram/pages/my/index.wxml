@@ -3,14 +3,22 @@
 
   <view class="empty" wx:if="{{!cats.length}}">{{txt.empty}}</view>
 
-  <view class="item" wx:for="{{cats}}" wx:key="_id" data-id="{{item._id}}" bindtap="onTapCat">
+  <view
+    class="item"
+    wx:for="{{cats}}"
+    wx:key="_id"
+    data-id="{{item._id}}"
+    data-status="{{item.status}}"
+    bindtap="onTapCat"
+  >
     <view class="item-main">
       <view class="name-row">
         <text class="name">{{item.name}}</text>
         <text class="status status-{{item.status}}">{{item.statusLabel}}</text>
       </view>
       <view class="meta" wx:if="{{item.pendingEdit}}">{{txt.pendingEditHint}}</view>
-      <view class="reason" wx:if="{{item.status === 'rejected' && item.rejectReason}}">
+      <!-- 普通用户的「待审编辑」被驳回时档案仍是 approved，只看 status 会漏掉理由 -->
+      <view class="reason" wx:if="{{item.rejectReason}}">
         {{txt.reason}}: {{item.rejectReason}}
       </view>
     </view>

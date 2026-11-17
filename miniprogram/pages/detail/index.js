@@ -65,6 +65,18 @@ Page({
     this.ensureUser().then(() => this.loadAll());
   },
 
+  // 从编辑/审核页返回时重新拉数据；首次 onLoad 已经加载过，不重复请求
+  onShow() {
+    if (!this.loadedOnce) {
+      this.loadedOnce = true;
+      return;
+    }
+    this.ensureUser().then(() => {
+      this.loadCat();
+      this.loadComments();
+    });
+  },
+
   async ensureUser() {
     const app = getApp();
     if (app.globalData.user || !getToken()) return;
@@ -124,6 +136,7 @@ Page({
       const allFileIds = (cat.photos || []).map((p) => p.fileId);
       const urlMap = await resolveTempUrls(allFileIds.concat([coverFileId]));
       this.setData({
+        loadError: '',
         coverUrl: (coverFileId && urlMap[coverFileId]) || PLACEHOLDER,
         photoUrls: (cat.photos || []).map((p) => ({
           photoId: p.photoId,
@@ -143,9 +156,13 @@ Page({
     this.setData({ commentsLoading: true });
     try {
       const { comments } = await callApi('listComments', { catId: this.data.id });
-      this.setData({ comments: comments || [], commentsLoading: false });
+      this.setData({
+        comments: (comments || []).map((c) => ({ ...c, nickname: displayNickname(c.nickname) })),
+        commentsLoading: false,
+      });
     } catch (e) {
       this.setData({ commentsLoading: false });
+      wx.showToast({ title: t(keyForError(e)), icon: 'none' });
     }
   },
 
@@ -165,8 +182,10 @@ Page({
       wx.navigateTo({ url: '/pages/login/index' });
       return;
     }
+    const seq = (this.likeSeq = (this.likeSeq || 0) + 1);
     try {
       const res = await callApi(action, { catId: cat._id });
+      if (seq !== this.likeSeq) return; // 连点只应用最后一次请求的结果
       this.setData({
         likeTotal: res.likeTotal,
         'cat.likeTotal': res.likeTotal,
@@ -341,21 +360,26 @@ Page({
   },
 
   async onSendComment() {
+    if (this.commentSending) return; // 连点/回车重复触发时只发一次
     const content = (this.data.commentDraft || '').trim();
     if (!content) return;
     if (!getToken()) {
       wx.navigateTo({ url: '/pages/login/index' });
       return;
     }
+    this.commentSending = true;
     try {
       const { comment } = await callApi('addComment', { catId: this.data.id, content });
+      const newComment = { ...comment, nickname: displayNickname(comment.nickname) };
       this.setData({
-        comments: [comment].concat(this.data.comments),
+        comments: [newComment].concat(this.data.comments),
         commentDraft: '',
       });
     } catch (e) {
       const msg = e.code === 'MUTED' ? t('comment.muted') : t(keyForError(e));
       wx.showToast({ title: msg, icon: 'none' });
+    } finally {
+      this.commentSending = false;
     }
   },
 

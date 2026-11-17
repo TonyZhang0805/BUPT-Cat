@@ -116,16 +116,23 @@ Page({
   },
 
   async loadCats() {
-    if (this.data.loading) return;
+    // 切 tab / 切排序可能并发请求：用序号只让最后一次请求的结果落地
+    const seq = (this.loadSeq || 0) + 1;
+    this.loadSeq = seq;
+    const tab = this.data.activeTab;
+    const sort = this.data.sort;
     this.setData({ loading: true });
     try {
-      const { cats } = await callApi('listCats', { tab: this.data.activeTab, sort: this.data.sort });
+      const { cats } = await callApi('listCats', { tab, sort });
+      if (seq !== this.loadSeq) return;
       const fileIds = cats.map((cat) => resolveCoverFileId(cat));
       const urlMap = await resolveTempUrls(fileIds);
+      if (seq !== this.loadSeq) return;
       this.setData({ rawCats: cats || [], urlMap, loading: false });
       this.allCats = decorate(cats || [], urlMap);
       this.applyFilter();
     } catch (e) {
+      if (seq !== this.loadSeq) return; // 过期请求的失败不要再 toast
       this.setData({ loading: false });
       wx.showToast({ title: t('err.network'), icon: 'none' });
     }
@@ -178,8 +185,13 @@ Page({
       wx.navigateTo({ url: '/pages/login/index' });
       return;
     }
+    // 同一只猫连点：只应用最后一次请求的响应
+    this.likeSeqByCat = this.likeSeqByCat || {};
+    const seq = (this.likeSeqByCat[catId] || 0) + 1;
+    this.likeSeqByCat[catId] = seq;
     try {
       const res = await callApi(action, { catId });
+      if (seq !== this.likeSeqByCat[catId]) return;
       this.applyLikeResult(catId, res.count, res.likeTotal);
     } catch (e) {
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
@@ -201,6 +213,11 @@ Page({
   },
 
   goAddCat() {
+    // 未登录先进登录页，否则表单里填完再被 reLaunch，内容全丢
+    if (!getToken()) {
+      wx.navigateTo({ url: '/pages/login/index' });
+      return;
+    }
     wx.navigateTo({ url: '/pages/submit/index' });
   },
   // 下拉刷新：重新拉当前 tab 的列表（保留搜索词与排序）

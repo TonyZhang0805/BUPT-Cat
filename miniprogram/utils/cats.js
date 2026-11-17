@@ -24,6 +24,9 @@ function resolveCoverFileId(cat) {
   return cover ? cover.fileId : null;
 }
 
+// 微信 getTempFileURL 单次文件数上限是 50，超过必须分批，否则整批失败
+const TEMP_URL_BATCH_SIZE = 50;
+
 // 批量换临时 URL；失败的 fileID 不写进结果，调用方回退占位图
 async function resolveTempUrls(fileIds) {
   const uniq = [];
@@ -31,15 +34,24 @@ async function resolveTempUrls(fileIds) {
     if (id && uniq.indexOf(id) < 0) uniq.push(id);
   });
   if (!uniq.length) return {};
-  const map = {};
-  try {
-    const res = await wx.cloud.getTempFileURL({ fileList: uniq });
-    (res.fileList || []).forEach((item) => {
-      if (item.status === 0 && item.tempFileURL) map[item.fileID] = item.tempFileURL;
-    });
-  } catch (e) {
-    console.error('[cats] getTempFileURL 失败', e);
+  const batches = [];
+  for (let i = 0; i < uniq.length; i += TEMP_URL_BATCH_SIZE) {
+    batches.push(uniq.slice(i, i + TEMP_URL_BATCH_SIZE));
   }
+  const map = {};
+  await Promise.all(
+    batches.map(async (batch) => {
+      try {
+        const res = await wx.cloud.getTempFileURL({ fileList: batch });
+        (res.fileList || []).forEach((item) => {
+          if (item.status === 0 && item.tempFileURL) map[item.fileID] = item.tempFileURL;
+        });
+      } catch (e) {
+        // 单批失败只丢这一批，其余批次的图仍能正常显示
+        console.error('[cats] getTempFileURL 失败', e);
+      }
+    })
+  );
   return map;
 }
 
