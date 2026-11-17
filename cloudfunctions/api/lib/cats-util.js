@@ -16,6 +16,14 @@ function resolveCover(photos, coverPhotoId) {
   return earliest.photoId;
 }
 
+// 封面 fileId（关系小卡 / listCatOptions 用）：与 resolveCover 同口径，取不到返回 null
+function coverFileId(photos, coverPhotoId) {
+  const photoId = resolveCover(photos, coverPhotoId);
+  if (!photoId) return null;
+  const photo = approvedPhotos(photos).filter((p) => p.photoId === photoId)[0];
+  return (photo && photo.fileId) || null;
+}
+
 // tab → 查询条件
 function tabFilter(tab) {
   // 纪念墙单独一个 tab；校区 tab 包含该校区所有猫（含已回喵星的）
@@ -34,4 +42,4 @@ function sortCats(cats, sort) {
   return list;
 }
 
-module.exports = { resolveCover, tabFilter, sortCats, approvedPhotos };
+module.exports = { resolveCover, coverFileId, tabFilter, sortCats, approvedPhotos };

@@ -1,6 +1,7 @@
 {
   "pages": [
     "pages/index/index",
+    "pages/stats/index",
     "pages/me/index",
     "pages/detail/index",
     "pages/login/index",
@@ -8,6 +9,7 @@
     "pages/submit/index",
     "pages/audit/index",
     "pages/my/index",
+    "pages/favorites/index",
     "pages/credentials/index",
     "pages/review/index"
   ],
@@ -33,6 +35,12 @@
         "text": "首页",
         "iconPath": "images/icons/home.png",
         "selectedIconPath": "images/icons/home-active.png"
+      },
+      {
+        "pagePath": "pages/stats/index",
+        "text": "数据",
+        "iconPath": "images/icons/stats.png",
+        "selectedIconPath": "images/icons/stats-active.png"
       },
       {
         "pagePath": "pages/me/index",

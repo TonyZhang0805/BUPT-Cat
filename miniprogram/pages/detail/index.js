@@ -3,6 +3,8 @@ const { callApi, getToken } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
 const { PLACEHOLDER, resolveCoverPhoto, resolveTempUrls, displayNickname } = require('../../utils/cats');
 const { tagLabel } = require('../../utils/tags');
+const { breedLabel } = require('../../utils/breeds');
+const { relationLabel } = require('../../utils/relations');
 const { preparePhoto } = require('../../utils/image');
 const ROLE_ADMIN = (user) => user && (user.role === 'admin' || user.role === 'owner');
 const MAX_PICK_COUNT = 9; // 微信 chooseMedia 单次最多 9 张
@@ -12,6 +14,7 @@ function buildText() {
     intro: t('cat.intro'),
     photos: t('cat.photos'),
     location: t('cat.location'),
+    relations: t('cat.relations'),
     personality: t('cat.personality'),
     comments: t('comment.title'),
     commentPlaceholder: t('comment.placeholder'),
@@ -51,6 +54,7 @@ Page({
     sexIcon: '',
     likeTotal: 0,
     birthLabel: '',
+    relations: [],
     comments: [],
     commentDraft: '',
     commentsLoading: false,
@@ -94,6 +98,7 @@ Page({
     const nav = this.selectComponent('#nav');
     if (nav && nav.refreshLang) nav.refreshLang();
     if (this.data.cat) this.decorate(this.data.cat);
+    if (this.rawRelations) this.setData({ relations: this.buildRelationCards() });
   },
 
   async loadAll() {
@@ -114,14 +119,31 @@ Page({
         cat.birthYear && cat.birthMonth ? t('cat.birth', { y: cat.birthYear, m: cat.birthMonth }) : '',
       isAdmin: ROLE_ADMIN(user),
       uploaderNickname: displayNickname((cover && cover.uploaderNickname) || null),
+      // 品种行：标签行下面「品种 · xx」；未知（null）不显示
+      breedLine: cat.breed ? t('cat.breed') + ' · ' + breedLabel(cat.breed) : '',
+      favoriteTotal: cat.favoriteTotal || 0,
       labels: {
         inCatStar: t('cat.inCatStar'),
         neutered: t('cat.neutered'),
         notNeutered: t('cat.notNeutered'),
         adopted: t('cat.adopted'),
         notAdopted: t('cat.notAdopted'),
+        missing: t('cat.missing'),
       },
     });
+  },
+
+  // 关系卡：圆头像/名字/关系（type 是按对方性别由服务端逆推后的显示类型）
+  buildRelationCards() {
+    const urlMap = this.relationUrlMap || {};
+    return (this.rawRelations || []).map((rel) => ({
+      catId: rel.catId,
+      name: rel.name,
+      sex: rel.sex,
+      campus: rel.campus,
+      typeLabel: relationLabel(rel.type),
+      coverUrl: (rel.coverFileId && urlMap[rel.coverFileId]) || '/images/avatar.png',
+    }));
   },
 
   async loadCat() {
@@ -130,11 +152,17 @@ Page({
       return;
     }
     try {
-      const { cat } = await callApi('getCat', { id: this.data.id });
+      const res = await callApi('getCat', { id: this.data.id });
+      const cat = res.cat;
+      // 服务端把 relations 作为 getCat 的顶层字段返回（不是 cat.relations）；兼容老形状
+      const relations = (res && res.relations) || cat.relations || [];
       const coverPhoto = resolveCoverPhoto(cat);
       const coverFileId = coverPhoto ? coverPhoto.fileId : null;
-      const allFileIds = (cat.photos || []).map((p) => p.fileId);
+      const allFileIds = (cat.photos || []).map((p) => p.fileId).concat(relations.map((r) => r && r.coverFileId));
       const urlMap = await resolveTempUrls(allFileIds.concat([coverFileId]));
+      // 关系原始数据留一份：切语言时只重建 typeLabel，不用重新请求
+      this.rawRelations = relations;
+      this.relationUrlMap = urlMap;
       this.setData({
         loadError: '',
         coverUrl: (coverFileId && urlMap[coverFileId]) || PLACEHOLDER,
@@ -144,6 +172,7 @@ Page({
           isCover: !!coverPhoto && coverPhoto.photoId === p.photoId,
           pending: p.status !== 'approved',
         })),
+        relations: this.buildRelationCards(),
       });
       this.decorate(cat);
     } catch (e) {
@@ -194,6 +223,41 @@ Page({
     } catch (e) {
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
     }
+  },
+
+  // 收藏 / 取消收藏（F39）：未登录跳登录；以服务端返回为准，连点只应用最后一次
+  onFavoriteTap() {
+    const cat = this.data.cat;
+    if (!cat) return;
+    this.changeFavorite(cat.myFavorited ? 'unfavorite' : 'favorite');
+  },
+
+  async changeFavorite(action) {
+    const cat = this.data.cat;
+    if (!cat) return;
+    if (!getToken()) {
+      wx.showToast({ title: t('fav.loginRequired'), icon: 'none' });
+      wx.navigateTo({ url: '/pages/login/index' });
+      return;
+    }
+    const seq = (this.favSeq = (this.favSeq || 0) + 1);
+    try {
+      const res = await callApi(action, { catId: cat._id });
+      if (seq !== this.favSeq) return; // 连点只应用最后一次请求的结果
+      this.setData({
+        favoriteTotal: res.favoriteTotal,
+        'cat.favoriteTotal': res.favoriteTotal,
+        'cat.myFavorited': !!res.favorited,
+      });
+    } catch (e) {
+      wx.showToast({ title: t(keyForError(e)), icon: 'none' });
+    }
+  },
+
+  onRelationTap(e) {
+    const catId = e.currentTarget.dataset.catId;
+    if (!catId) return;
+    wx.navigateTo({ url: `/pages/detail/index?id=${catId}` });
   },
 
   onEditCat() {

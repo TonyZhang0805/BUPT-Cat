@@ -1,0 +1,244 @@
+.page {
+  min-height: 100vh;
+  background: var(--color-bg, #f4f5f3);
+  padding-bottom: 64rpx;
+}
+
+/* 范围切换：全校 / 西土城 / 沙河 */
+.scope-tabs {
+  display: flex;
+  gap: 12rpx;
+  margin: 8rpx 24rpx 0;
+  padding: 8rpx;
+  background: var(--color-surface, #ffffff);
+  border-radius: 16rpx;
+}
+
+.scope-tab {
+  flex: 1;
+  height: 64rpx;
+  line-height: 64rpx;
+  text-align: center;
+  font-size: 26rpx;
+  color: var(--color-text-muted, #6f7773);
+  border-radius: 12rpx;
+}
+
+.scope-tab-active {
+  color: #ffffff;
+  background: var(--color-primary, #2f6b4f);
+  font-weight: 600;
+}
+
+.card {
+  margin: 24rpx;
+  padding: 28rpx 32rpx 32rpx;
+  background: var(--color-surface, #ffffff);
+  border-radius: var(--radius-card, 20rpx);
+}
+
+.card-title {
+  margin-bottom: 20rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--color-text, #1f2421);
+}
+
+.state {
+  padding: 120rpx 48rpx;
+  text-align: center;
+  font-size: 26rpx;
+  color: var(--color-text-muted, #6f7773);
+}
+
+.state-text {
+  margin-bottom: 28rpx;
+}
+
+.retry {
+  display: inline-block;
+  padding: 0 44rpx;
+  height: 76rpx;
+  line-height: 76rpx;
+  font-size: 26rpx;
+  color: #ffffff;
+  background: var(--color-primary, #2f6b4f);
+  border-radius: 999rpx;
+}
+
+/* 概览 5 格 */
+.overview-grid {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.overview-item {
+  width: 33.33%;
+  padding: 14rpx 0;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.overview-value {
+  font-size: 40rpx;
+  font-weight: 700;
+  color: var(--color-text, #1f2421);
+}
+
+.overview-label {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: var(--color-text-muted, #6f7773);
+}
+
+/* 进度条：浅绿 / 深绿 / 蓝 */
+.bar-block {
+  margin-bottom: 26rpx;
+}
+
+.bar-block:last-child {
+  margin-bottom: 0;
+}
+
+.bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10rpx;
+}
+
+.bar-label {
+  font-size: 24rpx;
+  color: var(--color-text, #1f2421);
+}
+
+.bar-n {
+  font-size: 24rpx;
+  color: var(--color-text-muted, #6f7773);
+}
+
+.bar {
+  height: 20rpx;
+  border-radius: 999rpx;
+  background: #f0f1ee;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 999rpx;
+}
+
+.bar-light {
+  background: var(--color-bar-light, #a8d5ba);
+}
+
+.bar-deep {
+  background: var(--color-bar-deep, #2f6b4f);
+}
+
+.bar-blue {
+  background: var(--color-bar-blue, #3c6e9f);
+}
+
+.bar-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8rpx;
+}
+
+.bar-pct {
+  font-size: 22rpx;
+  color: var(--color-text-muted, #6f7773);
+}
+
+/* 性别比例 */
+.gender-row {
+  display: flex;
+}
+
+.gender-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.gender-icon {
+  width: 44rpx;
+  height: 44rpx;
+}
+
+.gender-n {
+  margin-top: 10rpx;
+  font-size: 34rpx;
+  font-weight: 600;
+  color: var(--color-text, #1f2421);
+}
+
+.gender-pct {
+  margin-top: 2rpx;
+  font-size: 20rpx;
+  color: var(--color-text-muted, #6f7773);
+}
+
+/* 本月 5 格 */
+.month-grid {
+  display: flex;
+}
+
+.month-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10rpx 0;
+}
+
+.month-value {
+  font-size: 34rpx;
+  font-weight: 600;
+  color: var(--color-text, #1f2421);
+}
+
+.month-label {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: var(--color-text-muted, #6f7773);
+}
+
+/* 品种分布 */
+.breed-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.breed-item {
+  min-width: 180rpx;
+  flex: 1;
+  padding: 16rpx 20rpx;
+  box-sizing: border-box;
+  background: var(--color-bg, #f4f5f3);
+  border-radius: 12rpx;
+}
+
+.breed-name {
+  font-size: 24rpx;
+  color: var(--color-text, #1f2421);
+  word-break: break-all;
+}
+
+.breed-count {
+  margin-top: 6rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--color-primary, #2f6b4f);
+}
+
+.empty-line {
+  padding: 24rpx 0;
+  font-size: 24rpx;
+  color: var(--color-text-muted, #6f7773);
+  text-align: center;
+}

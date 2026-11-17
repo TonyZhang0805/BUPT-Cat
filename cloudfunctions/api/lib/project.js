@@ -9,14 +9,17 @@ const PUBLIC_CAT_FIELDS = [
   'campus',
   'birthYear',
   'birthMonth',
+  'breed',
   'intro',
   'coverPhotoId',
   'isNeutered',
   'isAdopted',
   'isInCatStar',
+  'isMissing',
   'sex',
   'personalityTags',
   'likeTotal',
+  'favoriteTotal',
   'status',
   'createdAt',
 ];
@@ -27,12 +30,13 @@ const PUBLIC_PHOTO_FIELDS = ['photoId', 'fileId', 'uploaderNickname', 'status', 
 const ADMIN_PHOTO_FIELDS = ['uploaderId'];
 
 // 客户端可写字段（服务端字段永远不接受客户端传入）
-const BASE_WRITABLE = ['name', 'campus', 'birthYear', 'birthMonth', 'intro', 'personalityTags'];
-const ADMIN_WRITABLE = ['location', 'isNeutered', 'isAdopted', 'isInCatStar', 'sex'];
+const BASE_WRITABLE = ['name', 'campus', 'birthYear', 'birthMonth', 'intro', 'personalityTags', 'breed'];
+const ADMIN_WRITABLE = ['location', 'isNeutered', 'isAdopted', 'isInCatStar', 'isMissing', 'sex'];
 
-// 提交新猫时普通用户也能填的状态位（owner 2026-11-17 要求：提交时即可标记绝育/领养/返回喵星）；
-// location 仍只有管理员能填；已提交后的修改仍按 updateCat 的规则（普通用户只能走 pendingEdit，且不含这些状态位）
-const SUBMIT_USER_WRITABLE = [...BASE_WRITABLE, 'sex', 'isNeutered', 'isAdopted', 'isInCatStar'];
+// 提交新猫时普通用户也能填的状态位（owner 2026-11-17 要求：提交时即可标记绝育/领养/返回喵星/失踪）；
+// location 仍只有管理员能填；已提交后的修改仍按 updateCat 的规则（普通用户只能走 pendingEdit，
+// pendingEdit 不接受 isMissing，也不接受 relations——关系在 handler 里单独处理）。
+const SUBMIT_USER_WRITABLE = [...BASE_WRITABLE, 'sex', 'isNeutered', 'isAdopted', 'isInCatStar', 'isMissing'];
 
 const WRITABLE = {
   submitCat: { user: SUBMIT_USER_WRITABLE, admin: [...BASE_WRITABLE, 'sex', ...ADMIN_WRITABLE] },
@@ -66,6 +70,14 @@ function photoVisible(photo, role, viewerId) {
   return !!viewerId && photo.uploaderId === viewerId;
 }
 
+// v2 字段默认值：旧数据没有这些字段时也要给客户端稳定类型
+function withCatDefaults(out) {
+  if (out.breed === undefined) out.breed = null;
+  out.isMissing = out.isMissing === true;
+  if (typeof out.favoriteTotal !== 'number') out.favoriteTotal = 0;
+  return out;
+}
+
 function projectCat(cat, role, viewerId) {
   if (!cat || typeof cat !== 'object') return null;
   const out = pick(cat, PUBLIC_CAT_FIELDS);
@@ -73,7 +85,7 @@ function projectCat(cat, role, viewerId) {
   out.photos = Array.isArray(cat.photos)
     ? cat.photos.filter((p) => photoVisible(p, role, viewerId)).map((p) => projectPhoto(p, role))
     : [];
-  return out;
+  return withCatDefaults(out);
 }
 
 function pickWritable(role, action, payload) {
@@ -89,4 +101,7 @@ module.exports = {
   isAdmin,
   PUBLIC_CAT_FIELDS,
   ADMIN_CAT_FIELDS,
+  BASE_WRITABLE,
+  ADMIN_WRITABLE,
+  SUBMIT_USER_WRITABLE,
 };
