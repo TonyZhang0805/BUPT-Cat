@@ -73,6 +73,7 @@ const ACTIONS = {
   listMySubmissions: { auth: true, run: catsAdmin.listMySubmissions },
   getMySubmission: { auth: true, run: catsAdmin.getMySubmission },
   updateMySubmission: { auth: true, run: catsAdmin.updateMySubmission },
+  deleteMySubmission: { auth: true, run: catsAdmin.deleteMySubmission },
   replaceMyPendingPhoto: { auth: true, run: catsAdmin.replaceMyPendingPhoto },
 
   uploadPhoto: { auth: true, run: photos.uploadPhoto },

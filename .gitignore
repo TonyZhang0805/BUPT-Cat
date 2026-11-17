@@ -14,3 +14,8 @@ miniprogram_npm/
 
 # 日志
 *.log
+
+# 用户提供/本地打开的 Word 文件与锁文件（不入库）
+*.docx
+.~*.docx
+~$*.docx
