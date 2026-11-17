@@ -665,6 +665,7 @@ function groupUploaderPhotos(cats, userId) {
       if (!group) {
         group = {
           groupId: key,
+          hasBatch: !!photo.batchId,
           catId: cat._id,
           catName: cat.name || '',
           campus: cat.campus || '',
@@ -694,7 +695,13 @@ function groupUploaderPhotos(cats, userId) {
     });
   });
   return Array.from(groups.values())
-    .filter((group) => group.pendingCount + group.rejectedCount > 0)
+    .filter((group) => {
+      if (!group.photoIds.length) return false;
+      // 批量上传的组审核完成后仍保留在「我的提交」里（显示「已审核」）；
+      // 历史单张（无 batchId）没有「一次提交」概念，只在还有待审/已驳回照片时展示。
+      if (group.hasBatch) return true;
+      return group.pendingCount + group.rejectedCount > 0;
+    })
     .sort((a, b) => b.submittedAt - a.submittedAt);
 }
 
@@ -750,8 +757,9 @@ async function listMySubmissions({ db, user }) {
       .limit(MAX_LIMIT)
       .get();
     groupUploaderPhotos((allRes && allRes.data) || [], user._id).forEach((group) => {
-      const status =
-        group.pendingCount > 0 ? 'pending' : group.rejectedCount > 0 ? 'rejected' : 'approved';
+      // 我的提交照片只有两种状态（owner 2026-11-18）：
+      // 还有未审核的照片 → 待审核；全部审完（通过或驳回都算审核完）→ 已审核
+      const status = group.pendingCount > 0 ? 'pending' : 'reviewed';
       items.push(
         mySubmissionItem('photo', { _id: group.catId, name: group.catName, campus: group.campus }, {
           status,
