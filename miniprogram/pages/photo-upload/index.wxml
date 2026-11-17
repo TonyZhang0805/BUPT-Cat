@@ -1,0 +1,65 @@
+<view class="page">
+  <nav-bar id="nav" title-key="photoUpload.title" show-back="{{true}}"></nav-bar>
+
+  <view class="card">
+    <view class="cat-line" wx:if="{{catName}}">
+      <text class="cat-label">给</text>
+      <text class="cat-name">{{catName}}</text>
+      <text class="cat-label">上传照片</text>
+    </view>
+
+    <!-- 拍摄时间：只选到月，默认本月；同一次上传共用 -->
+    <view class="month-row">
+      <text class="month-label">{{txt.takenMonth}}</text>
+      <picker
+        mode="date"
+        fields="month"
+        value="{{takenMonth}}-01"
+        start="2000-01-01"
+        end="{{currentMonth}}-01"
+        bindchange="onTakenMonthChange"
+      >
+        <view class="month-picker">
+          <text>{{takenMonthLabel}}</text>
+          <text class="month-caret">▾</text>
+        </view>
+      </picker>
+    </view>
+    <view class="hint">{{txt.hint}}</view>
+
+    <view class="count-row">
+      <text>{{countLabel}}</text>
+    </view>
+
+    <view class="photo-grid">
+      <view class="photo-cell" wx:for="{{photos}}" wx:key="tempFilePath" wx:for-item="photo">
+        <image
+          class="photo"
+          src="{{photo.tempFilePath}}"
+          mode="aspectFill"
+          data-index="{{index}}"
+          bindtap="onPreview"
+        />
+        <view
+          class="photo-remove"
+          wx:if="{{!uploading}}"
+          data-index="{{index}}"
+          catchtap="onRemove"
+        >×</view>
+      </view>
+      <view class="photo-add" wx:if="{{photos.length < 9 && !uploading}}" id="btn-pick-photo" bindtap="onPick">
+        <text class="photo-add-plus">＋</text>
+        <text class="photo-add-text">{{photos.length ? txt.addMore : txt.pick}}</text>
+      </view>
+    </view>
+
+    <view class="empty" wx:if="{{!photos.length}}">{{txt.empty}}</view>
+
+    <button
+      id="btn-upload-photos"
+      class="btn-primary"
+      bindtap="onUpload"
+      disabled="{{uploading || !photos.length}}"
+    >{{txt.upload}}</button>
+  </view>
+</view>
