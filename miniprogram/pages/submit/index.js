@@ -51,6 +51,7 @@ function buildText(isAdmin) {
     photoTitle: t('submit.photoTitle'),
     photoHintOne: t('submit.photoHintOne'),
     photoPick: t('submit.photoPick'),
+    photoEditHint: t('submit.photoEditHint'),
     photoChange: t('submit.photoChange'),
     photoRemove: t('submit.photoRemove'),
     photoFailed: t('submit.photoFailed'),
@@ -118,6 +119,8 @@ Page({
     // 提交时可选填一张照片：本地预览 + 提交时才上传
     photoPreview: '',
     photoTempFile: null,
+    replacePhotoId: '',
+    hadOriginalPhotos: false,
     // 提交照片的拍摄月份：默认本月（PRD v2.2）
     photoTakenMonth: '',
     photoTakenMonthLabel: '',
@@ -319,6 +322,8 @@ Page({
         breedLabelText: breedUtil.breedLabel(breed) || t('breed.unknown'),
         relations,
         existingPhotos,
+        hadOriginalPhotos: photos.length > 0,
+        replacePhotoId: '',
         photoTakenMonth: month,
         photoTakenMonthLabel: photoMonth.monthLabel(month),
         tagOptions: tagOptions(cat.personalityTags || []),
@@ -423,6 +428,8 @@ Page({
   // 选填照片：压缩与上传都放到提交时做（用户可能中途取消）
   onChooseSubmitPhoto() {
     if (this.data.busy) return;
+    // 原有照片时不允许新增，只能点原照片「更换」或删除
+    if (this.data.isMySubmission && this.data.hadOriginalPhotos) return;
     wx.chooseMedia({
       count: 1,
       mediaType: ['image'],
@@ -436,14 +443,41 @@ Page({
   },
 
   onRemovePhoto() {
-    this.setData({ photoTempFile: null, photoPreview: '' });
+    this.setData({ photoTempFile: null, photoPreview: '', replacePhotoId: '' });
+  },
+
+  // 我的提交编辑：点已有照片 → 选择新图替换（保持同一 photoId / 同一条审核）
+  onReplaceExistingPhoto(e) {
+    if (this.data.busy) return;
+    const photoId = e.currentTarget.dataset.id;
+    if (!photoId) return;
+    wx.chooseMedia({
+      count: 1,
+      mediaType: ['image'],
+      sizeType: ['compressed'],
+      success: (res) => {
+        const file = (res.tempFiles || [])[0];
+        if (!file) return;
+        this.setData({
+          photoTempFile: file,
+          photoPreview: file.tempFilePath,
+          replacePhotoId: photoId,
+        });
+      },
+    });
   },
 
   onRemoveExistingPhoto(e) {
     if (this.data.busy) return;
     const photoId = e.currentTarget.dataset.id;
     const existingPhotos = (this.data.existingPhotos || []).filter((photo) => photo.photoId !== photoId);
-    this.setData({ existingPhotos });
+    const patch = { existingPhotos };
+    if (this.data.replacePhotoId === photoId) {
+      patch.replacePhotoId = '';
+      patch.photoPreview = '';
+      patch.photoTempFile = null;
+    }
+    this.setData(patch);
   },
 
   // 新建猫照片的拍摄月份（只到月，默认本月）
@@ -755,6 +789,7 @@ Page({
           fields: payload,
           relations: payload.relations,
           keepPhotoIds: (this.data.existingPhotos || []).map((photo) => photo.photoId),
+          replacePhotoId: this.data.replacePhotoId || undefined,
           photoFileId,
           photoSize,
           photoTakenMonth: this.data.photoTakenMonth,

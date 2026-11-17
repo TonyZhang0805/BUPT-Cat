@@ -713,9 +713,11 @@ owner 反馈：我的提交里待审核内容点不进去、不能改；审核�
 
 **实现**：`listMySubmissions` / `listPending` 增加扁平 `items`（类型/提交者/缩略图/拍摄月）；新增 `getMySubmission`、`updateMySubmission`（同一条待审新猫重提）、`replaceMyPendingPhoto`（同 photoId 替换）；`utils/submission-filter.js` 统一搜索/筛选；新增 `pages/my-submission`；`pages/submit` 支持 `from=my` 全量编辑；`pages/photo-upload` 支持 `replacePhotoId`；`pages/audit` 扁平列表 + 类型/用户筛选。
 
-**自动化**：单测 **387/387**（v2.3 新增 9 条）；i18n **487/487**；品种一致性 OK；全部 JS `node --check` 通过。云函数已部署（84 files / 145.9 KB，`execution_success`）。`ensureCollections` 已执行：`created: []`，`cat_favorites` / `cat_relations` 均已存在。
+**自动化**：单测 **389/389**（v2.3 新增 11 条）；i18n **489/489**；品种一致性 OK；全部 JS `node --check` 通过。云函数已部署（84 files / 146.5 KB，`execution_success`）。`ensureCollections` 已执行：`created: []`，`cat_favorites` / `cat_relations` 均已存在。
 
-**测试数据**：临时待审猫「测试待审猫改」已硬删除；西特乐临时待审照片（2025-04）已从 photos 移除；线上照片恢复原有 20 张；console 无 error/warn。
+**测试数据**：临时待审猫「测试待审猫改」「有图待审猫」「无图待审猫」已硬删除；西特乐临时待审照片（2025-04）已从 photos 移除；线上照片恢复原有 20 张；console 无 error/warn。
+
+**owner 追加反馈修复（2026-11-17）**：重新编辑待审新猫时，原提交已有照片却还能再添加一张。已改为「原有照片只能点击更换或删除，不能再新增；原来没照片才可添加一张」，前端隐藏添加入口、服务端拒绝追加（`err.photo.replaceOnly`）。验证：有图待审猫编辑页无「选择照片」入口、点原图更换后保存仍只有 1 张且 photoId 不变；无图待审猫可正常添加 1 张。截图 `v2-4-bugfix-existing-photo2.jpg`。
 
 ## 独立审查与修复（2026-11-17 晚，v2 合入后）
 

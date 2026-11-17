@@ -659,15 +659,31 @@ async function updateMySubmission({ db, cloud, user, payload }) {
     }
     const takenMonth = resolveTakenMonth(payload.photoTakenMonth, now);
     if (!takenMonth) throw new ApiError('VALIDATION', 'err.photo.monthInvalid');
-    photos.push({
-      photoId: randomPhotoId(),
-      fileId: payload.photoFileId,
-      uploaderId: user._id,
-      uploaderNickname: user.nicknameSet ? user.nickname : null,
-      status: 'pending',
-      takenMonth,
-      createdAt: now,
-    });
+
+    // owner 修复：原提交已有照片时，重新编辑只能「替换/删除」原照片，不能再新增。
+    // 前端已隐藏添加入口，这里做服务端兜底：必须带 replacePhotoId，且目标在保留列表里。
+    if (oldPhotos.length > 0) {
+      const replaceId = payload.replacePhotoId;
+      const target = replaceId ? photos.filter((p) => p.photoId === replaceId)[0] : null;
+      if (!target) throw new ApiError('VALIDATION', 'err.photo.replaceOnly');
+      const index = photos.indexOf(target);
+      photos[index] = {
+        ...target,
+        fileId: payload.photoFileId,
+        takenMonth,
+        createdAt: now,
+      };
+    } else {
+      photos.push({
+        photoId: randomPhotoId(),
+        fileId: payload.photoFileId,
+        uploaderId: user._id,
+        uploaderNickname: user.nicknameSet ? user.nickname : null,
+        status: 'pending',
+        takenMonth,
+        createdAt: now,
+      });
+    }
   }
 
   const flags = {
