@@ -148,6 +148,7 @@
   position: absolute;
   left: 0;
   bottom: 0;
+  z-index: 1;
   padding: 4rpx 12rpx;
   font-size: 20rpx;
   color: #ffffff;
@@ -361,4 +362,8 @@
 
 .btn-disabled {
   opacity: 0.45;
+}
+
+.photo-badge-rejected {
+  background: rgba(180, 69, 60, 0.9);
 }

@@ -165,10 +165,10 @@ test('deleteMySubmission：待审照片删除单张，档案与其它照片不�
     user,
     payload: { catId: 'c1', photoId: 'p1' },
   });
-  assert.deepEqual(out, { deleted: true, type: 'photo' });
+  assert.deepEqual(out, { deleted: true, type: 'photo', count: 1 });
   const saved = db.get('cats', 'c1');
   assert.deepEqual(saved.photos.map((p) => p.photoId), ['p2']);
-  assert.equal(saved.coverPhotoId, null);
+  assert.equal(saved.coverPhotoId, 'p2', '封面失效时回退到下一张已通过照片');
   assert.deepEqual(deleted, [FILE_OLD]);
 
   // 已通过的档案还能正常读（没有把整只猫删掉）
@@ -193,7 +193,7 @@ test('deleteMySubmission：待审照片归属/状态校验', async () => {
   );
   await assert.rejects(
     () => deleteMySubmission({ db, user, payload: { catId: 'c1', photoId: 'p2' } }),
-    (e) => e.code === 'CONFLICT' && e.msgKey === 'err.photo.notPending'
+    (e) => e.code === 'CONFLICT' && e.msgKey === 'err.photo.approvedCannotDelete'
   );
   await assert.rejects(
     () => deleteMySubmission({ db, user, payload: { catId: 'c1', photoId: 'nope' } }),
@@ -217,4 +217,59 @@ test('listMySubmissions / getMySubmission：下发 canDelete（仅待审/被驳�
   assert.equal(byName['待审猫'], true);
   assert.equal(byName['被驳回猫'], true);
   assert.equal(byName['已通过猫'], false);
+});
+
+test('deleteMySubmission：已驳回照片可删；支持 photoIds 批量删除（整组删除 = 所有未通过照片）', async () => {
+  const deleted = [];
+  const db = createFakeDb({
+    cats: [
+      cat('c1', {
+        status: 'approved',
+        photos: [
+          { ...pendingPhoto({ photoId: 'p1', fileId: FILE_OLD }), status: 'rejected' },
+          { ...pendingPhoto({ photoId: 'p2', fileId: FILE_NEW }), status: 'rejected' },
+          { ...pendingPhoto({ photoId: 'p3', fileId: FILE_OLD }), status: 'pending' },
+        ],
+      }),
+    ],
+  });
+  const out = await deleteMySubmission({
+    db,
+    cloud: makeCloud(deleted),
+    user,
+    payload: { catId: 'c1', photoIds: ['p1', 'p2', 'p3'] },
+  });
+  assert.deepEqual(out, { deleted: true, type: 'photo', count: 3 });
+  assert.equal(db.get('cats', 'c1').photos.length, 0);
+  assert.deepEqual(deleted, [FILE_OLD, FILE_NEW, FILE_OLD], '被删照片文件尽力清理');
+});
+
+test('deleteMySubmission：photoIds 里混入已通过照片 → 整批拒绝，不能部分删除', async () => {
+  const db = createFakeDb({
+    cats: [
+      cat('c1', {
+        status: 'approved',
+        photos: [
+          { ...pendingPhoto({ photoId: 'p1' }), status: 'approved' },
+          { ...pendingPhoto({ photoId: 'p2' }), status: 'pending' },
+        ],
+      }),
+    ],
+  });
+  await assert.rejects(
+    () => deleteMySubmission({ db, user, payload: { catId: 'c1', photoIds: ['p1', 'p2'] } }),
+    (e) => e.code === 'CONFLICT' && e.msgKey === 'err.photo.approvedCannotDelete'
+  );
+  assert.deepEqual(db.get('cats', 'c1').photos.map((p) => p.photoId), ['p1', 'p2'], '校验失败不能部分删除');
+});
+
+test('deleteMySubmission：待审新猫的照片不能用 photoIds 单删（随整条提交管理）', async () => {
+  const db = createFakeDb({
+    cats: [cat('c-pending', { photos: [pendingPhoto({ photoId: 'p1' })] })],
+  });
+  await assert.rejects(
+    () => deleteMySubmission({ db, user, payload: { catId: 'c-pending', photoIds: ['p1'] } }),
+    (e) => e.code === 'CONFLICT' && e.msgKey === 'err.audit.photoInPendingCat'
+  );
+  assert.equal(db.get('cats', 'c-pending').photos.length, 1);
 });

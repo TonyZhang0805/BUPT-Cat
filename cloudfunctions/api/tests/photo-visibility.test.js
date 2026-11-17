@@ -18,6 +18,14 @@ const APPROVED_PHOTO = {
   status: 'approved',
   createdAt: 1,
 };
+const REJECTED_PHOTO = {
+  photoId: 'p-rej',
+  fileId: 'cloud://env-1.bucket/cats/c1/rej.jpg',
+  uploaderId: 'u-uploader',
+  uploaderNickname: null,
+  status: 'rejected',
+  createdAt: 3,
+};
 const PENDING_PHOTO = {
   photoId: 'p-new',
   fileId: 'cloud://env-1.bucket/cats/c1/new.jpg',
@@ -45,7 +53,7 @@ function cat(extra = {}) {
     likeTotal: 0,
     favoriteTotal: 0,
     submittedBy: 'u-owner',
-    photos: [APPROVED_PHOTO, PENDING_PHOTO],
+    photos: [APPROVED_PHOTO, PENDING_PHOTO, REJECTED_PHOTO],
     coverPhotoId: 'p-ok',
     createdAt: 1,
     ...extra,
@@ -68,7 +76,7 @@ test('projectCat 公开投影：待审照片只有上传者本人可见（管理
   assert.deepEqual(
     mine.photos.map((p) => p.photoId),
     ['p-ok', 'p-new'],
-    '上传者本人能看到自己的待审照片'
+    '上传者本人能看到自己的待审照片；已驳回照片公开页面也不展示'
   );
   for (const [role, viewer] of [
     ['user', 'u-stranger'],
@@ -107,7 +115,7 @@ test('getCat audit 审计入口：管理员能读全部照片 + 解析真实上�
     user: { _id: 'a1', role: 'admin' },
     payload: { id: 'c1', audit: true },
   });
-  assert.deepEqual(admin.cat.photos.map((p) => p.photoId), ['p-ok', 'p-new']);
+  assert.deepEqual(admin.cat.photos.map((p) => p.photoId), ['p-ok', 'p-new', 'p-rej']);
   const pending = admin.cat.photos.filter((p) => p.photoId === 'p-new')[0];
   assert.equal(pending.uploaderId, 'u-uploader');
   assert.equal(pending.uploaderName, '铲屎官_3966', 'uploaderNickname 为空时用 users 表解析');

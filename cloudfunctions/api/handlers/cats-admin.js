@@ -530,7 +530,6 @@ async function reject({ db, user, payload }) {
 // 已被别的管理员处理掉的照片跳过（幂等，不报错），全部处理完这条审核自然消失。
 async function applyPhotoReview({ db, cloud, cat, photoIds, action }) {
   const photos = (cat.photos || []).slice();
-  const removedFiles = [];
   let approved = 0;
   let rejected = 0;
   photoIds.forEach((photoId) => {
@@ -540,8 +539,9 @@ async function applyPhotoReview({ db, cloud, cat, photoIds, action }) {
       photos[index] = { ...photos[index], status: 'approved' };
       approved += 1;
     } else {
-      removedFiles.push(photos[index].fileId);
-      photos.splice(index, 1);
+      // 驳回不删照片：上传者要在「我的提交 → 照片提交」里看到「已驳回」并自行删除，
+      // 公开页面与审核中心都不再展示；文件等上传者删除时再清理。
+      photos[index] = { ...photos[index], status: 'rejected' };
       rejected += 1;
     }
   });
@@ -560,8 +560,6 @@ async function applyPhotoReview({ db, cloud, cat, photoIds, action }) {
   await db.collection(CATS).doc(cat._id).update({
     data: { photos, coverPhotoId, updatedAt: now },
   });
-  // 驳回的照片文件不再被引用，尽力清理（失败不阻塞审核）
-  await deleteCloudFiles(cloud, removedFiles);
   return { approved, rejected, remaining, coverPhotoId, changed: true };
 }
 
@@ -652,6 +650,54 @@ async function rejectPhoto({ db, cloud, user, payload }) {
   return { rejected: true };
 }
 
+// 上传者视角的照片分组：「我的提交」里同一次批量上传的照片合成一条（与审核中心一致）。
+// 只展示还有「待审 / 已驳回」照片的分组；全部通过的分组不再出现在提交列表（状态在详情里看）。
+// 旧数据没有 batchId 时每张单独成组，避免和历史上的已通过照片合并后永远无法整组删除。
+function groupUploaderPhotos(cats, userId) {
+  const groups = new Map();
+  (cats || []).forEach((cat) => {
+    if (!cat || cat.deleted || cat.status !== 'approved') return;
+    (cat.photos || []).forEach((photo) => {
+      if (!photo || !photo.photoId || photo.uploaderId !== userId) return;
+      if (photo.status !== 'pending' && photo.status !== 'rejected' && photo.status !== 'approved') return;
+      const key = `${photo.batchId ? `batch:${photo.batchId}` : `photo:${photo.photoId}`}@${cat._id}`;
+      let group = groups.get(key);
+      if (!group) {
+        group = {
+          groupId: key,
+          catId: cat._id,
+          catName: cat.name || '',
+          campus: cat.campus || '',
+          photoIds: [],
+          deletableIds: [],
+          approvedCount: 0,
+          rejectedCount: 0,
+          pendingCount: 0,
+          thumbFileId: null,
+          takenMonth: null,
+          submittedAt: 0,
+        };
+        groups.set(key, group);
+      }
+      group.photoIds.push(photo.photoId);
+      if (photo.status === 'approved') {
+        group.approvedCount += 1;
+      } else {
+        group.deletableIds.push(photo.photoId);
+        if (photo.status === 'rejected') group.rejectedCount += 1;
+        else group.pendingCount += 1;
+      }
+      if (!group.thumbFileId && photo.status !== 'approved') group.thumbFileId = photo.fileId || null;
+      if (!group.thumbFileId) group.thumbFileId = photo.fileId || null;
+      if (!group.takenMonth) group.takenMonth = photo.takenMonth || null;
+      if ((photo.createdAt || 0) > group.submittedAt) group.submittedAt = photo.createdAt || 0;
+    });
+  });
+  return Array.from(groups.values())
+    .filter((group) => group.pendingCount + group.rejectedCount > 0)
+    .sort((a, b) => b.submittedAt - a.submittedAt);
+}
+
 async function listMySubmissions({ db, user }) {
   const res = await db
     .collection(CATS)
@@ -695,27 +741,35 @@ async function listMySubmissions({ db, user }) {
     }
   });
 
-  // 待审照片可能在别人的已通过猫上：扫一遍已通过猫，按 uploaderId 过滤
+  // 待审/已驳回照片可能在别人的已通过猫上：扫一遍已通过猫，按 uploaderId 分组。
+  // 与审核中心一致：同一次批量上传的照片是一条「共 N 张照片」，点开看每张状态。
   try {
     const allRes = await db
       .collection(CATS)
       .where({ status: 'approved', deleted: false })
       .limit(MAX_LIMIT)
       .get();
-    ((allRes && allRes.data) || []).forEach((cat) => {
-      (cat.photos || []).forEach((photo) => {
-        if (!photo || photo.status !== 'pending' || photo.uploaderId !== user._id) return;
-        items.push(
-          mySubmissionItem('photo', cat, {
-            status: 'pending',
-            photoId: photo.photoId,
-            thumbFileId: photo.fileId,
-            takenMonth: photo.takenMonth || null,
-            submittedAt: photo.createdAt || 0,
-            canDelete: true,
-          })
-        );
-      });
+    groupUploaderPhotos((allRes && allRes.data) || [], user._id).forEach((group) => {
+      const status =
+        group.pendingCount > 0 ? 'pending' : group.rejectedCount > 0 ? 'rejected' : 'approved';
+      items.push(
+        mySubmissionItem('photo', { _id: group.catId, name: group.catName, campus: group.campus }, {
+          status,
+          groupId: group.groupId,
+          photoId: group.photoIds[0] || null,
+          photoIds: group.photoIds,
+          deletableIds: group.deletableIds,
+          photoCount: group.photoIds.length,
+          approvedCount: group.approvedCount,
+          rejectedCount: group.rejectedCount,
+          pendingCount: group.pendingCount,
+          thumbFileId: group.thumbFileId,
+          takenMonth: group.takenMonth,
+          submittedAt: group.submittedAt,
+          // 只要这组照片有一张已通过，就不能整组删除，只能逐张删未通过/已驳回的
+          canDelete: group.approvedCount === 0,
+        })
+      );
     });
   } catch (e) {
     /* 读已通过猫失败：只展示自己的新猫/编辑，不阻塞页面 */
@@ -736,9 +790,9 @@ async function getMySubmission({ db, user, payload }) {
     if (!photo || photo.uploaderId !== user._id) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
     return {
       type: 'photo',
-      status: photo.status === 'pending' ? 'pending' : 'approved',
+      status: photo.status,
       canEdit: photo.status === 'pending',
-      canDelete: photo.status === 'pending',
+      canDelete: photo.status === 'pending' || photo.status === 'rejected',
       cat: { _id: cat._id, name: cat.name || '', campus: cat.campus || '' },
       photo: {
         photoId: photo.photoId,
@@ -766,6 +820,40 @@ async function getMySubmission({ db, user, payload }) {
     cat: projected,
     pendingEdit: projected.pendingEdit,
     relations: await relationsForCat(db, cat),
+  };
+}
+
+// 「我的提交 → 照片提交」详情：上传者查看一次上传的多张照片及各自审核状态
+// （待审无角标 / 已驳回 / 已通过），并据此决定能删哪些、能否整组删除。
+async function getMyPhotoSubmission({ db, user, payload }) {
+  const cat = await findCat(db, payload && payload.catId);
+  if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+  if (cat.status !== 'approved') throw new ApiError('CONFLICT', 'err.audit.photoInPendingCat');
+  const ids = normalizePhotoIds(payload);
+  if (!ids.length) throw new ApiError('VALIDATION', 'err.audit.noSelection');
+  const photos = (cat.photos || []).filter(
+    (photo) => photo && ids.indexOf(photo.photoId) >= 0 && photo.uploaderId === user._id
+  );
+  if (!photos.length) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+  const counts = { approved: 0, rejected: 0, pending: 0 };
+  photos.forEach((photo) => {
+    if (photo.status === 'approved') counts.approved += 1;
+    else if (photo.status === 'rejected') counts.rejected += 1;
+    else counts.pending += 1;
+  });
+  return {
+    type: 'photo',
+    cat: { _id: cat._id, name: cat.name || '', campus: cat.campus || '' },
+    photos: photos.map((photo) => ({
+      photoId: photo.photoId,
+      fileId: photo.fileId,
+      status: photo.status,
+      takenMonth: photo.takenMonth || null,
+      createdAt: photo.createdAt || 0,
+    })),
+    counts,
+    // 只要这组照片有一张已通过，就不能整组删除，只能逐张删待审/已驳回的
+    canDelete: counts.approved === 0,
   };
 }
 
@@ -900,22 +988,36 @@ async function deleteMySubmission({ db, cloud, user, payload }) {
   const cat = await findCat(db, payload && payload.catId);
   if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
   const now = Date.now();
-  const photoId = payload && payload.photoId;
+  const photoIds = normalizePhotoIds(payload);
 
-  if (photoId) {
+  // 照片提交（一次上传的一张/多张）：删待审或已驳回的照片，已通过的照片不能删；
+  // 删除后审核中心与公开页面都不再出现。
+  if (photoIds.length) {
+    // 照片提交只存在于已通过档案；待审新猫的照片随整条提交一起管理
+    if (cat.status !== 'approved') throw new ApiError('CONFLICT', 'err.audit.photoInPendingCat');
     const photos = (cat.photos || []).slice();
-    const index = photos.findIndex((p) => p && p.photoId === photoId);
-    if (index < 0) throw new ApiError('NOT_FOUND', 'err.photo.notFound');
-    const photo = photos[index];
-    if (photo.uploaderId !== user._id) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
-    if (photo.status !== 'pending') throw new ApiError('CONFLICT', 'err.photo.notPending');
-    photos.splice(index, 1);
-    const coverPhotoId = cat.coverPhotoId === photoId ? null : cat.coverPhotoId || null;
-    await db.collection(CATS).doc(cat._id).update({
-      data: { photos, coverPhotoId, updatedAt: now },
+    const targets = [];
+    photoIds.forEach((photoId) => {
+      const photo = photos.filter((p) => p && p.photoId === photoId)[0];
+      if (!photo) throw new ApiError('NOT_FOUND', 'err.photo.notFound');
+      if (photo.uploaderId !== user._id) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+      if (photo.status === 'approved') throw new ApiError('CONFLICT', 'err.photo.approvedCannotDelete');
+      if (targets.indexOf(photo) < 0) targets.push(photo);
     });
-    await deleteCloudFiles(cloud, [photo.fileId]);
-    return { deleted: true, type: 'photo' };
+    const removeIds = targets.map((photo) => photo.photoId);
+    const left = photos.filter((photo) => !photo || removeIds.indexOf(photo.photoId) < 0);
+    let coverPhotoId = cat.coverPhotoId || null;
+    const coverOk =
+      coverPhotoId && left.some((p) => p && p.photoId === coverPhotoId && p.status === 'approved');
+    if (!coverOk) {
+      const firstApproved = left.filter((p) => p && p.status === 'approved')[0];
+      coverPhotoId = firstApproved ? firstApproved.photoId : null;
+    }
+    await db.collection(CATS).doc(cat._id).update({
+      data: { photos: left, coverPhotoId, updatedAt: now },
+    });
+    await deleteCloudFiles(cloud, targets.map((photo) => photo.fileId));
+    return { deleted: true, type: 'photo', count: targets.length };
   }
 
   if (cat.submittedBy !== user._id) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
@@ -996,6 +1098,7 @@ module.exports = {
   reviewPhotos,
   listMySubmissions,
   getMySubmission,
+  getMyPhotoSubmission,
   updateMySubmission,
   deleteMySubmission,
   replaceMyPendingPhoto,
