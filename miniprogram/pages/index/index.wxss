@@ -250,3 +250,35 @@
   background: var(--color-primary, #2f6b4f);
   border-radius: 12rpx;
 }
+
+/* 统一按钮文字垂直居中 */
+.filter-reset,
+.filter-done {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-weight: 500;
+}
+
+.sort {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.fab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-weight: 500;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}

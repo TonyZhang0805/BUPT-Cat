@@ -84,3 +84,20 @@
   background: var(--color-primary, #2f6b4f);
   border-radius: 999rpx;
 }
+
+/* 统一按钮文字垂直居中 */
+.login-btn,
+.retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-weight: 500;
+}
+
+.campus-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}

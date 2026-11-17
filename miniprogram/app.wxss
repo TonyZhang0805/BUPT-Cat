@@ -39,6 +39,7 @@ page {
 
 button {
   background: initial;
+  font-weight: 500;
 }
 
 button:focus {
