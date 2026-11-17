@@ -4,6 +4,7 @@ const { keyForError } = require('../../utils/errors');
 const { displayNickname } = require('../../utils/cats');
 const photoMonth = require('../../utils/photo-month');
 const submissionFilter = require('../../utils/submission-filter');
+const { buildChips } = require('../../utils/chips');
 
 const STATUS_KEYS = { pending: 'status.pending', approved: 'status.approved', rejected: 'status.rejected' };
 const TYPE_KEYS = { new: 'my.type.new', photo: 'my.type.photo', edit: 'my.type.edit' };
@@ -80,26 +81,29 @@ Page({
   refreshLang() {
     this.setData({
       txt: buildText(),
-      typeTabs: this.buildTabs(),
-      statusTabs: this.buildStatusTabs(),
+      typeTabs: this.buildTabs(this.data.typeFilter),
+      statusTabs: this.buildStatusTabs(this.data.statusFilter),
     });
     const nav = this.selectComponent('#nav');
     if (nav && nav.refreshLang) nav.refreshLang();
     this.decorate();
   },
 
-  buildTabs() {
-    const active = this.data.typeFilter;
-    return TYPE_FILTERS.map((item) => ({ key: item.key, label: t(item.labelKey), active: item.key === active }));
+  // 显式传入 active：避免用 setData 之前的旧值构建 tabs（否则选中高亮会慢一拍/切不过去）
+  buildTabs(activeKey) {
+    const active = activeKey || 'all';
+    return buildChips(
+      TYPE_FILTERS.map((item) => ({ key: item.key, label: t(item.labelKey) })),
+      active
+    );
   },
 
-  buildStatusTabs() {
-    const active = this.data.statusFilter;
-    return STATUS_FILTERS.map((item) => ({
-      key: item.key,
-      label: t(item.labelKey),
-      active: item.key === active,
-    }));
+  buildStatusTabs(activeKey) {
+    const active = activeKey || 'all';
+    return buildChips(
+      STATUS_FILTERS.map((item) => ({ key: item.key, label: t(item.labelKey) })),
+      active
+    );
   },
 
   decorate() {
@@ -134,30 +138,26 @@ Page({
   async load() {
     try {
       const res = await callApi('listMySubmissions');
-      this.setData({ rawItems: (res && res.items) || [] });
-      this.decorate();
+      this.setData({ rawItems: (res && res.items) || [] }, () => this.decorate());
     } catch (e) {
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
     }
   },
 
   onSearch(e) {
-    this.setData({ keyword: e.detail.value });
-    this.applyFilter();
+    this.setData({ keyword: e.detail.value }, () => this.applyFilter());
   },
 
   onTypeTap(e) {
     const type = e.currentTarget.dataset.type;
     if (!type || type === this.data.typeFilter) return;
-    this.setData({ typeFilter: type, typeTabs: this.buildTabs() });
-    this.applyFilter();
+    this.setData({ typeFilter: type, typeTabs: this.buildTabs(type) }, () => this.applyFilter());
   },
 
   onStatusTap(e) {
     const status = e.currentTarget.dataset.status;
     if (!status || status === this.data.statusFilter) return;
-    this.setData({ statusFilter: status, statusTabs: this.buildStatusTabs() });
-    this.applyFilter();
+    this.setData({ statusFilter: status, statusTabs: this.buildStatusTabs(status) }, () => this.applyFilter());
   },
 
   onRowTap(e) {

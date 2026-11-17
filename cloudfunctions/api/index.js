@@ -70,6 +70,8 @@ const ACTIONS = {
   reject: { auth: true, run: catsAdmin.reject },
   approvePhoto: { auth: true, run: catsAdmin.approvePhoto },
   rejectPhoto: { auth: true, run: catsAdmin.rejectPhoto },
+  getPhotoReview: { auth: true, run: catsAdmin.getPhotoReview },
+  reviewPhotos: { auth: true, run: catsAdmin.reviewPhotos },
   listMySubmissions: { auth: true, run: catsAdmin.listMySubmissions },
   getMySubmission: { auth: true, run: catsAdmin.getMySubmission },
   updateMySubmission: { auth: true, run: catsAdmin.updateMySubmission },

@@ -14,6 +14,15 @@ const {
 const { resolveTakenMonth } = require('../lib/photo-month');
 
 const CATS = 'cats';
+// 一次上传（批量选图）共用一个 batchId：审核中心按 batchId 把同一次提交的多张照片
+// 合成一条「N 张待审照片」，管理员可以一次审核多张。
+const BATCH_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+function normalizeBatchId(raw) {
+  if (raw === undefined || raw === null || raw === '') return null;
+  if (typeof raw !== 'string' || !BATCH_ID_RE.test(raw)) return undefined; // undefined = 非法
+  return raw;
+}
 
 async function findCat(db, id) {
   try {
@@ -47,6 +56,9 @@ async function uploadPhoto({ db, cloud, user, payload }) {
   const takenMonth = resolveTakenMonth(payload.takenMonth);
   if (!takenMonth) throw new ApiError('VALIDATION', 'err.photo.monthInvalid');
 
+  const batchId = normalizeBatchId(payload.batchId);
+  if (batchId === undefined) throw new ApiError('VALIDATION', 'err.photo.invalidBatch');
+
   const config = await readConfig(db);
   // 管理员上传直接通过：管理员本身有审核权限，不能自己审自己；「照片需审核」只约束普通用户
   const status = isAdmin(user) ? 'approved' : photoStatus(config);
@@ -58,6 +70,7 @@ async function uploadPhoto({ db, cloud, user, payload }) {
     status,
     takenMonth,
     createdAt: Date.now(),
+    batchId,
   };
 
   const photos = (cat.photos || []).concat([photo]);

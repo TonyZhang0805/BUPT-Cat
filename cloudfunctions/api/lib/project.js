@@ -62,11 +62,14 @@ function projectPhoto(photo, role) {
   return out;
 }
 
-// 照片可见性：approved 所有人可见；pending 仅管理员 + 上传者本人可见（本人看到「待审」角标）
+// 照片可见性（owner 2026-11-18 规则）：
+// - approved：所有人可见；
+// - pending：只在「上传者本人」浏览猫咪详情/照片墙时可见（本人看到「待审」角标）；
+//   其他普通用户、管理员、创建者都看不到——待审内容只能在审核中心查看和审核，
+//   避免别人上传的待审照片提前出现在公开页面。
 function photoVisible(photo, role, viewerId) {
   if (!photo) return false;
   if (photo.status === 'approved') return true;
-  if (isAdmin(role)) return true;
   return !!viewerId && photo.uploaderId === viewerId;
 }
 
@@ -78,12 +81,17 @@ function withCatDefaults(out) {
   return out;
 }
 
-function projectCat(cat, role, viewerId) {
+// options.audit：仅管理员生效，审核详情页用它读取全部照片（含待审）。
+// 公开页面（详情/照片墙）不传该参数，待审照片只对上传者本人可见。
+function projectCat(cat, role, viewerId, options) {
   if (!cat || typeof cat !== 'object') return null;
+  const audit = !!(options && options.audit) && isAdmin(role);
   const out = pick(cat, PUBLIC_CAT_FIELDS);
   if (isAdmin(role)) Object.assign(out, pick(cat, ADMIN_CAT_FIELDS));
   out.photos = Array.isArray(cat.photos)
-    ? cat.photos.filter((p) => photoVisible(p, role, viewerId)).map((p) => projectPhoto(p, role))
+    ? cat.photos
+        .filter((p) => (audit ? !!p : photoVisible(p, role, viewerId)))
+        .map((p) => projectPhoto(p, role))
     : [];
   return withCatDefaults(out);
 }
