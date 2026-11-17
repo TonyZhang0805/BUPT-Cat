@@ -1,7 +1,7 @@
 'use strict';
 
 const { monthStart } = require('./stats');
-const { pair } = require('./relations');
+const { pair, inverse } = require('./relations');
 const { BREED_KEYS } = require('./breeds');
 
 const TAG_KEYS = ['gentle', 'nervous', 'friendly', 'shy', 'foodie'];
@@ -265,13 +265,16 @@ function buildSeedCats({ owner, now }) {
 function buildSeedRelations({ owner, now }) {
   const ts = now || Date.now();
   const createdBy = owner && owner._id ? owner._id : null;
+  const byId = new Map(CAT_SEEDS.map((seed) => [`seed-cat-${seed.id}`, seed]));
   return RELATION_SEEDS.map((seed, index) => {
     const p = pair(`seed-cat-${seed.a}`, `seed-cat-${seed.b}`);
+    const a = byId.get(p.aId);
     return {
       _id: `${p.aId}_${p.bId}`,
       aId: p.aId,
       bId: p.bId,
       type: seed.type,
+      inverseType: inverse(seed.type, a ? a.sex : null),
       createdAt: ts + index * 1000,
       updatedAt: ts + index * 1000,
       createdBy,

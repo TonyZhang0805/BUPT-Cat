@@ -87,12 +87,23 @@ function storageTypeFromSelection(selectedType, currentIsA, currentSex) {
   return null;
 }
 
-// 读取换算：存储 type 描述 bId 相对 aId。
-// 当前猫在 aId 侧 → type；在 bId 侧 → inverse(type, 对方(aId)性别)。
-// otherSex 传「对方那只猫」的性别（即 aId 的性别）。
+// 存储两份角色：type = bId 相对 aId（aId 页面展示），
+// inverseType = aId 相对 bId（bId 页面展示）。逆推只用于兼容旧文档。
+// 这样「未知性别的猫被显式设为爸爸」不会在显示时被默认成妈妈。
+function buildStoredTypes(selectedType, currentIsA, currentSex) {
+  if (!selectedType) return null;
+  if (currentIsA) {
+    return { type: selectedType, inverseType: inverse(selectedType, currentSex) };
+  }
+  return { type: inverse(selectedType, currentSex), inverseType: selectedType };
+}
+
+// 读取换算：aId 页面看 type；bId 页面看 inverseType。旧文档没有 inverseType 时才逆推。
+// otherSex 传「对方那只猫」的性别（aId 的性别），仅在旧文档兜底时使用。
 function displayType(row, catId, otherSex) {
   if (!row) return null;
   if (row.aId === catId) return row.type;
+  if (row.inverseType) return row.inverseType;
   return inverse(row.type, otherSex);
 }
 
@@ -144,6 +155,7 @@ async function prepareRelations(db, catId, list) {
     if (!validateTypeForSex(item.type, target.sex)) {
       throw new ApiError('VALIDATION', 'err.cat.relationTypeInvalid');
     }
+    item.targetSex = target.sex === undefined ? null : target.sex;
   }
   return items;
 }
@@ -290,7 +302,7 @@ async function relationSummariesForCats(db, cats) {
     const b = byId.get(row.bId);
     if (!a || !b) continue; // 另一端未通过/已删除/不在快照范围
     const typeForA = row.type;
-    const typeForB = inverse(row.type, a.sex);
+    const typeForB = row.inverseType || inverse(row.type, a.sex);
     if (typeForA) result.get(a._id).push({ type: typeForA, name: b.name || '' });
     if (typeForB) result.get(b._id).push({ type: typeForB, name: a.name || '' });
   }
@@ -300,10 +312,23 @@ async function relationSummariesForCats(db, cats) {
 
 // ---------- 写 ----------
 
+// 当前猫自己的角色（bId 侧是 type、aId 侧是 inverseType）性别变了要重新规范化
+// （father→mother、son→daughter、child→son/daughter）。对方的角色不变。
+function normalizeStoredTypeForCatSex(type, sex) {
+  if (type === 'mother' || type === 'father') return parentOf(sex);
+  if (type === 'son' || type === 'daughter' || type === 'child') return childOf(sex);
+  return type;
+}
+
 // 把校验过的 items 落库：与现有 doc diff（删不在新列表的、upsert 新增/变更）。
 // cat: {_id, sex}；sex 用于 bId 侧写入的反推。
+//
+// 关键：对方编辑保存时会把“当前视角的显示类型”全量回传，而显示→存储是有损的
+// （例如 A 的页面看到 B 是 son，B 的存储规范类型可能是 father）。所以已存在的关系
+// 如果“按当前视角显示出来的类型”与用户提交的一致，就保留原规范类型，不重写；
+// 否则才按当前猫性别重新计算。性别变化时先把 bId 侧的角色按新性别规范化。
 async function persistRelations(db, cat, items, options) {
-  if (!cat || !cat._id || !Array.isArray(items)) return { saved: 0, removed: 0 };
+  if (!cat || !cat._id) return { saved: 0, removed: 0, normalized: 0 };
   const opts = options || {};
   const now = opts.now || Date.now();
   const actorId = opts.actorId || null;
@@ -312,23 +337,74 @@ async function persistRelations(db, cat, items, options) {
   const existingByPair = new Map();
   for (const row of existing) existingByPair.set(row._id, row);
 
+  let normalized = 0;
+  if (opts.sexChanged) {
+    await ensureCollection(db, RELATIONS);
+    for (const row of existing) {
+      if (row.bId === cat._id) {
+        // 当前猫是 bId：它自己的角色是 type
+        const next = normalizeStoredTypeForCatSex(row.type, cat.sex);
+        if (!next || next === row.type) continue;
+        try {
+          await db.collection(RELATIONS).doc(row._id).update({ data: { type: next, updatedAt: now } });
+          row.type = next;
+          normalized += 1;
+        } catch (e) {
+          /* 单条失败不阻塞其余关系 */
+        }
+      } else if (row.aId === cat._id) {
+        // 当前猫是 aId：它自己的角色是 inverseType（旧文档按新性别补算）
+        const next = row.inverseType
+          ? normalizeStoredTypeForCatSex(row.inverseType, cat.sex)
+          : inverse(row.type, cat.sex);
+        if (!next || next === row.inverseType) continue;
+        try {
+          await db.collection(RELATIONS).doc(row._id).update({ data: { inverseType: next, updatedAt: now } });
+          row.inverseType = next;
+          normalized += 1;
+        } catch (e) {
+          /* 单条失败不阻塞其余关系 */
+        }
+      }
+    }
+  }
+
+  // items 为 null/undefined：只做性别规范化，不改关系集合
+  if (!Array.isArray(items)) return { saved: existing.length, removed: 0, normalized };
+
   const desired = new Map();
   for (const item of items) {
     const p = pair(cat._id, item.catId);
     const _id = `${p.aId}_${p.bId}`;
-    const type = storageTypeFromSelection(item.type, p.aId === cat._id, cat.sex);
-    if (!type) throw new ApiError('VALIDATION', 'err.cat.relationTypeInvalid');
-    desired.set(_id, { _id, aId: p.aId, bId: p.bId, type });
+    const old = existingByPair.get(_id);
+    const targetSex = item.targetSex === undefined ? null : item.targetSex;
+    let stored = null;
+    if (old) {
+      const shown = displayType(old, cat._id, targetSex);
+      // 用户没有改变“当前视角看到的关系”：保留原两份角色，避免有损往返改写
+      if (shown === item.type) {
+        const aIdSex = p.aId === cat._id ? cat.sex : targetSex;
+        stored = {
+          type: old.type,
+          inverseType: old.inverseType || inverse(old.type, aIdSex),
+        };
+      }
+    }
+    if (!stored) stored = buildStoredTypes(item.type, p.aId === cat._id, cat.sex);
+    if (!stored || !stored.type || !stored.inverseType) {
+      throw new ApiError('VALIDATION', 'err.cat.relationTypeInvalid');
+    }
+    desired.set(_id, { _id, aId: p.aId, bId: p.bId, type: stored.type, inverseType: stored.inverseType });
   }
 
   const toRemove = [...existingByPair.keys()].filter((id) => !desired.has(id));
   const toCreate = [...desired.values()].filter((row) => !existingByPair.has(row._id));
   const toUpdate = [...desired.values()].filter((row) => {
     const old = existingByPair.get(row._id);
-    return old && old.type !== row.type;
+    return old && (old.type !== row.type || old.inverseType !== row.inverseType);
   });
   if (!toRemove.length && !toCreate.length && !toUpdate.length) {
-    return { saved: desired.size, removed: 0 };
+    return { saved: desired.size, removed: 0, normalized };
   }
 
   await ensureCollection(db, RELATIONS);
@@ -345,9 +421,11 @@ async function persistRelations(db, cat, items, options) {
     });
   }
   for (const row of toUpdate) {
-    await db.collection(RELATIONS).doc(row._id).update({ data: { type: row.type, updatedAt: now } });
+    await db.collection(RELATIONS).doc(row._id).update({
+      data: { type: row.type, inverseType: row.inverseType, updatedAt: now },
+    });
   }
-  return { saved: desired.size, removed: toRemove.length };
+  return { saved: desired.size, removed: toRemove.length, normalized };
 }
 
 // 一步走：校验 + 落库（当前猫必须已有 _id）
@@ -394,9 +472,11 @@ module.exports = {
   childOf,
   parentOf,
   inverse,
+  normalizeStoredTypeForCatSex,
   isValidType,
   validateTypeForSex,
   storageTypeFromSelection,
+  buildStoredTypes,
   displayType,
   normalizeRequested,
   prepareRelations,

@@ -153,7 +153,7 @@
   background: var(--color-surface, #ffffff);
   border-radius: 28rpx 28rpx 0 0;
   box-sizing: border-box;
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: 0;
 }
 
 .filter-head {

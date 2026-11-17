@@ -653,17 +653,35 @@
 | F41 | 详情取消→返回消失；未返回可点回；列表取消立即消失 | ☑ 收藏页列表取消后 cats/total 归 0（接口 + 页面状态验证） | ☐ |
 | F42 | `getAiSnapshot` 结构正确且无敏感字段；`aiAsk` 仍占位 | ☑ 24 只猫、stats 同看板；JSON 不含 location/fileId/uploader/openid | ☐ |
 | F43 | 新增文案 zh/en 完整，切换即时生效 | ☑ 看板 EN 文案 / tabBar Home/Data/Me（`v2-stats-en.jpg`）；434/434 keys | ☐ |
-| F44 | 回归 F1–F25 关键流程 | ☐ 单测 340 全过；登录/列表/详情/评论/审批关键路径待真机回归 | ☐ |
+| F44 | 回归 F1–F25 关键流程 | ☐ 单测 350 全过；登录/列表/详情/评论/审批关键路径待真机回归 | ☐ |
 | F45 | 空态/错误态/加载态：无猫、无收藏、无用户、网络失败可重试 | ☑ 收藏空态、看板加载失败/重试、用户搜索空态 | ☐ |
 
 ## v2 自动化记录
 
-- 单测：`cd cloudfunctions/api && node --test tests/*.test.js` → **340/340 pass**（基线 203，新增 137）
+- 单测：`cd cloudfunctions/api && node --test tests/*.test.js` → **350/350 pass**（基线 203，新增 147）
 - i18n：`node scripts/check-i18n.js` → **OK，zh 434 / en 434 keys**
 - 品种一致性：`node scripts/check-breeds.js` → **OK，39 个 key 云端/客户端一致，含未知共 40 项**
 - JS 语法：全部 `node --check` 通过
 - 云函数部署：`execution_success`（75 files / 126.5 KB），`getStats` / `favorite` / `unfavorite` / `getCat.relations` / `listCatOptions` / `getAiSnapshot` / `ensureCollections` 已在真实环境调用通过
 - 测试数据：临时猫 `v2关系测试A/B` 已软删并硬删，`cat_relations` / `cat_favorites` 已清空；测试收藏已取消
+
+## 独立审查与修复（2026-11-17 晚，v2 合入后）
+
+两个只读 reviewer（后端/小程序端）审查 v2 diff，发现并已修复：
+
+| 编号 | 问题 | 修复 |
+|---|---|---|
+| H1 | 注销账号不清理 `cat_favorites`，收藏数永久虚高；待审投稿撤回不清理关系 | 注销时删除收藏行并按猫扣回 `favoriteTotal`（负数兜底）；待审投稿清关系；补测试 |
+| H2/M1 | 关系只存单向规范类型：对方保存表单会把「未知性别的爸爸」改写成妈妈；性别变化只修一侧 | 关系文档增加 `inverseType`（双向角色），读取按视角取；未变关系保留原值；改性别只规范化当前猫自己的角色；补 6 条回归测试 |
+| M2 | 提交猫后关系写失败会留下半成品，重试产生重复待审 | 关系写失败回滚刚建的猫；关系先写再写猫字段 |
+| M3 | 并发/连点取消收藏会多扣 1 | 只有 `removeWhere` 真的删掉记录才扣；补并发测试 |
+| M4 | 删猫不清收藏行 | 删猫时 best-effort 清 `cat_favorites` |
+| M1(client) | 关系卡无封面用人像占位 | 统一用猫占位图 |
+| M2(client) | 用户角色 chip 高亮停在「全部」 | `buildRoleTabs(role)` 显式传新角色 |
+| M3(client) | 审核详情看不到品种/失踪/关系 | 审核页新增 breed/isMissing/关系摘要 |
+| L1–L7 | 看板领养并入绝育卡、收藏页无错误重试、英文单复数、筛选 safe-area、死 import、非法 breed 回填等 | 已修（错误文案切语言刷新留作已知限制） |
+
+**测试**：350/350；i18n 434/434；品种一致性 OK；全部 JS 语法 OK。云函数已重新部署并真实调用验证。
 
 ## 待 owner 处理/确认
 

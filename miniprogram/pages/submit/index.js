@@ -3,7 +3,7 @@ const { callApi, getToken } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
 const { tagOptions } = require('../../utils/tags');
 const { preparePhoto } = require('../../utils/image');
-const { resolveTempUrls } = require('../../utils/cats');
+const { resolveTempUrls, PLACEHOLDER } = require('../../utils/cats');
 const breedUtil = require('../../utils/breeds');
 const relationUtil = require('../../utils/relations');
 
@@ -159,7 +159,7 @@ Page({
       const yearIndex = Math.max(0, YEARS.indexOf(cat.birthYear));
       const monthIndex = Math.max(0, MONTHS.indexOf(cat.birthMonth));
       const sexIndex = Math.max(0, SEX_VALUES.indexOf(cat.sex));
-      const breed = cat.breed || null;
+      const breed = breedUtil.isValidBreed(cat.breed) ? (cat.breed || null) : null;
       const pos = breedUtil.pickerValueOf(breed);
       const relations = catRelations.map((rel) => ({
         catId: rel.catId,
@@ -175,11 +175,11 @@ Page({
       if (coverFileIds.length) {
         const urlMap = await resolveTempUrls(coverFileIds);
         relations.forEach((rel) => {
-          rel.coverUrl = (rel.coverFileId && urlMap[rel.coverFileId]) || '/images/avatar.png';
+          rel.coverUrl = (rel.coverFileId && urlMap[rel.coverFileId]) || PLACEHOLDER;
         });
       } else {
         relations.forEach((rel) => {
-          rel.coverUrl = '/images/avatar.png';
+          rel.coverUrl = PLACEHOLDER;
         });
       }
       this.setData({
@@ -242,7 +242,7 @@ Page({
     const list = (relations || []).map((rel) => ({
       ...rel,
       typeLabel: relationUtil.relationLabel(rel.type),
-      coverUrl: rel.coverUrl || '/images/avatar.png',
+      coverUrl: rel.coverUrl || PLACEHOLDER,
       campusLabel: rel.campus ? campusLabel(rel.campus) : '',
     }));
     this.setData({ relations: list });
@@ -437,7 +437,7 @@ Page({
         sex: cat.sex,
         campus: cat.campus,
         campusLabel: cat.campus ? campusLabel(cat.campus) : '',
-        coverUrl: (cat.coverFileId && urlMap[cat.coverFileId]) || '/images/avatar.png',
+        coverUrl: (cat.coverFileId && urlMap[cat.coverFileId]) || PLACEHOLDER,
       }));
       this.setData({ relOptions: options, relOptionsLoading: false });
       // 编辑已有关系时保持选中态（目标可能已被排除逻辑保留）
@@ -510,7 +510,7 @@ Page({
       campus: option.campus || (existing && existing.campus) || '',
       sex: option.sex !== undefined ? option.sex : existing && existing.sex,
       coverFileId: (existing && existing.coverFileId) || null,
-      coverUrl: option.coverUrl || (existing && existing.coverUrl) || '/images/avatar.png',
+      coverUrl: option.coverUrl || (existing && existing.coverUrl) || PLACEHOLDER,
     };
     const list = (this.data.relations || []).filter((rel) => rel.catId !== catId).concat([entry]);
     this.decorateRelations(list);
