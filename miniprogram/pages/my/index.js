@@ -1,22 +1,63 @@
 const { t } = require('../../utils/i18n');
 const { callApi } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
+const { displayNickname } = require('../../utils/cats');
+const photoMonth = require('../../utils/photo-month');
+const submissionFilter = require('../../utils/submission-filter');
 
 const STATUS_KEYS = { pending: 'status.pending', approved: 'status.approved', rejected: 'status.rejected' };
+const TYPE_KEYS = { new: 'my.type.new', photo: 'my.type.photo', edit: 'my.type.edit' };
+const TYPE_FILTERS = [
+  { key: 'all', labelKey: 'my.typeAll' },
+  { key: 'new', labelKey: 'my.type.new' },
+  { key: 'photo', labelKey: 'my.type.photo' },
+  { key: 'edit', labelKey: 'my.type.edit' },
+];
+const STATUS_FILTERS = [
+  { key: 'all', labelKey: 'my.statusAll' },
+  { key: 'pending', labelKey: 'status.pending' },
+  { key: 'approved', labelKey: 'status.approved' },
+  { key: 'rejected', labelKey: 'status.rejected' },
+];
+
+const CAMPUS_KEYS = { xitucheng: 'tab.xitucheng', shahe: 'tab.shahe' };
+
+function campusLabel(campus) {
+  return t(CAMPUS_KEYS[campus] || CAMPUS_KEYS.xitucheng);
+}
+
+function formatDate(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  const pad = (n) => (n < 10 ? `0${n}` : String(n));
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
 
 function buildText() {
   return {
     title: t('me.mySubmissionsTitle'),
     empty: t('me.emptySubmissions'),
     reason: t('my.rejectReason'),
-    pendingEditHint: t('my.pendingEditHint'),
+    search: t('my.searchPlaceholder'),
+    filterType: t('my.filterType'),
+    filterStatus: t('my.filterStatus'),
+    emptySearch: t('my.emptySearch'),
+    submitTime: t('my.submitTime'),
+    photoMonth: t('my.photoMonth'),
   };
 }
 
 Page({
   data: {
     txt: {},
-    cats: [],
+    rawItems: [],
+    items: [],
+    keyword: '',
+    typeFilter: 'all',
+    statusFilter: 'all',
+    typeTabs: [],
+    statusTabs: [],
+    emptyText: '',
   },
 
   onLoad() {
@@ -31,41 +72,101 @@ Page({
   },
 
   refreshLang() {
-    this.setData({ txt: buildText() });
+    this.setData({
+      txt: buildText(),
+      typeTabs: this.buildTabs(),
+      statusTabs: this.buildStatusTabs(),
+    });
     const nav = this.selectComponent('#nav');
     if (nav && nav.refreshLang) nav.refreshLang();
     this.decorate();
   },
 
-  decorate() {
-    const cats = (this.data.rawCats || []).map((cat) => ({
-      ...cat,
-      statusLabel: t(STATUS_KEYS[cat.status] || STATUS_KEYS.pending),
+  buildTabs() {
+    const active = this.data.typeFilter;
+    return TYPE_FILTERS.map((item) => ({ key: item.key, label: t(item.labelKey), active: item.key === active }));
+  },
+
+  buildStatusTabs() {
+    const active = this.data.statusFilter;
+    return STATUS_FILTERS.map((item) => ({
+      key: item.key,
+      label: t(item.labelKey),
+      active: item.key === active,
     }));
-    this.setData({ cats });
+  },
+
+  decorate() {
+    const items = (this.data.rawItems || []).map((item) => ({
+      ...item,
+      key: `${item.type}:${item.catId}:${item.photoId || ''}`,
+      typeLabel: t(TYPE_KEYS[item.type] || TYPE_KEYS.new),
+      statusLabel: t(STATUS_KEYS[item.status] || STATUS_KEYS.pending),
+      campusLabel: campusLabel(item.campus),
+      submitTimeLabel: formatDate(item.submittedAt),
+      monthLabel: photoMonth.isValidMonth(item.takenMonth) ? photoMonth.monthLabel(item.takenMonth) : '',
+      submitterLabel: displayNickname(item.submitterName) || item.submitterName || '',
+    }));
+    this.rawDecorated = items;
+    this.applyFilter();
+  },
+
+  applyFilter() {
+    const items = submissionFilter.filterSubmissions(this.rawDecorated || [], {
+      keyword: this.data.keyword,
+      type: this.data.typeFilter,
+      status: this.data.statusFilter,
+    });
+    const filtering = submissionFilter.isFiltering({
+      keyword: this.data.keyword,
+      type: this.data.typeFilter,
+      status: this.data.statusFilter,
+    });
+    this.setData({ items, emptyText: filtering ? this.data.txt.emptySearch : this.data.txt.empty });
   },
 
   async load() {
     try {
-      const { cats } = await callApi('listMySubmissions');
-      this.setData({ rawCats: cats || [] });
+      const res = await callApi('listMySubmissions');
+      this.setData({ rawItems: (res && res.items) || [] });
       this.decorate();
     } catch (e) {
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
     }
   },
 
-  onTapCat(e) {
-    const id = e.currentTarget.dataset.id;
+  onSearch(e) {
+    this.setData({ keyword: e.detail.value });
+    this.applyFilter();
+  },
+
+  onTypeTap(e) {
+    const type = e.currentTarget.dataset.type;
+    if (!type || type === this.data.typeFilter) return;
+    this.setData({ typeFilter: type, typeTabs: this.buildTabs() });
+    this.applyFilter();
+  },
+
+  onStatusTap(e) {
     const status = e.currentTarget.dataset.status;
-    // 待审/被驳回的档案详情接口取不到，跳过去只会显示「猫咪不存在」，改为提示当前状态
-    if (status !== 'approved') {
-      wx.showToast({ title: t(STATUS_KEYS[status] || 'status.pending'), icon: 'none' });
+    if (!status || status === this.data.statusFilter) return;
+    this.setData({ statusFilter: status, statusTabs: this.buildStatusTabs() });
+    this.applyFilter();
+  },
+
+  onRowTap(e) {
+    const dataset = e.currentTarget.dataset;
+    if (!dataset.id) return;
+    // 已通过的新猫直接看猫详情；其余（待审新猫/编辑/照片）进入「提交详情」页
+    if (dataset.type === 'new' && dataset.status === 'approved') {
+      wx.navigateTo({ url: `/pages/detail/index?id=${dataset.id}` });
       return;
     }
-    wx.navigateTo({ url: `/pages/detail/index?id=${id}` });
+    let url = `/pages/my-submission/index?catId=${dataset.id}`;
+    if (dataset.type === 'photo' && dataset.photo) url += `&photoId=${dataset.photo}`;
+    wx.navigateTo({ url });
   },
-  // 下拉刷新：重新拉我的投稿列表
+
   async onPullDownRefresh() {
     try {
       await this.load();

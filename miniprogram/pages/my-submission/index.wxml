@@ -1,0 +1,71 @@
+<view class="page">
+  <nav-bar id="nav" title-key="my.submissionDetail" show-back="{{true}}"></nav-bar>
+
+  <view class="empty" wx:if="{{loadError}}">
+    <view>{{loadError}}</view>
+    <view class="retry" bindtap="load">{{txt.retry}}</view>
+  </view>
+  <view class="loading" wx:elif="{{loading}}">{{txt.loading}}</view>
+
+  <block wx:else>
+    <view class="card">
+      <view class="type-row">
+        <text class="type-badge type-{{type}}">{{typeLabel}}</text>
+        <text class="status status-{{status}}">{{statusLabel}}</text>
+        <text class="cat-name" wx:if="{{type !== 'photo'}}">{{catName}}</text>
+      </view>
+      <view class="reason" wx:if="{{rejectReason}}">{{txt.reason}}: {{rejectReason}}</view>
+    </view>
+
+    <!-- 单张待审照片：直接展示照片 + 拍摄月份 -->
+    <view class="card" wx:if="{{type === 'photo'}}">
+      <view class="cat-name">{{catName}}</view>
+      <view class="campus-meta">{{campusLabel}}</view>
+      <image class="big-photo" wx:if="{{photoUrl}}" src="{{photoUrl}}" mode="aspectFill" bindtap="onPreviewFocus" />
+      <view class="month-line" wx:if="{{photoMonthLabel}}">{{txt.photoMonth}}: {{photoMonthLabel}}</view>
+    </view>
+
+    <!-- 新猫 / 待审编辑：完整提交内容 -->
+    <block wx:else>
+      <view class="card">
+        <view class="field-row" wx:for="{{fields}}" wx:key="key">
+          <text class="field-label">{{item.label}}</text>
+          <text class="field-value">{{item.value}}</text>
+        </view>
+      </view>
+
+      <view class="card" wx:if="{{relations.length}}">
+        <view class="section-title">{{txt.relations}}</view>
+        <view class="field-row" wx:for="{{relations}}" wx:key="catId">
+          <text class="field-label">{{item.name}}</text>
+          <text class="field-value">{{item.typeLabel}}</text>
+        </view>
+      </view>
+
+      <view class="card">
+        <view class="section-title">{{txt.photos}}</view>
+        <view class="empty-inline" wx:if="{{!photos.length}}">{{txt.noPhoto}}</view>
+        <view class="photo-grid" wx:else>
+          <view class="photo-cell" wx:for="{{photos}}" wx:key="photoId">
+            <image
+              class="photo"
+              src="{{item.url}}"
+              mode="aspectFill"
+              data-index="{{index}}"
+              bindtap="onPreview"
+            />
+            <view class="photo-month" wx:if="{{item.monthLabel}}">{{item.monthLabel}}</view>
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <view class="hint" wx:if="{{canEdit}}">{{txt.editHint}}</view>
+    <button id="btn-edit-my-submission" class="btn-primary" wx:if="{{canEdit}}" bindtap="onEdit">
+      {{type === 'photo' ? txt.replacePhoto : txt.edit}}
+    </button>
+    <button id="btn-view-cat" class="btn-ghost" wx:if="{{type === 'new' && status === 'approved'}}" bindtap="onViewCat">
+      {{txt.viewCat}}
+    </button>
+  </block>
+</view>

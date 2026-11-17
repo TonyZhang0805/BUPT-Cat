@@ -38,8 +38,6 @@ function buildText() {
     roleFilter: t('users.roleFilter'),
     searchEmpty: t('users.searchEmpty'),
     loading: t('common.loading'),
-    initCollections: t('users.initCollections'),
-    initCollectionsHint: t('users.initCollectionsHint'),
   };
 }
 
@@ -248,24 +246,6 @@ Page({
       .catch((err) => wx.showToast({ title: t(keyForError(err)), icon: 'none' }));
   },
 
-  // 幂等创建 v2 新集合（cat_favorites / cat_relations）；已存在不会报错
-  async onInitCollections() {
-    if (!this.data.isOwner) {
-      wx.showToast({ title: this.data.txt.ownerOnly, icon: 'none' });
-      return;
-    }
-    wx.showLoading({ title: this.data.txt.loading, mask: true });
-    try {
-      const res = await callApi('ensureCollections');
-      wx.hideLoading();
-      const created = (res && res.created) || [];
-      wx.showToast({ title: t('users.initCollectionsDone', { n: created.length }), icon: 'none' });
-      this.load();
-    } catch (err) {
-      wx.hideLoading();
-      wx.showToast({ title: t(keyForError(err)), icon: 'none' });
-    }
-  },
   // 下拉刷新：重新拉用户列表与配置
   async onPullDownRefresh() {
     try {

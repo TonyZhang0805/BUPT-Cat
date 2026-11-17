@@ -1,9 +1,9 @@
 # BUPT 校园猫 v2 PRD / 开发计划 / 测试验收
 
-- 版本：v2.2
-- 日期：2026-11-17（v2.2 增补：照片墙三行折叠 + 按月分组筛选、照片拍摄月份）
-- 状态：v2.0/v2.1 已完成并合入；v2.2 开发完成
-- 范围：品种、猫际关系、失踪标签、筛选器、用户搜索/筛选、数据看板、收藏（含纪念墙/搜索/筛选/排序）、照片墙与拍摄月份、AI 取数接口（只预留，不做 AI 问答）
+- 版本：v2.3
+- 日期：2026-11-17（v2.3 增补：我的提交查看/编辑/重新提交、审核中心扁平搜索筛选、集合初始化改为部署前自动完成）
+- 状态：v2.0–v2.2 已完成并合入；v2.3 开发完成
+- 范围：品种、猫际关系、失踪标签、筛选器、用户搜索/筛选、数据看板、收藏（含纪念墙/搜索/筛选/排序）、照片墙与拍摄月份、我的提交与审核中心、AI 取数接口（只预留，不做 AI 问答）
 - 基线：设计文档 v1.7；现有 203 条单测、i18n 308 key
 
 ## 1. 目标与成功标准
@@ -124,6 +124,22 @@
 - **审核可见**：管理员在审核中心列表、审核详情（含新增单张照片审核）都能看到用户提交的拍摄月份。
 - **存量迁移**：新增 owner-only、幂等 action `backfillPhotoMonths`，把已有照片缺失的 `takenMonth` 统一补为当前月；本次已执行（16 只猫 / 45 张照片 → 2026-11）。
 
+### 3.10 我的提交与审核中心（F52–F54）
+
+- **我的提交**：从「我的」进入后，列表混排三类提交，每条开头标类型（添加新猫 / 添加照片 / 待审编辑）与审核状态（待审核 / 已通过 / 已驳回）。
+  - **搜索**：关键词匹配猫名/提交人；**筛选**：提交类型 + 审核状态；逻辑与首页一致（维度内单选、维度间 AND）。
+  - **查看**：点击未通过的提交进入「提交详情」，可完整查看自己提交的字段、性格标签、关系、照片（含拍摄月份）与驳回理由；已通过的新猫直接进猫详情。
+  - **编辑并重新提交**：
+    - 待审/被驳回的**新猫**：进入提交表单的全量编辑模式（名字、校区、出生年月、性别、品种、简介、标签、状态位、关系、照片均可改），保存后**更新同一条待审记录**（`status=pending`、清空驳回理由），不会在管理员审核中心新增一条。
+    - **待审编辑**：打开原提交表单，回填上一次待审编辑内容，再次保存仍写 `pendingEdit`，审核条目不变。
+    - **待审照片**：进入「更换照片」页，上传后**原地替换同 photoId** 的文件与拍摄月份，审核条目不变。
+  - 服务端新增 `getMySubmission`（仅本人/本人上传的照片）、`updateMySubmission`（仅本人 pending/rejected 新猫）、`replaceMyPendingPhoto`（仅本人 pending 照片）；均有归属与状态校验。
+- **审核中心**：不再分「新提交/待审编辑/待审照片」三组，改为**一条条审核信息**平铺。
+  - 每条开头类型徽标（添加新猫/添加照片/待审编辑），旁边猫名/缩略图/校区/提交人/拍摄月份。
+  - 顶部搜索（猫名/提交人关键词）；筛选支持**审核类型**与**提交用户**；搜索与筛选叠加，逻辑与我的提交一致。
+  - 新猫/待审编辑行可直接「通过/驳回」，照片行点进审核详情处理（原审核详情页不变）。
+- **集合初始化**：移除「用户管理 → 配置 → 初始化新集合」按钮；`ensureCollections` action 保留为部署/运维接口，部署前由开发执行（本次已执行：`cat_favorites` / `cat_relations` 均已存在）。
+
 ## 4. 数据模型
 
 ### 4.1 cats 新增
@@ -174,8 +190,11 @@ catStarAt: null | timestamp,
 | `getAiSnapshot` | false | `{}` | 见 5.5 |
 | `ensureCollections` | true(owner) | `{}` | `{created:[],existed:[]}` |
 | `backfillPhotoMonths` | true(owner) | `{}` | `{month:'YYYY-MM', updatedCats, updatedPhotos}`（幂等迁移） |
+| `getMySubmission` | true | `{catId, photoId?}` | 本人新猫/编辑/照片的完整提交详情（含 `canEdit`） |
+| `updateMySubmission` | true | `{catId, fields, relations?, keepPhotoIds?, photoFileId?, photoSize?, photoTakenMonth?}` | 更新同一条待审新猫并重新进入 pending |
+| `replaceMyPendingPhoto` | true | `{catId, photoId, fileId, size?, takenMonth?}` | 同 photoId 原地替换待审照片 |
 
-改动：`listCats` / `getCat` 补 `breed/isMissing/favoriteTotal/myFavorited`，`getCat` 补 `relations`；`submitCat` / `updateCat` 支持品种、失踪、关系与时间戳；`approve` / `reject` / `deleteCat` / `seed` / `reset` 处理新集合清理。v2.2：`uploadPhoto` 增加 `takenMonth`，`submitCat` 增加 `photoTakenMonth`，`projectPhoto` 暴露 `takenMonth`，新增 `backfillPhotoMonths`。
+改动：`listCats` / `getCat` 补 `breed/isMissing/favoriteTotal/myFavorited`，`getCat` 补 `relations`；`submitCat` / `updateCat` 支持品种、失踪、关系与时间戳；`approve` / `reject` / `deleteCat` / `seed` / `reset` 处理新集合清理。v2.2：`uploadPhoto` 增加 `takenMonth`，`submitCat` 增加 `photoTakenMonth`，`projectPhoto` 暴露 `takenMonth`，新增 `backfillPhotoMonths`。v2.3：`listPending` 增加扁平 `items`（类型/提交者/缩略图/拍摄月）；`listMySubmissions` 增加 `items`（新猫/编辑/照片）；新增 `getMySubmission` / `updateMySubmission` / `replaceMyPendingPhoto`；`flattenPendingPhotos` 带 `uploaderId`。
 
 ### 5.2 投影与可写字段
 
@@ -232,6 +251,7 @@ getStats(scope) -> {
 - **收藏**：`cat-card` 点赞右侧星 + 计数（`favoriteTotal/myFavorited`），事件 `favorite/unfavorite`；详情 `meta-row` 同样；新增 `pages/favorites`，`listFavorites` 拉数据，`onShow` 刷新；我的加入口。**v2.1**：收藏页增加纪念墙 tab 与搜索/筛选/排序，复用 `styles/list-toolbar.wxss`、`utils/filter-panel.js`、`utils/cat-list.js`，与首页视觉/逻辑一致。
 - **看板**：新增 `pages/stats`（tab 页），范围 segmented、6 个模块、进度条 inline width、性别图标、本月 5 宫格、品种网格；下拉刷新。
 - **筛选**：首页底部面板（**6 组** chips + 重置/完成），`utils/filter.js` 纯函数；筛选按钮红点。面板装配抽到 `utils/filter-panel.js`，首页/收藏页共用。
+- **我的提交 / 审核中心（v2.3）**：`utils/submission-filter.js` 统一关键词 + 类型/状态/用户过滤；`pages/my` 混排三类提交 + 搜索/筛选；新增 `pages/my-submission` 提交详情/编辑入口；`pages/submit` 支持 `from=my` 全量编辑待审新猫（同一条记录重新提交）；`pages/photo-upload` 支持 `replacePhotoId` 原照片替换；`pages/audit` 改为扁平列表 + 类型/用户筛选。
 - **照片墙（v2.2）**：详情页照片墙按 3 行折叠（`utils/photo-month.js` 的 `collapsePhotos`，管理员 2 列/用户 3 列）；新增 `pages/gallery` 按月分组、月份多选筛选、`wx.previewImage` 放大；新增 `pages/photo-upload` 独立上传页（月份 + 最多 9 张 + 上传结果后返回），详情页只保留「上传照片」入口；新建猫表单内仍有月份 picker；审核页展示 `takenMonth`。
 - **用户搜索**：用户页搜索框 + 角色 chips；`utils/user-filter.js` 纯函数。
 - **样式**：`app.wxss` 增加星色/灰标签/进度条颜色变量；卡片元信息行允许 wrap。
@@ -255,6 +275,7 @@ getStats(scope) -> {
 4. **PR-D docs-final**：验收 F26–F45 + 截图、README/PROJECT-HANDOFF/final-report 更新。
 5. **PR-E v2.1**（2026-11-17）：首页筛选 +失踪/+返回喵星；收藏页纪念墙/搜索/筛选/排序；共享 `styles/list-toolbar.wxss`、`utils/filter-panel.js`、`utils/cat-list.js`；`listFavorites` 增加 `sort`；验收 F46–F48。
 6. **PR-F v2.2**（2026-11-17）：照片墙 3 行折叠 + `pages/gallery` 按月分组/筛选/放大；`Photo.takenMonth` + 上传/提交月份选择；审核可见；`backfillPhotoMonths` 存量迁移；验收 F49–F51。
+7. **PR-G v2.3**（2026-11-17）：我的提交详情/全量编辑/同记录重提 + 搜索筛选；审核中心扁平列表 + 类型/用户筛选；移除初始化按钮并部署前自动初始化；验收 F52–F54。
 
 ### 顺序
 
@@ -264,9 +285,9 @@ PR-A 冻结契约 → PR-B 与 PR-C 并行 → 联调 → PR-D → 部署/验收
 
 ### 9.1 自动化
 
-- `cd cloudfunctions/api && node --test tests/*.test.js`：v2.0 后 350 条，v2.1 后 362 条，v2.2 后 **378 条**全过（v2.2 新增 16 条：拍摄月份工具/上传/提交流程/迁移/客户端分组/折叠边界等）。
+- `cd cloudfunctions/api && node --test tests/*.test.js`：v2.0 后 350 条，v2.1 后 362 条，v2.2 后 378 条，v2.3 后 **387 条**全过（v2.2 新增 16 条照片相关；v2.3 新增 9 条：我的提交 items/详情/编辑重提/照片替换 + 客户端提交筛选）。
 - 新增单测：关系（pair/inverse/双向/校验/显示）、收藏（幂等/计数/列表/权限）、看板（口径/两套分母/月界/品种）、AI 快照、品种白名单/互斥/时间戳、投影、种子/reset、ensureCollections、客户端筛选/用户筛选纯函数。
-- `node scripts/check-i18n.js`：0 错误，zh/en 各 **455** key。
+- `node scripts/check-i18n.js`：0 错误，zh/en 各 **487** key。
 - `node scripts/check-breeds.js`：云端/客户端品种 key 完全一致，且每个 key 双语存在。
 - 全部 JS `node --check`；CI 加 check-breeds。
 - 开发者工具自动化：首页卡片、筛选、详情关系、编辑表单、看板范围、收藏页、用户搜索；截图 `docs/demo/v2-*.jpg`。
@@ -301,12 +322,15 @@ PR-A 冻结契约 → PR-B 与 PR-C 并行 → 联调 → PR-D → 部署/验收
 | F49 | 详情页照片不超过 3 行；正好 3 行无展开按钮；超过 3 行只显示 3 行 + 「展开全部 N 张」，点击进入照片墙页；占位图不进入照片墙 |
 | F50 | 照片墙顶部显示猫名/总张数；照片按月份从今到过去分组，标题「2026年11月」；点图可放大；顶部月份 chips 可多选/全部 |
 | F51 | 详情「上传照片」进入独立上传页：选拍摄月份 + 最多 9 张 + 上传后成功/待审提示并返回；新建猫上传可选拍摄月份（缺省本月）；照片落在对应月份；管理员审核能看到拍摄月份；存量照片已迁移到本月 |
+| F52 | 我的提交列表混排新猫/照片/待审编辑，带类型与状态；搜索猫名/提交人 + 类型/状态筛选；筛选空态正确 |
+| F53 | 待审/被驳回的新猫可查看完整提交内容并编辑全部字段/关系/照片；保存后同一条提交变为 pending，管理员审核中心不新增条目；待审编辑回填上次内容；待审照片可原地替换且 photoId 不变 |
+| F54 | 审核中心改为扁平列表，每条开头有类型徽标；搜索猫名/提交人；按审核类型与提交用户筛选；新猫/编辑可直接通过/驳回，照片可进详情审核；用户管理不再显示「初始化新集合」按钮 |
 
 ### 9.3 完成定义
 
 - PR-A～D self-merge；CI 绿；单测/i18n/语法/品种一致性全过。
 - 云函数部署成功；两个集合创建；权限正确；日志无异常。
-- 自动化 + 手工 F26–F51 通过并截图。
+- 自动化 + 手工 F26–F54 通过并截图。
 - README / PROJECT-HANDOFF / acceptance / final-report 更新。
 - 体验版 1.0.5 上传并确认（上传前单独确认）。
 
@@ -320,4 +344,5 @@ PR-A 冻结契约 → PR-B 与 PR-C 并行 → 联调 → PR-D → 部署/验收
 - 体验版上传需 owner 在开发者工具确认。
 - 假设：关系目标含失踪/喵星、可跨校区；一对猫一条关系；收藏需登录；筛选客户端执行；收藏页排序支持 `likes`/`newest`（默认 likes）；未知品种不展示不统计；普通用户新建可填品种/关系/失踪。
 - v2.1 变更：首页筛选 4 → 6 组；收藏页新增纪念墙 tab、搜索、筛选、排序；`listFavorites` 增加 `sort` 入参；共享样式 `styles/list-toolbar.wxss`、筛选装配 `utils/filter-panel.js`、列表查询 `utils/cat-list.js`。
+- v2.3 变更：我的提交支持查看/编辑/同记录重新提交（新猫、待审编辑、待审照片）；新增 `utils/submission-filter.js`；审核中心扁平列表 + 搜索/类型/用户筛选；移除用户侧「初始化新集合」按钮，集合在部署前由开发执行 `ensureCollections`（本次已确认存在）。
 - v2.2 变更：详情照片墙 3 行折叠；新增照片墙页按月分组/多选筛选/放大；照片增加 `takenMonth`（YYYY-MM，缺省本月、不能晚于本月）；上传/新建猫可选拍摄月份；管理员审核可见；`backfillPhotoMonths` 已把存量 16 只猫 / 45 张照片补为 2026-11；照片墙排除占位图。
