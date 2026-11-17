@@ -5,10 +5,8 @@ const { PLACEHOLDER, resolveCoverPhoto, resolveTempUrls, displayNickname } = req
 const { tagLabel } = require('../../utils/tags');
 const { breedLabel } = require('../../utils/breeds');
 const { relationLabel } = require('../../utils/relations');
-const { preparePhoto } = require('../../utils/image');
 const photoMonth = require('../../utils/photo-month');
 const ROLE_ADMIN = (user) => user && (user.role === 'admin' || user.role === 'owner');
-const MAX_PICK_COUNT = 9; // 微信 chooseMedia 单次最多 9 张
 
 function buildText() {
   return {
@@ -38,11 +36,6 @@ function buildText() {
     editCat: t('detail.editCat'),
     deleteCat: t('detail.deleteCat'),
     deleteConfirm: t('detail.deleteConfirm'),
-    uploadSuccess: t('photo.uploadSuccess'),
-    uploadFailed: t('photo.failed'),
-    tooLarge: t('photo.tooLarge'),
-    takenMonth: t('photo.takenMonth'),
-    takenMonthHint: t('photo.takenMonthHint'),
     expandAll: t('photo.expandAll'),
   };
 }
@@ -59,10 +52,6 @@ Page({
     photoOverflow: false,
     photoTotalLabel: '',
     expandLabel: '',
-    // 上传拍摄月份：默认本月，一次上传的几张共用
-    takenMonth: '',
-    takenMonthLabel: '',
-    currentMonth: '',
     tags: [],
     sexIcon: '',
     likeTotal: 0,
@@ -76,14 +65,7 @@ Page({
   },
 
   onLoad(query) {
-    const month = photoMonth.currentMonth();
-    this.setData({
-      id: (query && query.id) || '',
-      txt: buildText(),
-      takenMonth: month,
-      takenMonthLabel: photoMonth.monthLabel(month),
-      currentMonth: month,
-    });
+    this.setData({ id: (query && query.id) || '', txt: buildText() });
     this.refreshLang();
     // 冷启动直达详情时 globalData.user 可能还没就绪，先补一次身份（否则管理员看不到编辑/删除入口）
     this.ensureUser().then(() => this.loadAll());
@@ -114,10 +96,7 @@ Page({
   },
 
   refreshLang() {
-    this.setData({
-      txt: buildText(),
-      takenMonthLabel: photoMonth.monthLabel(this.data.takenMonth || photoMonth.currentMonth()),
-    });
+    this.setData({ txt: buildText() });
     const nav = this.selectComponent('#nav');
     if (nav && nav.refreshLang) nav.refreshLang();
     if (this.data.cat) this.decorate(this.data.cat);
@@ -216,16 +195,6 @@ Page({
       photoOverflow: folded.overflow,
       photoTotalLabel: photos.length ? t('gallery.total', { n: photos.length }) : '',
       expandLabel: photos.length ? t('photo.expandAll', { n: photos.length }) : '',
-    });
-  },
-
-  // 上传前选拍摄月份（只到月）；一次上传的几张共用同一个值
-  onTakenMonthChange(e) {
-    const month = String((e.detail && e.detail.value) || '').slice(0, 7);
-    if (!photoMonth.isValidMonth(month)) return;
-    this.setData({
-      takenMonth: month,
-      takenMonthLabel: photoMonth.monthLabel(month),
     });
   },
 
@@ -361,67 +330,17 @@ Page({
     this.onUploadPhoto();
   },
 
+  // 上传照片：进入独立上传页（选月份 + 选最多 9 张 + 上传），完成/待审后自动返回详情
   onUploadPhoto() {
     if (!getToken()) {
       wx.navigateTo({ url: '/pages/login/index' });
       return;
     }
-    const that = this;
-    wx.chooseMedia({
-      count: MAX_PICK_COUNT,
-      mediaType: ['image'],
-      sizeType: ['compressed'],
-      success(res) {
-        const files = (res.tempFiles || []).filter(Boolean).slice(0, MAX_PICK_COUNT);
-        if (!files.length) return;
-        that.uploadPhotos(files);
-      },
+    if (!this.data.id) return;
+    const name = (this.data.cat && this.data.cat.name) || '';
+    wx.navigateTo({
+      url: `/pages/photo-upload/index?catId=${this.data.id}&name=${encodeURIComponent(name)}`,
     });
-  },
-
-  // 逐张「压缩 → 上传 → 登记」：串行执行，避免 9 张图并发压缩/上传把内存和弱网打爆
-  async uploadPhotos(files) {
-    const total = files.length;
-    const takenMonth = this.data.takenMonth || photoMonth.currentMonth();
-    let ok = 0;
-    let fail = 0;
-    let firstError = null;
-    let pendingCount = 0; // 开启照片审核时，登记后是「待审」状态
-    for (let i = 0; i < total; i += 1) {
-      wx.showLoading({ title: `${i + 1}/${total}`, mask: true });
-      try {
-        const photo = await preparePhoto(files[i]);
-        const up = await wx.cloud.uploadFile({
-          cloudPath: `cats/${this.data.id}/${Date.now()}_${i}.jpg`,
-          filePath: photo.tempFilePath,
-        });
-        const res = await callApi('uploadPhoto', {
-          catId: this.data.id,
-          fileId: up.fileID,
-          size: photo.size,
-          takenMonth,
-        });
-        if (res && res.status === 'pending') pendingCount += 1;
-        ok += 1;
-      } catch (err) {
-        fail += 1;
-        if (!firstError) firstError = err;
-        console.warn('[detail] 第 ' + (i + 1) + ' 张上传失败', err);
-      }
-    }
-    wx.hideLoading();
-    if (fail === 0 && pendingCount > 0) {
-      // 照片需要审核：告诉上传者「上传成功但要等审核」，而不是让他找不到照片
-      wx.showToast({ title: t('photo.uploadPending', { n: pendingCount }), icon: 'none' });
-    } else if (fail === 0) {
-      wx.showToast({ title: this.data.txt.uploadSuccess, icon: 'success' });
-    } else if (ok === 0 && firstError && firstError.msgKey) {
-      // 全部失败时优先给出具体原因（如拍摄月份非法），而不是笼统的「上传失败」
-      wx.showToast({ title: t(keyForError(firstError)), icon: 'none' });
-    } else {
-      wx.showToast({ title: t('photo.uploadPartial', { ok, fail }), icon: 'none' });
-    }
-    if (ok > 0) this.loadCat();
   },
 
   // 显式入口：每张照片下方的「设为封面」（用户反馈长按入口找不到）

@@ -297,6 +297,15 @@ module.exports = {
   'photo.takenMonthHint': '不选默认本月；一次上传的照片共用同一拍摄时间',
   'photo.expandAll': '展开全部 {n} 张',
 
+  // 独立上传页
+  'photoUpload.title': '上传照片',
+  'photoUpload.pick': '选择照片',
+  'photoUpload.addMore': '继续添加',
+  'photoUpload.upload': '上传',
+  'photoUpload.selected': '已选 {n}/{max} 张',
+  'photoUpload.hint': '最多 9 张，一次上传的照片共用同一拍摄时间',
+  'photoUpload.empty': '还没有选择照片',
+
   // 照片墙（按月分组）
   'gallery.title': '照片墙',
   'gallery.total': '共 {n} 张照片',
