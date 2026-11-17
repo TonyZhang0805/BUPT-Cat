@@ -27,6 +27,7 @@ function buildText() {
     saveSuccess: t('me.saveSuccess'),
     more: t('btn.more'),
     mySubmissions: t('me.mySubmissionsTitle'),
+    favorites: t('me.favoritesEntry'),
     auditEntry: t('me.auditEntry'),
     usersEntry: t('me.usersEntry'),
     deleteAccount: t('me.deleteAccount'),

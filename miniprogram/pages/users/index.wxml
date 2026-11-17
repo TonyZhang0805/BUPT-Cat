@@ -3,8 +3,30 @@
 
   <view class="hint">{{isOwner ? txt.ownerHint : txt.adminHint}}</view>
 
+  <!-- 用户搜索（昵称/用户名/微信号）+ 角色 chips（F31/F32） -->
+  <view class="user-tools">
+    <input
+      id="input-user-search"
+      class="user-search"
+      value="{{keyword}}"
+      bindinput="onSearch"
+      placeholder="{{txt.searchPlaceholder}}"
+      confirm-type="search"
+    />
+    <view class="role-chips">
+      <view
+        wx:for="{{roleTabs}}"
+        wx:key="key"
+        wx:for-item="tab"
+        class="role-chip {{tab.active ? 'role-chip-active' : ''}}"
+        data-role="{{tab.key}}"
+        bindtap="onRoleTap"
+      >{{tab.label}}</view>
+    </view>
+  </view>
+
   <view class="card">
-    <view class="empty" wx:if="{{!users.length}}">{{txt.empty}}</view>
+    <view class="empty" wx:if="{{!users.length}}">{{emptyText || txt.empty}}</view>
     <view class="user-row" wx:for="{{users}}" wx:key="_id" data-id="{{item._id}}" bindtap="onUserTap">
       <view class="user-main">
         <view class="name-row">
@@ -30,5 +52,13 @@
       <text>{{txt.ai}}</text>
       <text class="switch {{config.aiEnabled ? 'on' : ''}}">{{config.aiEnabled ? '✓' : ''}}</text>
     </view>
+    <!-- v2 部署：owner 一次性初始化 cat_favorites / cat_relations（幂等，PRD §7） -->
+    <block wx:if="{{isOwner}}">
+      <view class="switch-row" id="btn-init-collections" bindtap="onInitCollections">
+        <text>{{txt.initCollections}}</text>
+        <text class="arrow">›</text>
+      </view>
+      <view class="hint">{{txt.initCollectionsHint}}</view>
+    </block>
   </view>
 </view>

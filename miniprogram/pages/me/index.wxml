@@ -53,6 +53,10 @@
     </view>
 
     <view class="card entries">
+      <view class="entry" id="entry-favorites" data-url="/pages/favorites/index" bindtap="goPage">
+        <text>{{txt.favorites}}</text>
+        <text class="arrow">›</text>
+      </view>
       <view class="entry" data-url="/pages/my/index" bindtap="goPage">
         <text>{{txt.mySubmissions}}</text>
         <text class="arrow">›</text>

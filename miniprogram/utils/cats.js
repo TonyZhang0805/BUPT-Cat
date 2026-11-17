@@ -1,7 +1,6 @@
 // 列表 / 详情共用的封面解析与临时 URL 批量解析
 
 const PLACEHOLDER = '/images/cat-placeholder.png';
-
 function approvedPhotos(cat) {
   return ((cat && cat.photos) || []).filter((p) => p && p.status === 'approved');
 }
@@ -64,6 +63,47 @@ function displayNickname(nickname) {
   return t('nickname.default', { n: m[1] });
 }
 
+// 列表卡片（首页 / 收藏页）共用文案：语言切换时由页面重新生成
+function cardLabels() {
+  const { t } = require('./i18n');
+  return {
+    inCatStar: t('cat.inCatStar'),
+    neutered: t('cat.neutered'),
+    notNeutered: t('cat.notNeutered'),
+    adopted: t('cat.adopted'),
+    notAdopted: t('cat.notAdopted'),
+    missing: t('cat.missing'),
+  };
+}
+
+// 列表卡片派生字段：切换语言时重跑一遍即可（封面、昵称、出生、品种、标签、点赞、收藏）
+function decorateCards(cats, urlMap) {
+  const { tagLabel } = require('./tags');
+  const { breedLabel } = require('./breeds');
+  const { t } = require('./i18n');
+  const urls = urlMap || {};
+  return (cats || []).map((cat) => {
+    const coverFileId = resolveCoverFileId(cat);
+    const coverPhoto =
+      (cat.photos || []).filter((p) => p && p.fileId === coverFileId)[0] || null;
+    return {
+      ...cat,
+      coverUrl: (coverFileId && urls[coverFileId]) || PLACEHOLDER,
+      uploaderNickname: displayNickname(
+        coverPhoto && coverPhoto.uploaderNickname ? coverPhoto.uploaderNickname : null
+      ),
+      birthLabel:
+        cat.birthYear && cat.birthMonth ? t('cat.birth', { y: cat.birthYear, m: cat.birthMonth }) : '',
+      likeTotal: cat.likeTotal || 0,
+      myLikeCount: cat.myLikeCount || 0,
+      favoriteTotal: cat.favoriteTotal || 0,
+      myFavorited: !!cat.myFavorited,
+      breedLabel: breedLabel(cat.breed),
+      tagLabels: (cat.personalityTags || []).map((key) => tagLabel(key)),
+    };
+  });
+}
+
 module.exports = {
   PLACEHOLDER,
   resolveCoverPhoto,
@@ -71,4 +111,6 @@ module.exports = {
   resolveTempUrls,
   approvedPhotos,
   displayNickname,
+  cardLabels,
+  decorateCards,
 };

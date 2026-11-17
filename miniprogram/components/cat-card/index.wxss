@@ -83,6 +83,16 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  /* 元信息行允许换行：窄屏 + 双语长文案时不许撑出卡片 */
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.meta-actions {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-left: auto;
 }
 
 .meta {
@@ -128,10 +138,42 @@
   opacity: 0.38;
 }
 
+/* 收藏星：空心灰 → 实心黄，右侧跟收藏数（PRD §3.7 / §6） */
+.fav-pill {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  height: 52rpx;
+  padding: 0 14rpx;
+  border-radius: 999rpx;
+  background: #f4f5f2;
+}
+
+.fav-ico {
+  width: 32rpx;
+  height: 32rpx;
+}
+
+.fav-num {
+  min-width: 32rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--color-text-muted, #6f7773);
+}
+
+.fav-pill.is-fav {
+  background: var(--color-star-soft, #fbf2dc);
+}
+
+.fav-pill.is-fav .fav-num {
+  color: var(--color-star, #e8b33c);
+}
+
 
 .row-tags {
   margin-top: 14rpx;
   display: flex;
+  flex-wrap: wrap;
   gap: 12rpx;
 }
 
@@ -157,4 +199,17 @@
 .tag-adopt {
   color: var(--color-warn, #b4762e);
   background: var(--color-warn-soft, #f6ecdd);
+}
+
+/* 失踪：灰色标签（PRD §3.3） */
+.tag-missing {
+  color: var(--color-missing, #6f7773);
+  background: var(--color-missing-soft, #edeeeb);
+}
+
+/* 品种行：标签行下面，灰色小字；未知不渲染 */
+.row-breed {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: var(--color-text-muted, #6f7773);
 }

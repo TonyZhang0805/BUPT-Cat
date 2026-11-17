@@ -1,0 +1,94 @@
+<view class="page">
+  <nav-bar id="nav" title-key="stats.title"></nav-bar>
+
+  <view class="scope-tabs">
+    <view
+      wx:for="{{scopeTabs}}"
+      wx:key="key"
+      wx:for-item="tab"
+      class="scope-tab {{tab.active ? 'scope-tab-active' : ''}}"
+      data-scope="{{tab.key}}"
+      bindtap="onScopeTap"
+    >{{tab.label}}</view>
+  </view>
+
+  <block wx:if="{{loading}}">
+    <view class="state">{{txt.loading}}</view>
+  </block>
+
+  <block wx:elif="{{error}}">
+    <view class="state">
+      <view class="state-text">{{error}}</view>
+      <view class="retry" bindtap="onRetry">{{txt.retry}}</view>
+    </view>
+  </block>
+
+  <block wx:elif="{{isEmpty}}">
+    <view class="state">{{txt.empty}}</view>
+  </block>
+
+  <block wx:elif="{{view}}">
+    <!-- 模块概览：总数 / 现存 / 领养 / 失踪 / 喵星 -->
+    <view class="card">
+      <view class="card-title">{{txt.overview}}</view>
+      <view class="overview-grid">
+        <view class="overview-item" wx:for="{{view.overview}}" wx:key="key" wx:for-item="item">
+          <view class="overview-value">{{item.value}}</view>
+          <view class="overview-label">{{item.label}}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 绝育两条 + 领养一条：条上 n/总数，条下右侧百分比 -->
+    <view class="card">
+      <view class="card-title">{{txt.neuter}}</view>
+      <view class="bar-block" wx:for="{{view.bars}}" wx:key="key" wx:for-item="bar">
+        <view class="bar-head">
+          <text class="bar-label">{{bar.label}}</text>
+          <text class="bar-n">{{bar.n}}/{{bar.d}}</text>
+        </view>
+        <view class="bar">
+          <view class="bar-fill {{bar.cls}}" style="width:{{bar.pct}}%"></view>
+        </view>
+        <view class="bar-foot">
+          <text class="bar-pct">{{bar.pct}}%</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 性别比例：图标 + 数量（黑）+ 占比（灰、小一号） -->
+    <view class="card">
+      <view class="card-title">{{txt.gender}}</view>
+      <view class="gender-row">
+        <view class="gender-item" wx:for="{{view.gender}}" wx:key="key" wx:for-item="g">
+          <image class="gender-icon" src="{{g.icon}}" mode="aspectFit" />
+          <view class="gender-n">{{g.n}}</view>
+          <view class="gender-pct">{{g.pct}}%</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 本月数据：5 格 -->
+    <view class="card">
+      <view class="card-title">{{txt.month}}</view>
+      <view class="month-grid">
+        <view class="month-item" wx:for="{{view.month}}" wx:key="key" wx:for-item="m">
+          <view class="month-value">{{m.value}}</view>
+          <view class="month-label">{{m.label}}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 品种分布：只显示有猫的品种，数量降序；未知不显示 -->
+    <view class="card">
+      <view class="card-title">{{txt.breeds}}</view>
+      <view class="breed-grid" wx:if="{{view.breeds.length}}">
+        <view class="breed-item" wx:for="{{view.breeds}}" wx:key="breed" wx:for-item="b">
+          <view class="breed-name">{{b.label}}</view>
+          <view class="breed-count">{{b.count}}</view>
+        </view>
+      </view>
+      <view class="empty-line" wx:else>{{txt.empty}}</view>
+    </view>
+  </block>
+</view>

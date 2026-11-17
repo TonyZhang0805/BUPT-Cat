@@ -18,20 +18,31 @@
 
       <view class="meta-row">
         <text class="meta">{{birthLabel}}</text>
-        <view class="like-pill">
-          <view class="like-seg like-up {{cat.myLikeCount > 0 ? 'is-liked' : ''}}" catchtap="onLikeTap">
+        <view class="meta-actions">
+          <view class="like-pill">
+            <view class="like-seg like-up {{cat.myLikeCount > 0 ? 'is-liked' : ''}}" catchtap="onLikeTap">
+              <image
+                class="like-ico"
+                src="{{cat.myLikeCount > 0 ? '/images/like-heart-active.png' : '/images/like-heart.png'}}"
+                mode="aspectFit"
+              />
+            </view>
+            <view class="like-num">{{likeTotal}}</view>
+            <view
+              class="like-seg like-down {{cat.myLikeCount > 0 ? '' : 'seg-disabled'}}"
+              catchtap="onUnlikeTap"
+            >
+              <image class="like-ico" src="/images/unlike-heart.png" mode="aspectFit" />
+            </view>
+          </view>
+          <!-- 收藏星在点赞右侧，同时显示收藏数（F39） -->
+          <view class="fav-pill {{cat.myFavorited ? 'is-fav' : ''}}" catchtap="onFavoriteTap">
             <image
-              class="like-ico"
-              src="{{cat.myLikeCount > 0 ? '/images/like-heart-active.png' : '/images/like-heart.png'}}"
+              class="fav-ico"
+              src="{{cat.myFavorited ? '/images/favorite-star-active.png' : '/images/favorite-star.png'}}"
               mode="aspectFit"
             />
-          </view>
-          <view class="like-num">{{likeTotal}}</view>
-          <view
-            class="like-seg like-down {{cat.myLikeCount > 0 ? '' : 'seg-disabled'}}"
-            catchtap="onUnlikeTap"
-          >
-            <image class="like-ico" src="/images/unlike-heart.png" mode="aspectFit" />
+            <text class="fav-num">{{cat.favoriteTotal}}</text>
           </view>
         </view>
       </view>
@@ -39,11 +50,15 @@
       <view class="chips">
         <text class="chip" wx:if="{{cat.isNeutered}}">{{labels.neutered}}</text>
         <text class="chip chip-muted" wx:else>{{labels.notNeutered}}</text>
-        <block wx:if="{{!cat.isInCatStar}}">
-          <text class="chip chip-warn" wx:if="{{cat.isAdopted}}">{{labels.adopted}}</text>
-          <text class="chip chip-muted" wx:else>{{labels.notAdopted}}</text>
-        </block>
+        <!-- 领养标签对喵星猫也显示（F29） -->
+        <text class="chip chip-warn" wx:if="{{cat.isAdopted}}">{{labels.adopted}}</text>
+        <text class="chip chip-muted" wx:else>{{labels.notAdopted}}</text>
+        <!-- 失踪：灰色标签，false 时不渲染 -->
+        <text class="chip chip-missing" wx:if="{{cat.isMissing}}">{{labels.missing}}</text>
       </view>
+
+      <!-- 品种行：标签行下面一行「品种 · xx」，未知不显示 -->
+      <view class="breed-line" wx:if="{{breedLine}}">{{breedLine}}</view>
 
       <view class="section" wx:if="{{cat.intro}}">
         <view class="section-title">{{txt.intro}}</view>
@@ -60,6 +75,25 @@
       <view class="section" wx:if="{{cat.location}}">
         <view class="section-title">{{txt.location}}</view>
         <view class="intro">{{cat.location}}</view>
+      </view>
+
+      <!-- 关系模块：出没地点下面、照片上面（F28），无关系不显示 -->
+      <view class="section" wx:if="{{relations.length}}">
+        <view class="section-title">{{txt.relations}}</view>
+        <view class="relation-list">
+          <view
+            class="relation-card"
+            wx:for="{{relations}}"
+            wx:key="catId"
+            data-cat-id="{{item.catId}}"
+            bindtap="onRelationTap"
+            hover-class="relation-hover"
+          >
+            <image class="relation-avatar" src="{{item.coverUrl}}" mode="aspectFill" />
+            <view class="relation-name">{{item.name}}</view>
+            <view class="relation-type">{{item.typeLabel}}</view>
+          </view>
+        </view>
       </view>
 
       <view class="section">

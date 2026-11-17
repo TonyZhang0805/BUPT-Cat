@@ -13,6 +13,15 @@ page {
   --color-placeholder: #e9eae6;
   --radius-card: 20rpx;
 
+  /* v2：收藏星 / 失踪灰标签 / 看板进度条（PRD §6 样式） */
+  --color-star: #e8b33c;
+  --color-star-soft: #fbf2dc;
+  --color-missing: #6f7773;
+  --color-missing-soft: #edeeeb;
+  --color-bar-light: #a8d5ba;
+  --color-bar-deep: #2f6b4f;
+  --color-bar-blue: #3c6e9f;
+
   background: var(--color-bg);
   color: var(--color-text);
   font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;

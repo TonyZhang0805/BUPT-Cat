@@ -39,6 +39,21 @@
       <view class="hint">{{txt.sexHint}}</view>
     </view>
 
+    <!-- 品种：两级选择器（大类 → 品种），未知存 null（F26） -->
+    <view class="field" id="field-breed">
+      <text class="label">{{txt.breed}}</text>
+      <picker
+        mode="multiSelector"
+        range="{{breedRange}}"
+        value="{{breedPickerValue}}"
+        bindcolumnchange="onBreedColumnChange"
+        bindchange="onBreedChange"
+      >
+        <view class="picker">{{breedLabelText}}</view>
+      </picker>
+      <view class="hint">{{txt.breedHint}}</view>
+    </view>
+
     <view class="field">
       <text class="label">{{txt.intro}}</text>
       <textarea id="submit-intro" class="textarea" value="{{form.intro}}" data-field="intro" bindinput="onInput" maxlength="500" />
@@ -100,9 +115,94 @@
         <text>{{txt.inCatStar}}</text>
         <text class="switch {{form.isInCatStar ? 'on' : ''}}">{{form.isInCatStar ? '✓' : ''}}</text>
       </view>
+      <!-- 失踪：与「返回喵星」互斥，勾一个自动取消另一个（F29） -->
+      <view class="switch-row" id="switch-missing" data-field="isMissing" bindtap="onToggle">
+        <text>{{txt.isMissing}}</text>
+        <text class="switch {{form.isMissing ? 'on' : ''}}">{{form.isMissing ? '✓' : ''}}</text>
+      </view>
+    </view>
+
+    <!-- 猫际关系：新建时所有人可填；已通过档案的编辑仅管理员（F27/F28） -->
+    <view class="field" id="field-relations" wx:if="{{!isEdit || isAdmin}}">
+      <text class="label">{{txt.relation}}</text>
+      <view class="hint">{{txt.relationHint}}</view>
+      <view class="rel-list" wx:if="{{relations.length}}">
+        <view class="rel-item" wx:for="{{relations}}" wx:key="catId">
+          <image class="rel-avatar" src="{{item.coverUrl}}" mode="aspectFill" />
+          <view class="rel-main">
+            <view class="rel-name">{{item.name}}</view>
+            <view class="rel-sub">{{item.typeLabel}}<text wx:if="{{item.campusLabel}}"> · {{item.campusLabel}}</text></view>
+          </view>
+          <view class="rel-edit" data-cat-id="{{item.catId}}" catchtap="onEditRelation">{{txt.edit}}</view>
+          <view class="rel-del" data-cat-id="{{item.catId}}" catchtap="onRemoveRelation">{{txt.relationRemove}}</view>
+        </view>
+      </view>
+      <view class="rel-empty" wx:if="{{!relations.length}}">{{txt.relationEmpty}}</view>
+      <view class="rel-add" id="btn-add-relation" bindtap="onOpenRelationSheet">＋ {{txt.addRelation}}</view>
     </view>
 
     <button id="btn-submit-cat" class="btn-primary" bindtap="onSubmit" disabled="{{busy}}">{{txt.submit}}</button>
     <view class="hint center">{{txt.hint}}</view>
   </view>
+
+  <!-- 关系编辑弹层：校区筛选 + 猫列表 + 按对方性别的类型 chips -->
+  <block wx:if="{{relSheetVisible}}">
+    <view class="sheet-mask" bindtap="closeRelationSheet"></view>
+    <view class="rel-sheet">
+      <view class="rel-sheet-head">
+        <text class="rel-sheet-title">{{txt.relation}}</text>
+        <text class="rel-sheet-close" bindtap="closeRelationSheet">×</text>
+      </view>
+      <view class="rel-campus-tabs">
+        <view
+          wx:for="{{relCampusTabs}}"
+          wx:key="key"
+          wx:for-item="tab"
+          class="rel-campus-tab {{relCampus === tab.key ? 'active' : ''}}"
+          data-key="{{tab.key}}"
+          bindtap="onRelCampusTap"
+        >{{tab.label}}</view>
+      </view>
+      <scroll-view class="rel-options" scroll-y>
+        <view class="rel-options-empty" wx:if="{{relOptionsLoading}}">{{txt.loading}}</view>
+        <view class="rel-options-empty" wx:elif="{{!relOptions.length}}">{{txt.relationNoOptions}}</view>
+        <view
+          wx:for="{{relOptions}}"
+          wx:key="_id"
+          wx:for-item="opt"
+          class="rel-option {{relSelectedCatId === opt._id ? 'active' : ''}}"
+          data-cat-id="{{opt._id}}"
+          bindtap="onPickRelationTarget"
+        >
+          <image class="rel-avatar" src="{{opt.coverUrl}}" mode="aspectFill" />
+          <view class="rel-main">
+            <view class="rel-name">{{opt.name}}</view>
+            <view class="rel-sub">{{opt.campusLabel}}</view>
+          </view>
+          <view class="rel-check" wx:if="{{relSelectedCatId === opt._id}}">✓</view>
+        </view>
+      </scroll-view>
+      <view class="rel-type-panel" wx:if="{{relSelectedCatId}}">
+        <view class="rel-type-title">{{txt.relationType}} · {{relSelectedName}}</view>
+        <view class="chips">
+          <view
+            wx:for="{{relTypeOptions}}"
+            wx:key="type"
+            wx:for-item="typeOpt"
+            class="chip {{typeOpt.active ? 'chip-active' : ''}}"
+            data-type="{{typeOpt.type}}"
+            bindtap="onPickRelationType"
+          >{{typeOpt.label}}</view>
+        </view>
+        <view class="rel-sheet-actions">
+          <view
+            class="tool-btn danger"
+            wx:if="{{relEditingExisting}}"
+            bindtap="onDeleteSelectedRelation"
+          >{{txt.relationRemove}}</view>
+          <view class="tool-btn primary" bindtap="onSaveRelation">{{txt.relationSave}}</view>
+        </view>
+      </view>
+    </view>
+  </block>
 </view>
