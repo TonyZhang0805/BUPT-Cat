@@ -122,3 +122,18 @@
   line-height: 1.6;
   color: var(--color-text, #1f2421);
 }
+
+/* 统一按钮文字垂直居中 */
+.btn-primary {
+  line-height: 1.2;
+  padding: 26rpx 0;
+  box-sizing: border-box;
+  font-weight: 500;
+}
+
+.btn-ghost {
+  line-height: 1.2;
+  padding: 23rpx 0;
+  box-sizing: border-box;
+  font-weight: 500;
+}

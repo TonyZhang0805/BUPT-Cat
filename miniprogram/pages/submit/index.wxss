@@ -390,3 +390,35 @@
   color: #ffffff;
   background: var(--color-primary, #2f6b4f);
 }
+
+/* 统一按钮文字垂直居中 */
+.btn-primary {
+  line-height: 1.2;
+  padding: 26rpx 0;
+  box-sizing: border-box;
+  font-weight: 500;
+}
+
+.tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.2;
+  font-weight: 500;
+}
+
+.rel-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-weight: 500;
+}
+
+.rel-sheet-actions .tool-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-weight: 500;
+}

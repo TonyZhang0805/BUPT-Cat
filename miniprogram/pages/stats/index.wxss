@@ -242,3 +242,19 @@
   color: var(--color-text-muted, #6f7773);
   text-align: center;
 }
+
+/* 统一按钮文字垂直居中 */
+.retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-weight: 500;
+}
+
+.scope-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}

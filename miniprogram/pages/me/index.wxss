@@ -238,3 +238,27 @@
   background: var(--color-danger, #b4453c);
   border-radius: 999rpx;
 }
+
+/* 统一按钮文字垂直居中（原生 button 的 line-height 在真机上会偏低） */
+.btn-primary,
+.btn-danger {
+  line-height: 1.2;
+  padding: 24rpx 0;
+  box-sizing: border-box;
+  font-weight: 500;
+}
+
+.btn-danger-ghost,
+.btn-neutral {
+  line-height: 1.2;
+  padding: 23rpx 16rpx;
+  box-sizing: border-box;
+  font-weight: 500;
+}
+
+.btn-mini {
+  line-height: 26rpx;
+  padding: 13rpx 20rpx;
+  box-sizing: border-box;
+  font-weight: 500;
+}
