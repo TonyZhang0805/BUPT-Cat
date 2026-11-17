@@ -27,4 +27,22 @@ function selectedPhotoIds(photos) {
     .map((photo) => photo.photoId);
 }
 
-module.exports = { syncSelection, togglePhoto, setAllSelected, selectedPhotoIds };
+// 上传者视角：已通过审核的照片不能删；待审/已驳回可以删
+function isDeletable(photo) {
+  return !!photo && photo.status !== 'approved';
+}
+
+function deletablePhotoIds(photos) {
+  return (Array.isArray(photos) ? photos : [])
+    .filter((photo) => isDeletable(photo))
+    .map((photo) => photo.photoId);
+}
+
+module.exports = {
+  syncSelection,
+  togglePhoto,
+  setAllSelected,
+  selectedPhotoIds,
+  isDeletable,
+  deletablePhotoIds,
+};

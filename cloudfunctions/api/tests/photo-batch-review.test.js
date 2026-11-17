@@ -199,7 +199,8 @@ test('reviewPhotos：只处理选中的照片，未选中的继续待审；全�
   });
   assert.equal(rest.rejected, 1);
   assert.equal(rest.remaining, 0);
-  assert.deepEqual(cloud.deleted, [FILE('p3')], '驳回的照片文件尽力清理');
+  assert.equal(db.get('cats', 'c1').photos.filter((p) => p.photoId === 'p3')[0].status, 'rejected', '驳回只改状态，照片保留给上传者查看/删除');
+  assert.deepEqual(cloud.deleted, [], '用户删除前不清理文件');
   pendingOut = await listPending({ db, user: owner });
   assert.equal(pendingOut.counts.photos, 0, '全部审完这条审核完成');
   assert.equal(pendingOut.items.length, 0);
@@ -249,6 +250,9 @@ test('reviewPhotos：旧单张接口 approvePhoto / rejectPhoto 仍按原语义�
   assert.equal(out.approved, true);
   assert.equal(out.coverPhotoId, 'p1');
   await rejectPhoto({ db, cloud, user: owner, payload: { catId: 'c1', photoId: 'p2' } });
-  assert.deepEqual(db.get('cats', 'c1').photos.map((p) => p.photoId), ['p1']);
-  assert.deepEqual(cloud.deleted, [FILE('p2')]);
+  assert.deepEqual(db.get('cats', 'c1').photos.map((p) => [p.photoId, p.status]), [
+    ['p1', 'approved'],
+    ['p2', 'rejected'],
+  ]);
+  assert.deepEqual(cloud.deleted, []);
 });

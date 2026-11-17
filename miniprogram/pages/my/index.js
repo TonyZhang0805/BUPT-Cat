@@ -50,6 +50,8 @@ function buildText() {
     deleteContent: t('my.deleteContent'),
     deleteEditContent: t('my.deleteEditContent'),
     deleteSuccess: t('my.deleteSuccess'),
+    deleteGroupTitle: t('my.deleteGroupTitle'),
+    deleteGroupContent: t('my.deleteGroupContent'),
     cancel: t('common.cancel'),
   };
 }
@@ -107,16 +109,26 @@ Page({
   },
 
   decorate() {
-    const items = (this.data.rawItems || []).map((item) => ({
-      ...item,
-      key: `${item.type}:${item.catId}:${item.photoId || ''}`,
-      typeLabel: t(TYPE_KEYS[item.type] || TYPE_KEYS.new),
-      statusLabel: t(STATUS_KEYS[item.status] || STATUS_KEYS.pending),
-      campusLabel: campusLabel(item.campus),
-      submitTimeLabel: formatDate(item.submittedAt),
-      monthLabel: photoMonth.isValidMonth(item.takenMonth) ? photoMonth.monthLabel(item.takenMonth) : '',
-      submitterLabel: displayNickname(item.submitterName) || item.submitterName || '',
-    }));
+    const items = (this.data.rawItems || []).map((item) => {
+      const photoIds = Array.isArray(item.photoIds) ? item.photoIds : item.photoId ? [item.photoId] : [];
+      const deletableIds = Array.isArray(item.deletableIds) ? item.deletableIds : [];
+      return {
+        ...item,
+        photoIds,
+        deletableIds,
+        photoIdsText: photoIds.join(','),
+        deletableIdsText: deletableIds.join(','),
+        photoCountLabel:
+          item.type === 'photo' && photoIds.length ? t('audit.photoCount', { n: photoIds.length }) : '',
+        key: `${item.type}:${item.catId}:${item.groupId || item.photoId || ''}`,
+        typeLabel: t(TYPE_KEYS[item.type] || TYPE_KEYS.new),
+        statusLabel: t(STATUS_KEYS[item.status] || STATUS_KEYS.pending),
+        campusLabel: campusLabel(item.campus),
+        submitTimeLabel: formatDate(item.submittedAt),
+        monthLabel: photoMonth.isValidMonth(item.takenMonth) ? photoMonth.monthLabel(item.takenMonth) : '',
+        submitterLabel: displayNickname(item.submitterName) || item.submitterName || '',
+      };
+    });
     this.rawDecorated = items;
     this.applyFilter();
   },
@@ -163,14 +175,22 @@ Page({
   onRowTap(e) {
     const dataset = e.currentTarget.dataset;
     if (!dataset.id) return;
-    // 已通过的新猫直接看猫详情；其余（待审新猫/编辑/照片）进入「提交详情」页
+    // 已通过的新猫直接看猫详情；照片提交进「照片提交」页（多张 + 各自审核状态）
     if (dataset.type === 'new' && dataset.status === 'approved') {
       wx.navigateTo({ url: `/pages/detail/index?id=${dataset.id}` });
       return;
     }
-    let url = `/pages/my-submission/index?catId=${dataset.id}`;
-    if (dataset.type === 'photo' && dataset.photo) url += `&photoId=${dataset.photo}`;
-    wx.navigateTo({ url });
+    if (dataset.type === 'photo') {
+      const photoIds = String(dataset.photos || '')
+        .split(',')
+        .filter(Boolean);
+      let url = `/pages/my-photos/index?catId=${dataset.id}`;
+      if (photoIds.length) url += `&photos=${encodeURIComponent(photoIds.join(','))}`;
+      else if (dataset.photo) url += `&photos=${dataset.photo}`;
+      wx.navigateTo({ url });
+      return;
+    }
+    wx.navigateTo({ url: `/pages/my-submission/index?catId=${dataset.id}` });
   },
 
   // 提交者删除自己的待审/被驳回提交（列表快捷入口）
@@ -178,9 +198,14 @@ Page({
     const dataset = e.currentTarget.dataset;
     if (!dataset.id) return;
     const that = this;
+    const isPhoto = dataset.type === 'photo';
     wx.showModal({
-      title: this.data.txt.deleteTitle,
-      content: dataset.type === 'edit' ? this.data.txt.deleteEditContent : this.data.txt.deleteContent,
+      title: isPhoto ? this.data.txt.deleteGroupTitle : this.data.txt.deleteTitle,
+      content: isPhoto
+        ? this.data.txt.deleteGroupContent
+        : dataset.type === 'edit'
+        ? this.data.txt.deleteEditContent
+        : this.data.txt.deleteContent,
       confirmText: this.data.txt.delete,
       cancelText: this.data.txt.cancel,
       confirmColor: '#b4453c',
@@ -192,11 +217,16 @@ Page({
   },
 
   async deleteSubmission(dataset) {
+    const payload = { catId: dataset.id };
+    // 照片提交：整条删除 = 删除这组里所有未通过的照片（有已通过的不会出现整组删除入口）
+    if (dataset.type === 'photo') {
+      // 列表行内「删除」= 删除这组里所有未通过审核的照片
+      payload.photoIds = String(dataset.deletable || '')
+        .split(',')
+        .filter(Boolean);
+    }
     try {
-      await callApi('deleteMySubmission', {
-        catId: dataset.id,
-        photoId: dataset.type === 'photo' ? dataset.photo : undefined,
-      });
+      await callApi('deleteMySubmission', payload);
       wx.showToast({ title: this.data.txt.deleteSuccess, icon: 'success' });
       await this.load();
     } catch (e) {

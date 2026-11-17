@@ -63,6 +63,7 @@ function buildText() {
     photos: t('cat.photos'),
     noPhotos: t('cat.noPhotos'),
     pendingBadge: t('photo.pendingBadge'),
+    rejectedBadge: t('status.rejected'),
     approve: t('btn.approve'),
     reject: t('btn.reject'),
     confirm: t('common.confirm'),
@@ -184,7 +185,8 @@ Page({
     const photoUrls = (cat.photos || []).map((photo) => ({
       photoId: photo.photoId,
       url: urlMap[photo.fileId] || '',
-      pending: photo.status !== 'approved',
+      pending: photo.status === 'pending',
+      rejected: photo.status === 'rejected',
       monthLabel: photoMonth.isValidMonth(photo.takenMonth) ? photoMonth.monthLabel(photo.takenMonth) : '',
     }));
     const relations = (this.relations || []).map((rel) => ({

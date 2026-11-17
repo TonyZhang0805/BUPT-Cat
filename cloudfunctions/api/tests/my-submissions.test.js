@@ -99,6 +99,11 @@ test('listMySubmissions：items 覆盖新猫 / 待审编辑 / 待审照片，cat
   assert.equal(photoItem.photoId, 'p-other');
   assert.equal(photoItem.uploaderId, undefined);
   assert.equal(photoItem.takenMonth, '2026-11');
+  assert.equal(photoItem.photoCount, 1);
+  assert.deepEqual(photoItem.photoIds, ['p-other']);
+  assert.deepEqual(photoItem.deletableIds, ['p-other']);
+  assert.equal(photoItem.canDelete, true, '没有已通过照片 → 可整组删除');
+  assert.equal(photoItem.groupId, 'photo:p-other@c-other', '旧数据单张成组');
   assert.equal(out.items.find((item) => item.catName === '被驳回猫').rejectReason, '信息不全');
 });
 
