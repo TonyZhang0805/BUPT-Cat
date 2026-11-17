@@ -10,7 +10,7 @@
 
 ## 云环境
 
-- `cloud_env_list --appid wxb673807e038d01e3` → `["cloud1-d1gyl87gyfa4f8a64"]`，与 `miniprogram/envList.js` 一致。
+- `cloud_env_list --appid wxb673807e038d01e3` → `["cloud1-d1gyl87gyfa4f8a64"]`，与 `miniprogram/app.js` 里写死的 env 一致。
 
 ## 项目窗口与模拟器
 
