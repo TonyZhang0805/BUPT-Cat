@@ -85,3 +85,12 @@ test('listCats：显式传 sort=newest 时按创建时间降序，且返回值�
     ['cat-tie-new', 'cat-high', 'cat-low', 'cat-tie-old']
   );
 });
+
+test('listCats：非法 sort 与 listFavorites 同口径，回退 likes', async () => {
+  const res = await listCats({ db: seedDb(), user: null, payload: { sort: 'hot' } });
+  assert.equal(res.sort, 'likes');
+  assert.deepEqual(
+    res.cats.map((c) => c._id),
+    ['cat-high', 'cat-tie-new', 'cat-tie-old', 'cat-low']
+  );
+});

@@ -11,7 +11,7 @@ const { ApiError } = require('../lib/respond');
 const { projectCat } = require('../lib/project');
 const { ensureCollection, removeWhere } = require('../lib/db-util');
 const { fetchCatsByIds } = require('../lib/relations');
-const { sortCats } = require('../lib/cats-util');
+const { normalizeSort, sortCats } = require('../lib/cats-util');
 const { attachMyLikeCount } = require('./cats');
 
 const CATS = 'cats';
@@ -121,9 +121,11 @@ function normalizeCampus(value) {
 }
 
 // 我的收藏：total = 全部校区有效收藏数；cats 按 campus 过滤（缺省/all 全部）。
-// 列表与首页一致按点赞排序（PRD §3.7「卡片与首页一致」）；同赞时按猫的 createdAt。
+// 列表与首页一致：同一套排序（likes/newest），收藏页可切换；同赞时按猫的 createdAt。
+// sort 与 listCats 同口径：只认 'newest'，其余一律按点赞数（避免客户端传错就报错）。
 async function listFavorites({ db, user, payload }) {
   const campus = normalizeCampus(payload && payload.campus);
+  const sort = normalizeSort(payload && payload.sort);
 
   let rows = [];
   try {
@@ -145,9 +147,9 @@ async function listFavorites({ db, user, payload }) {
     valid.push(projected);
   }
 
-  // 首页同款卡片：补当前用户的点赞状态，并按点赞数排序（不是按收藏时间）
+  // 首页同款卡片：补当前用户的点赞状态，并按 sort 排序（不是按收藏时间）
   const withLikes = await attachMyLikeCount(db, user._id, valid);
-  const sorted = sortCats(withLikes, 'likes');
+  const sorted = sortCats(withLikes, sort);
   const total = sorted.length; // 全部校区有效收藏总数（页面顶部展示）
   const cats = campus === 'all' ? sorted : sorted.filter((cat) => cat.campus === campus);
   return { cats, total };

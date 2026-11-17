@@ -427,6 +427,8 @@ module.exports = {
   'filter.breed': 'Breed',
   'filter.neutered': 'Neutered',
   'filter.adopted': 'Adopted',
+  'filter.missing': 'Missing',
+  'filter.catStar': 'Cat Star',
   'filter.male': 'Male',
   'filter.female': 'Female',
   'filter.sexUnknown': 'Unknown',
