@@ -458,3 +458,34 @@
   text-align: center;
   word-break: break-all;
 }
+
+/* 统一按钮文字垂直居中 */
+.btn-ghost {
+  line-height: 1.2;
+  padding: 22rpx 0;
+  box-sizing: border-box;
+  font-weight: 500;
+}
+
+.send {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-weight: 500;
+}
+
+.admin-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-weight: 500;
+}
+
+.photo-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
