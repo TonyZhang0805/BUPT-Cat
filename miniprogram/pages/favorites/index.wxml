@@ -9,7 +9,15 @@
   </block>
 
   <block wx:else>
-    <view class="summary">{{totalLabel}}</view>
+    <block wx:if="{{error}}">
+      <view class="empty">
+        <view class="empty-title">{{error}}</view>
+        <view class="retry" bindtap="onRetry">{{txt.retry}}</view>
+      </view>
+    </block>
+
+    <block wx:else>
+      <view class="summary">{{totalLabel}}</view>
 
     <view class="campus-tabs">
       <view
@@ -38,6 +46,7 @@
     </view>
 
     <view class="empty" wx:if="{{!loading && !cats.length}}">{{txt.empty}}</view>
-    <view class="loading" wx:if="{{loading}}">{{txt.loading}}</view>
+      <view class="loading" wx:if="{{loading}}">{{txt.loading}}</view>
+    </block>
   </block>
 </view>

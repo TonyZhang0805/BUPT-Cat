@@ -463,7 +463,7 @@ module.exports = {
 
   // Favourites
   'fav.title': 'My favourites',
-  'fav.total': '{n} cats saved',
+  'fav.total': '{n} cat(s) saved',
   'fav.empty': 'No saved cats yet',
   'fav.loginRequired': 'Log in to save cats',
   'me.favoritesEntry': 'My favourites',

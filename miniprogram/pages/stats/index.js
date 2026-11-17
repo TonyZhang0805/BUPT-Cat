@@ -124,6 +124,8 @@ function buildView(stats) {
 
   return {
     total,
+    neuterBars: bars.filter((bar) => bar.key !== 'adoption'),
+    adoptionBars: bars.filter((bar) => bar.key === 'adoption'),
     overview: [
       { key: 'total', label: t('stats.total'), value: total },
       { key: 'existing', label: t('stats.existing'), value: existing },

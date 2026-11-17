@@ -104,7 +104,12 @@ async function unfavorite({ db, user, payload }) {
   const existing = await readFavorite(db, user._id, cat._id);
   if (!existing) return { favorited: false, favoriteTotal: currentTotal(cat) };
 
-  await removeWhere(db, FAVORITES, { _id: favoriteId(user._id, cat._id) });
+  // 只有真的删掉了记录才 -1：并发/连点两个 unfavorite 都读到旧记录时，
+  // 后一个 removeWhere 返回 0，不能再扣一次（否则 favoriteTotal 永久偏小）。
+  const removed = await removeWhere(db, FAVORITES, { _id: favoriteId(user._id, cat._id) });
+  if (!removed) {
+    return { favorited: false, favoriteTotal: currentTotal(await findCat(db, cat._id)) };
+  }
   const favoriteTotal = await bumpFavoriteTotal(db, cat._id, -1);
   return { favorited: false, favoriteTotal };
 }
@@ -116,7 +121,7 @@ function normalizeCampus(value) {
 }
 
 // 我的收藏：total = 全部校区有效收藏数；cats 按 campus 过滤（缺省/all 全部）。
-// 列表与首页一致按点赞排序（PRD §3.7「卡片与首页一致」），同赞时新收藏优先。
+// 列表与首页一致按点赞排序（PRD §3.7「卡片与首页一致」）；同赞时按猫的 createdAt。
 async function listFavorites({ db, user, payload }) {
   const campus = normalizeCampus(payload && payload.campus);
 

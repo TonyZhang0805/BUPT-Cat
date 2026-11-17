@@ -410,7 +410,8 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
 |---|---|---|
 | `_id` | string | **`${aId}_${bId}`**，`aId < bId` |
 | `aId` / `bId` | string | 两端猫 id（字典序） |
-| `type` | string | `bId` 相对 `aId` 的关系 key：`friend/mother/father/son/daughter/child` |
+| `type` | string | `bId` 相对 `aId` 的关系 key：`friend/mother/father/son/daughter/child`（aId 页面展示） |
+| `inverseType` | string \| null | `aId` 相对 `bId` 的角色（bId 页面展示）；旧文档可缺省，读取时按 `inverse(type, sex(aId))` 兜底 |
 | `createdBy` | string | userId |
 | `createdAt` / `updatedAt` | number | |
 

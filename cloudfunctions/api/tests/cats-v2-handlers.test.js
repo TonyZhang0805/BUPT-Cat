@@ -323,6 +323,30 @@ test('updateCat 普通用户：pendingEdit 不接受 isMissing 与 relations（�
 
 // ---------- delete / reject / approve 关系清理 ----------
 
+test('updateCat 管理员：改性别时把 bId 侧关系规范化（M1）', async () => {
+  const db = createFakeDb({
+    cats: [cat('a', { sex: 'male' }), cat('b', { sex: null, submittedBy: 'u1' })],
+    cat_relations: [{ _id: 'a_b', aId: 'a', bId: 'b', type: 'father', createdAt: 1 }],
+  });
+  await updateCat({ db, user: ADMIN, payload: { id: 'b', fields: { sex: 'female' } } });
+  assert.equal(db.get('cat_relations', 'a_b').type, 'mother', 'father → mother');
+});
+
+test('updateCat 管理员：对方保存只改简介时，不能改写规范类型（H2）', async () => {
+  const db = createFakeDb({
+    cats: [cat('a', { sex: 'male' }), cat('b', { sex: null })],
+    cat_relations: [{ _id: 'a_b', aId: 'a', bId: 'b', type: 'father', createdAt: 1 }],
+  });
+  // B 页看到 A 是 son；只改简介，客户端全量回传 relations
+  await updateCat({
+    db,
+    user: ADMIN,
+    payload: { id: 'b', fields: { intro: '只改简介', relations: [{ catId: 'a', type: 'son' }] } },
+  });
+  assert.equal(db.get('cat_relations', 'a_b').type, 'father');
+  assert.equal(db.get('cats', 'b').intro, '只改简介');
+});
+
 test('deleteCat：删猫时清理两端关系', async () => {
   const db = createFakeDb({
     cats: [cat('a'), cat('b')],
@@ -331,6 +355,47 @@ test('deleteCat：删猫时清理两端关系', async () => {
   const out = await deleteCat({ db, user: ADMIN, payload: { id: 'a' } });
   assert.deepEqual(out, { deleted: true });
   assert.deepEqual(db.all('cat_relations'), []);
+});
+
+test('deleteCat：删猫时清理该猫的收藏记录（M4）', async () => {
+  const db = createFakeDb({
+    cats: [cat('a')],
+    cat_favorites: [
+      { _id: 'u1_a', userId: 'u1', catId: 'a', createdAt: 1 },
+      { _id: 'u2_b', userId: 'u2', catId: 'b', createdAt: 2 },
+    ],
+  });
+  await deleteCat({ db, user: ADMIN, payload: { id: 'a' } });
+  assert.deepEqual(db.all('cat_favorites').map((row) => row._id), ['u2_b']);
+});
+
+test('submitCat：关系写失败时回滚刚建的猫，不留半成品（M2）', async () => {
+  const db = createFakeDb({ cats: [cat('target')] });
+  const origCollection = db.collection.bind(db);
+  db.collection = (name) => {
+    const col = origCollection(name);
+    if (name !== 'cat_relations') return col;
+    return Object.assign({}, col, {
+      async add() {
+        throw new Error('relation write failed');
+      },
+    });
+  };
+  await assert.rejects(
+    () =>
+      submitCat({
+        db,
+        cloud: { getWXContext: () => ({ ENV: 'env-1' }) },
+        user: ADMIN,
+        payload: {
+          name: '关系写失败测试',
+          campus: 'xitucheng',
+          relations: [{ catId: 'target', type: 'friend' }],
+        },
+      }),
+    /relation write failed/
+  );
+  assert.equal(db.all('cats').filter((row) => row.name === '关系写失败测试').length, 0, '半成品猫已回滚');
 });
 
 test('reject：驳回待审新猫时清理提交时预存的关系', async () => {

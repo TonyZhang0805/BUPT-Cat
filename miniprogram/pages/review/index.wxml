@@ -39,6 +39,14 @@
           </view>
         </view>
 
+        <view class="section" wx:if="{{relations.length}}">
+          <view class="section-title">{{txt.relations}}</view>
+          <view class="field-row" wx:for="{{relations}}" wx:key="catId">
+            <text class="field-label">{{item.name}}</text>
+            <text class="field-value">{{item.typeLabel}}</text>
+          </view>
+        </view>
+
         <view class="section">
           <view class="section-title">{{txt.photos}}</view>
           <view class="empty-inline" wx:if="{{!photoUrls.length}}">{{txt.noPhotos}}</view>

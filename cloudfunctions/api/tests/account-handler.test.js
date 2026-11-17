@@ -11,6 +11,8 @@ function makeDb(seed = {}) {
     cats: (seed.cats || []).map((x) => ({ ...x })),
     comments: (seed.comments || []).map((x) => ({ ...x })),
     cat_likes: (seed.likes || []).map((x) => ({ ...x })),
+    cat_favorites: (seed.cat_favorites || []).map((x) => ({ ...x })),
+    cat_relations: (seed.cat_relations || []).map((x) => ({ ...x })),
   };
   const writes = [];
 
@@ -235,9 +237,9 @@ test('deleteAccount：删账号 + 清理点赞/评论/待审投稿，档案保�
   const db = makeDb({
     users: [user],
     cats: [
-      { _id: 'c1', name: '三花', likeTotal: 5, deleted: false, status: 'approved', submittedBy: 'someone' },
-      { _id: 'c2', name: '西特乐', likeTotal: 3, deleted: false, status: 'approved', submittedBy: 'u-pwd' },
-      { _id: 'c3', name: '待审猫', likeTotal: 0, deleted: false, status: 'pending', submittedBy: 'u-pwd' },
+      { _id: 'c1', name: '三花', likeTotal: 5, favoriteTotal: 4, deleted: false, status: 'approved', submittedBy: 'someone' },
+      { _id: 'c2', name: '西特乐', likeTotal: 3, favoriteTotal: 2, deleted: false, status: 'approved', submittedBy: 'u-pwd' },
+      { _id: 'c3', name: '待审猫', likeTotal: 0, favoriteTotal: 0, deleted: false, status: 'pending', submittedBy: 'u-pwd' },
     ],
     comments: [
       { _id: 'm1', userId: 'u-pwd', content: '可爱', deleted: false },
@@ -249,11 +251,17 @@ test('deleteAccount：删账号 + 清理点赞/评论/待审投稿，档案保�
       { _id: 'u-pwd_c2', userId: 'u-pwd', catId: 'c2', count: 1 },
       { _id: 'u-other_c1', userId: 'u-other', catId: 'c1', count: 1 },
     ],
+    cat_favorites: [
+      { _id: 'u-pwd_c1', userId: 'u-pwd', catId: 'c1', createdAt: 1 },
+      { _id: 'u-pwd_c2', userId: 'u-pwd', catId: 'c2', createdAt: 2 },
+      { _id: 'u-other_c1', userId: 'u-other', catId: 'c1', createdAt: 3 },
+    ],
+    cat_relations: [{ _id: 'c1_c3', aId: 'c1', bId: 'c3', type: 'friend' }],
   });
 
   const out = await deleteAccount({ db, user });
   assert.equal(out.deleted, true);
-  assert.deepEqual(out.cleaned, { likes: 2, comments: 2, cats: 1 });
+  assert.deepEqual(out.cleaned, { likes: 2, comments: 2, cats: 1, favorites: 2 });
 
   assert.equal(db.state.users.length, 0, '用户文档已删除');
   assert.equal(db.state.cat_likes.length, 1, '只删自己的点赞');
@@ -265,6 +273,11 @@ test('deleteAccount：删账号 + 清理点赞/评论/待审投稿，档案保�
   assert.equal(byId('c2').submittedBy, null, '已通过的档案保留但解除作者关联');
   assert.equal(byId('c2').deleted, false);
   assert.equal(byId('c3').deleted, true, '待审投稿撤回');
+  assert.equal(byId('c1').favoriteTotal, 3, 'favoriteTotal 扣掉自己的 1 个收藏');
+  assert.equal(byId('c2').favoriteTotal, 1, 'favoriteTotal 扣掉自己的 1 个收藏');
+  assert.equal(db.state.cat_favorites.length, 1, '只删自己的收藏');
+  assert.equal(db.state.cat_favorites[0].userId, 'u-other');
+  assert.equal(db.state.cat_relations.length, 0, '待审投稿撤回时清理关系');
 
   const comments = db.state.comments;
   assert.equal(comments.filter((c) => c.userId === 'u-pwd').every((c) => c.deleted), true);

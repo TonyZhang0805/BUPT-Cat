@@ -70,11 +70,12 @@ Page({
     if (nav && nav.refreshLang) nav.refreshLang();
   },
 
-  buildRoleTabs() {
+  buildRoleTabs(role) {
+    const activeRole = role || this.data.role;
     return ROLE_FILTERS.map((item) => ({
       key: item.key,
       label: t(item.labelKey),
-      active: this.data.role === item.key,
+      active: item.key === activeRole,
     }));
   },
 
@@ -97,7 +98,8 @@ Page({
   onRoleTap(e) {
     const role = e.currentTarget.dataset.role;
     if (!role || role === this.data.role) return;
-    this.setData({ role, roleTabs: this.buildRoleTabs() });
+    // 注意先算 roleTabs 再 setData：buildRoleTabs 显式接收新角色，避免读到旧 data.role
+    this.setData({ role, roleTabs: this.buildRoleTabs(role) });
     this.applyUserFilter();
   },
 

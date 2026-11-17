@@ -72,3 +72,15 @@
   font-size: 24rpx;
   color: var(--color-text-muted, #6f7773);
 }
+
+.retry {
+  display: inline-block;
+  margin-top: 28rpx;
+  padding: 0 44rpx;
+  height: 76rpx;
+  line-height: 76rpx;
+  font-size: 26rpx;
+  color: #ffffff;
+  background: var(--color-primary, #2f6b4f);
+  border-radius: 999rpx;
+}
