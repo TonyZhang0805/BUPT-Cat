@@ -13,7 +13,6 @@ const TAB_KEYS = { xitucheng: 'tab.xitucheng', shahe: 'tab.shahe', memorial: 'ta
 function buildText() {
   return {
     title: t('fav.title'),
-    empty: t('fav.empty'),
     loading: t('common.loading'),
     loginRequired: t('fav.loginRequired'),
     login: t('btn.login'),
@@ -88,6 +87,13 @@ Page({
     this.applyFilter();
     const nav = this.selectComponent('#nav');
     if (nav && nav.refreshLang) nav.refreshLang();
+  },
+
+  // 收藏变更前取消在途 load：旧快照可能仍包含刚取消的猫，晚到会覆盖本地状态，
+  // 造成卡片「复活」或 total 重复 -1（评审 M1）。
+  invalidateLoad() {
+    this.loadSeq = (this.loadSeq || 0) + 1;
+    if (this.data.loading) this.setData({ loading: false });
   },
 
   // 顶部总数是「全部校区」的有效收藏数（服务端 total）；列表由客户端按 tab/搜索/筛选收窄
@@ -224,6 +230,7 @@ Page({
     this.favSeqByCat = this.favSeqByCat || {};
     const seq = (this.favSeqByCat[catId] || 0) + 1;
     this.favSeqByCat[catId] = seq;
+    this.invalidateLoad();
     try {
       const res = await callApi(action, { catId });
       if (seq !== this.favSeqByCat[catId]) return;
@@ -238,6 +245,8 @@ Page({
         this.setData({ rawCats: patch(this.data.rawCats || []) });
         this.applyFilter();
       }
+      // 本地先更新（立即消失/变实心），再以服务端快照校准 total 与列表
+      this.load();
     } catch (e) {
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
     }

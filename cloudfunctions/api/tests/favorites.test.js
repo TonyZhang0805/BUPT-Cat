@@ -195,3 +195,26 @@ test('listFavorites：排序与首页同口径（sort=newest 按猫创建时间�
   assert.deepEqual(invalid.cats.map((c) => c._id), ['c2', 'c1'], '非法 sort 回退 likes');
   assert.equal(newest.total, 2);
 });
+
+test('listFavorites：campus 与 sort 组合、点赞并列按 createdAt 兜底', async () => {
+  const db = createFakeDb({
+    cats: [
+      cat('c1', { campus: 'xitucheng', likeTotal: 5, createdAt: 100 }),
+      cat('c2', { campus: 'shahe', likeTotal: 5, createdAt: 300 }),
+      cat('c3', { campus: 'xitucheng', likeTotal: 9, createdAt: 50 }),
+    ],
+    cat_favorites: [
+      { _id: 'u1_c1', userId: 'u1', catId: 'c1', createdAt: 1 },
+      { _id: 'u1_c2', userId: 'u1', catId: 'c2', createdAt: 2 },
+      { _id: 'u1_c3', userId: 'u1', catId: 'c3', createdAt: 3 },
+    ],
+  });
+
+  const shaheNewest = await listFavorites({ db, user: USER, payload: { campus: 'shahe', sort: 'newest' } });
+  assert.deepEqual(shaheNewest.cats.map((c) => c._id), ['c2']);
+  assert.equal(shaheNewest.total, 3, 'total 仍是全部校区');
+
+  // likes 并列 5：createdAt 新的 c2 在前；c3 赞最多在最前
+  const allLikes = await listFavorites({ db, user: USER, payload: { campus: 'all', sort: 'likes' } });
+  assert.deepEqual(allLikes.cats.map((c) => c._id), ['c3', 'c2', 'c1']);
+});

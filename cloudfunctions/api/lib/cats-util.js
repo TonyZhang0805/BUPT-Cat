@@ -32,6 +32,12 @@ function tabFilter(tab) {
   return { campus: 'xitucheng' };
 }
 
+// 排序参数归一化：只认 'newest'，其余（含未传/非法值）一律按点赞数。
+// listCats / listFavorites 都先过这里，保证两处对非法 sort 的回退行为一致。
+function normalizeSort(value) {
+  return value === 'newest' ? 'newest' : 'likes';
+}
+
 function sortCats(cats, sort) {
   const list = (cats || []).slice();
   if (sort === 'likes') {
@@ -42,4 +48,4 @@ function sortCats(cats, sort) {
   return list;
 }
 
-module.exports = { resolveCover, coverFileId, tabFilter, sortCats, approvedPhotos };
+module.exports = { resolveCover, coverFileId, tabFilter, normalizeSort, sortCats, approvedPhotos };
