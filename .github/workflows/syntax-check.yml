@@ -28,3 +28,6 @@ jobs:
 
       - name: Check i18n dictionaries
         run: node scripts/check-i18n.js
+
+      - name: Run cloud function unit tests
+        run: cd cloudfunctions/api && node --test tests/*.test.js
