@@ -16,7 +16,7 @@
 - **当前状态**：代码**一行没写**。已完成：数据模型定稿、架构决策、权限设计、排期。旧项目目录只保留文档，作废。
 - **新项目已开启云服务**，所以第 9 节的环境配置可以直接跳过"开通云开发"部分，从"建集合"开始。
 
-> **v2 更新（2026-11-18，已实现）**：新增品种、猫际关系、失踪、筛选器、用户搜索、数据看板、收藏；集合从 5 个变为 7 个（新增 `cat_favorites` / `cat_relations`，权限仍须「所有用户不可读写」）；新增 7 个 action（`favorite` `unfavorite` `listFavorites` `listCatOptions` `getStats` `getAiSnapshot` `ensureCollections`）；单测 203 → 350；详见 `docs/superpowers/specs/2026-11-18-bupt-cat-v2-prd.md`。本文件第 9/14 节的"5 个集合"为历史记录，v2 以 PRD 为准。
+> **v2 更新（2026-11-18，已实现）**：新增品种、猫际关系、失踪、筛选器、用户搜索、数据看板、收藏；集合从 5 个变为 7 个（新增 `cat_favorites` / `cat_relations`，权限仍须「所有用户不可读写」）；新增 7 个 action（`favorite` `unfavorite` `listFavorites` `listCatOptions` `getStats` `getAiSnapshot` `ensureCollections`）；单测 203 → 350；详见 `docs/PRD-v2.md`。本文件第 9/14 节的"5 个集合"为历史记录，v2 以 PRD 为准。
 
 ---
 

@@ -629,7 +629,7 @@
 
 # v2 功能验收（品种/关系/失踪/筛选/用户搜索/看板/收藏）
 
-> 依据 `docs/superpowers/specs/2026-11-18-bupt-cat-v2-prd.md`。
+> 依据 `docs/PRD-v2.md`。
 > 前置：云函数已部署；`cat_favorites`、`cat_relations` 已创建。**注意：CLI 创建的集合默认不是「所有用户不可读写」，需 owner 在云开发控制台确认权限（见文末）。**
 > 证据截图统一在 `docs/demo/v2-*.jpg`。
 
