@@ -80,7 +80,7 @@ test('listMySubmissions：同一次上传的照片合成一条，带张数/各�
 
   const out = await listMySubmissions({ db, user });
   const photoItems = out.items.filter((item) => item.type === 'photo');
-  assert.equal(photoItems.length, 3, 'b1 / b2 / legacy(p5)；全通过的分组与别人的照片不出现');
+  assert.equal(photoItems.length, 4, 'b1 / b2 / legacy(p5) / 全部通过的 b3；别人的照片不出现');
 
   const b1 = photoItems.filter((item) => item.photoIds.indexOf('p1') >= 0)[0];
   assert.equal(b1.photoCount, 3);
@@ -98,23 +98,32 @@ test('listMySubmissions：同一次上传的照片合成一条，带张数/各�
 
   const legacy = photoItems.filter((item) => item.photoIds.indexOf('p5') >= 0)[0];
   assert.equal(legacy.canDelete, true, '旧数据每张单独成组，已驳回可删');
-  assert.equal(legacy.status, 'rejected');
+  assert.equal(legacy.status, 'reviewed', '没有未审核照片 → 已审核');
 
-  assert.equal(photoItems.some((item) => item.photoIds.indexOf('p8') >= 0), false, '全通过分组不显示');
+  const approvedOnly = photoItems.filter((item) => item.photoIds.indexOf('p8') >= 0)[0];
+  assert.ok(approvedOnly, '批量上传且全部通过的分组仍保留在列表（显示已审核）');
+  assert.equal(approvedOnly.status, 'reviewed');
+  assert.equal(approvedOnly.canDelete, false);
+  assert.equal(approvedOnly.photoCount, 1);
+  assert.equal(approvedOnly.groupId, 'batch:b3@c1');
 });
 
-test('listMySubmissions：全部通过的分组不出现；有已通过+已驳回时状态为 rejected 且不可整组删', async () => {
+test('listMySubmissions：照片提交只有待审核/已审核两种状态；无未审核 → 已审核且不可整组删', async () => {
   const db = dbWith([
     cat('c1', [
       photo('p1', 'approved', { batchId: 'b1' }),
       photo('p2', 'rejected', { batchId: 'b1' }),
     ]),
+    cat('c2', [photo('p3', 'rejected', { batchId: 'b2' }), photo('p4', 'pending', { batchId: 'b2' })], { name: 'c2' }),
   ]);
   const out = await listMySubmissions({ db, user });
   const items = out.items.filter((item) => item.type === 'photo');
-  assert.equal(items.length, 1);
-  assert.equal(items[0].status, 'rejected');
-  assert.equal(items[0].canDelete, false);
+  assert.equal(items.length, 2);
+  const reviewed = items.filter((item) => item.photoIds.indexOf('p1') >= 0)[0];
+  assert.equal(reviewed.status, 'reviewed', '有已通过+已驳回、无待审 → 已审核');
+  assert.equal(reviewed.canDelete, false);
+  const pending = items.filter((item) => item.photoIds.indexOf('p4') >= 0)[0];
+  assert.equal(pending.status, 'pending', '还有未审核 → 待审核');
 });
 
 test('getMyPhotoSubmission：返回每张状态与 canDelete；非本人 / 待审档案拒绝', async () => {
@@ -170,10 +179,14 @@ test('整组删除：没有已通过时可全部删；有已通过时只能逐�
     () => deleteMySubmission({ db, cloud, user, payload: { catId: 'c1', photoIds: ['p1', 'p2', 'p3'] } }),
     (e) => e.code === 'CONFLICT' && e.msgKey === 'err.photo.approvedCannotDelete'
   );
-  // 但可以删未通过的 p2/p3；删完只剩已通过，条目从我的提交消失
+  // 但可以删未通过的 p2/p3；删完只剩已通过 → 条目保留并显示「已审核」
   await deleteMySubmission({ db, cloud, user, payload: { catId: 'c1', photoIds: ['p2', 'p3'] } });
   const mine = await listMySubmissions({ db, user });
-  assert.equal(mine.items.filter((item) => item.type === 'photo' && item.catId === 'c1').length, 0, '只剩已通过 → 不再出现在提交列表');
+  const left = mine.items.filter((item) => item.type === 'photo' && item.catId === 'c1')[0];
+  assert.ok(left, '全部审完的批量上传仍保留在提交列表');
+  assert.equal(left.status, 'reviewed');
+  assert.equal(left.canDelete, false);
+  assert.deepEqual(left.deletableIds, []);
 
   // c2 没有已通过：整组删除 = 删掉全部照片
   const out = await deleteMySubmission({ db, cloud, user, payload: { catId: 'c2', photoIds: ['p4', 'p5'] } });

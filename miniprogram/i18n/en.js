@@ -126,6 +126,7 @@ module.exports = {
 
   // Submission status
   'status.pending': 'Pending review',
+  'status.reviewed': 'Reviewed',
   'status.approved': 'Approved',
   'status.rejected': 'Rejected',
 

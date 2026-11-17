@@ -6,7 +6,12 @@ const photoMonth = require('../../utils/photo-month');
 const submissionFilter = require('../../utils/submission-filter');
 const { buildChips } = require('../../utils/chips');
 
-const STATUS_KEYS = { pending: 'status.pending', approved: 'status.approved', rejected: 'status.rejected' };
+const STATUS_KEYS = {
+  pending: 'status.pending',
+  reviewed: 'status.reviewed',
+  approved: 'status.approved',
+  rejected: 'status.rejected',
+};
 const TYPE_KEYS = { new: 'my.type.new', photo: 'my.type.photo', edit: 'my.type.edit' };
 const TYPE_FILTERS = [
   { key: 'all', labelKey: 'my.typeAll' },
@@ -17,6 +22,7 @@ const TYPE_FILTERS = [
 const STATUS_FILTERS = [
   { key: 'all', labelKey: 'my.statusAll' },
   { key: 'pending', labelKey: 'status.pending' },
+  { key: 'reviewed', labelKey: 'status.reviewed' },
   { key: 'approved', labelKey: 'status.approved' },
   { key: 'rejected', labelKey: 'status.rejected' },
 ];
