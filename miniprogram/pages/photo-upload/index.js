@@ -1,10 +1,14 @@
 const { t } = require('../../utils/i18n');
 const { callApi, getToken } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
-const { preparePhoto } = require('../../utils/image');
+const { preparePhoto, galleryPhotoOptions } = require('../../utils/image');
+const { uploadCloudFile } = require('../../utils/upload');
+const { mapWithConcurrency } = require('../../utils/async');
 const photoMonth = require('../../utils/photo-month');
 
 const MAX_PICK_COUNT = 9;
+// 并发上传：9 张照片串行要等 9 次压缩+上传+接口；并发 3 路约快 2~3 倍
+const UPLOAD_CONCURRENCY = 3;
 
 function buildText() {
   return {
@@ -21,6 +25,8 @@ function buildText() {
     uploadSuccess: t('photo.uploadSuccess'),
     uploadPending: t('photo.uploadPending'),
     uploadPartial: t('photo.uploadPartial'),
+    compressing: t('photo.compressing'),
+    uploading: t('photo.uploading'),
     uploadFailed: t('photo.failed'),
     monthInvalid: t('err.photo.monthInvalid'),
     confirm: t('common.confirm'),
@@ -165,13 +171,14 @@ Page({
 
     // 更换自己的待审照片：同一 photoId 原地替换，管理员审核条目不会新增
     if (this.data.replaceMode) {
-      wx.showLoading({ title: '1/1', mask: true });
+      wx.showLoading({ title: this.data.txt.compressing, mask: true });
       try {
-        const prepared = await preparePhoto(photos[0]);
-        const up = await wx.cloud.uploadFile({
-          cloudPath: `cats/${this.data.catId}/${Date.now()}_replace.jpg`,
-          filePath: prepared.tempFilePath,
-        });
+        const prepared = await preparePhoto(photos[0], galleryPhotoOptions());
+        wx.showLoading({ title: this.data.txt.uploading, mask: true });
+        const up = await uploadCloudFile(
+          prepared.tempFilePath,
+          `cats/${this.data.catId}/${Date.now()}_replace.jpg`
+        );
         await callApi('replaceMyPendingPhoto', {
           catId: this.data.catId,
           photoId: this.data.replacePhotoId,
@@ -195,18 +202,24 @@ Page({
       return;
     }
 
-    const failed = [];
+    // 并发上传（3 路）：每张「压缩 → 上传 → 登记」，失败的保留在页面可重试
+    const failedFlags = new Array(total).fill(false);
     let ok = 0;
     let pendingCount = 0;
+    let doneCount = 0;
     let firstError = null;
-    for (let i = 0; i < total; i += 1) {
-      wx.showLoading({ title: `${i + 1}/${total}`, mask: true });
+    const showProgress = () => {
+      const n = Math.min(doneCount + 1, total);
+      wx.showLoading({ title: `${n}/${total}`, mask: true });
+    };
+    showProgress();
+    await mapWithConcurrency(photos, UPLOAD_CONCURRENCY, async (photo, i) => {
       try {
-        const prepared = await preparePhoto(photos[i]);
-        const up = await wx.cloud.uploadFile({
-          cloudPath: `cats/${this.data.catId}/${Date.now()}_${i}.jpg`,
-          filePath: prepared.tempFilePath,
-        });
+        const prepared = await preparePhoto(photo, galleryPhotoOptions());
+        const up = await uploadCloudFile(
+          prepared.tempFilePath,
+          `cats/${this.data.catId}/${Date.now()}_${i}.jpg`
+        );
         const res = await callApi('uploadPhoto', {
           catId: this.data.catId,
           fileId: up.fileID,
@@ -216,13 +229,17 @@ Page({
         if (res && res.status === 'pending') pendingCount += 1;
         ok += 1;
       } catch (err) {
-        failed.push(photos[i]);
+        failedFlags[i] = true;
         if (!firstError) {
           firstError = err && err.code === 'PHOTO_TOO_LARGE' ? { msgKey: 'photo.tooLarge' } : err;
         }
         console.warn('[photo-upload] 第 ' + (i + 1) + ' 张上传失败', err);
+      } finally {
+        doneCount += 1;
+        showProgress();
       }
-    }
+    });
+    const failed = photos.filter((photo, i) => failedFlags[i]);
     wx.hideLoading();
     this.setData({ uploading: false });
 

@@ -111,6 +111,9 @@
           />
         </view>
         <view class="hint" wx:if="{{isMySubmission && replacePhotoId}}">{{txt.photoReplacing}}</view>
+        <view class="photo-upload-status status-{{photoUploadStatus}}" wx:if="{{photoUploadStatusText}}">
+          {{photoUploadStatusText}}
+        </view>
         <view class="photo-tools">
           <view class="tool-btn" id="btn-change-photo" bindtap="onChooseSubmitPhoto">{{txt.photoChange}}</view>
           <view class="tool-btn danger" id="btn-remove-photo" bindtap="onRemovePhoto">{{txt.photoRemove}}</view>
