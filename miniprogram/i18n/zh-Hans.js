@@ -442,6 +442,7 @@ module.exports = {
   'err.MUTED': '你已被禁言',
   'err.VALIDATION': '输入有误',
   'err.CONFLICT': '操作冲突，请刷新',
+  'err.common.busy': '操作太频繁，请稍后重试',
   'err.AI_NOT_CONFIGURED': 'AI 暂未开放',
   'err.unknownAction': '操作不存在',
   'err.unauthorized': '登录已失效，请重新登录',

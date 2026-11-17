@@ -1,9 +1,10 @@
 'use strict';
 
 // 共享内存假云数据库（node:test 用，不依赖 wx-server-sdk）。
-// 支持：doc(id).get/update/set/remove、where(cond).{limit,skip,orderBy,get,remove,count}、
-// add（_id 重复报错）、createCollection（已存在报错）、command.{inc,in,set,exists,neq}。
+// 支持：doc(id).get/update/set/remove、where(cond).{limit,skip,orderBy,get,update,remove,count}、
+// add（_id 重复报错）、createCollection（已存在报错）、command.{inc,in,set,exists,neq,push}。
 // strictCollections:true 时，访问未创建集合会抛错（用于验证「集合不存在按空处理 / ensure 后写入」）。
+// latency:{get,update,remove,add} 给对应操作加毫秒延迟，用于放大并发读-改-写竞态（默认 0，不影响其它测试）。
 
 function clone(value) {
   if (value === undefined) return undefined;
@@ -26,6 +27,8 @@ function createFakeDb(initial, options) {
     );
   }
   const strict = opts.strictCollections === true;
+  const latency = opts.latency || {};
+  const sleep = (ms) => (ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve());
   const state = { creates: [], adds: [], updates: [], removes: [], queries: [] };
 
   function requireCollection(name) {
@@ -45,6 +48,11 @@ function createFakeDb(initial, options) {
       const value = data[key];
       if (value && typeof value === 'object' && '__inc' in value) {
         target[key] = (target[key] || 0) + value.__inc;
+      } else if (value && typeof value === 'object' && '__push' in value) {
+        // 模拟云数据库 db.command.push：原子追加，读-改-写竞态下也不会覆盖别的写入
+        if (!Array.isArray(target[key])) target[key] = [];
+        const list = Array.isArray(value.__push) ? value.__push : [value.__push];
+        list.forEach((item) => target[key].push(clone(item)));
       } else if (value && typeof value === 'object' && '__set' in value) {
         target[key] = clone(value.__set);
       } else {
@@ -83,6 +91,7 @@ function createFakeDb(initial, options) {
         return q;
       },
       async get() {
+        await sleep(latency.get);
         state.queries.push({ name, cond: clone(cond || {}), skip: q._skip, limit: q._limit });
         let rows = base();
         if (q._order) {
@@ -102,7 +111,15 @@ function createFakeDb(initial, options) {
       async count() {
         return { total: base().length };
       },
+      async update({ data }) {
+        await sleep(latency.update);
+        const hits = base();
+        state.updates.push({ name, where: clone(cond || {}), data: clone(data) });
+        hits.forEach((doc) => applyData(doc, data));
+        return { stats: { updated: hits.length } };
+      },
       async remove() {
+        await sleep(latency.remove);
         const col = requireCollection(name);
         const hits = base();
         state.removes.push({ name, where: clone(cond || {}), count: hits.length });
@@ -119,11 +136,13 @@ function createFakeDb(initial, options) {
       doc(id) {
         return {
           async get() {
+            await sleep(latency.get);
             const col = requireCollection(name);
             if (!col.has(id)) throw new Error('document does not exist');
             return { data: clone(col.get(id)) };
           },
           async update({ data }) {
+            await sleep(latency.update);
             state.updates.push({ name, id, data: clone(data) });
             const col = requireCollection(name);
             const doc = col.get(id);
@@ -132,11 +151,13 @@ function createFakeDb(initial, options) {
             return { stats: { updated: 1 } };
           },
           async set({ data }) {
+            await sleep(latency.update);
             state.updates.push({ name, id, data: clone(data) });
             requireCollection(name).set(id, { _id: id, ...clone(data) });
             return { stats: { updated: 1 } };
           },
           async remove() {
+            await sleep(latency.remove);
             const removed = requireCollection(name).delete(id) ? 1 : 0;
             state.removes.push({ name, id, count: removed });
             return { stats: { removed } };
@@ -147,6 +168,7 @@ function createFakeDb(initial, options) {
         return buildQuery(name, cond);
       },
       async add({ data }) {
+        await sleep(latency.add);
         const col = requireCollection(name);
         const doc = clone(data);
         if (doc._id === undefined) {
@@ -173,6 +195,8 @@ function createFakeDb(initial, options) {
       set: (value) => ({ __set: value }),
       exists: (value) => ({ __exists: value }),
       neq: (value) => ({ __neq: value }),
+      // 与 wx-server-sdk 一致：push(数组) 逐个追加；push(值) 追加一个
+      push: (values) => ({ __push: Array.isArray(values) ? values : [values] }),
     },
     collection,
     async createCollection(name) {

@@ -205,7 +205,10 @@ Page({
 
     // 并发上传（3 路）：每张「压缩 → 上传 → 登记」，失败的保留在页面可重试。
     // 同一次提交共用一个 batchId，管理员在审核中心能把这几张合成一条批量审核。
-    const batchId = newBatchId();
+    // 部分失败后用户点「重试」时沿用同一个 batchId：否则重传的几张会被当成另一次提交，
+    // 审核中心里一次提交裂成两条。
+    if (!this.batchId) this.batchId = newBatchId();
+    const batchId = this.batchId;
     const failedFlags = new Array(total).fill(false);
     let ok = 0;
     let pendingCount = 0;

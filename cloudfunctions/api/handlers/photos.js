@@ -12,6 +12,7 @@ const {
   randomPhotoId,
 } = require('../lib/photo-util');
 const { resolveTakenMonth } = require('../lib/photo-month');
+const { findCat, appendPhoto, mutateCat, photoVersionOf } = require('../lib/cat-store');
 
 const CATS = 'cats';
 // 一次上传（批量选图）共用一个 batchId：审核中心按 batchId 把同一次提交的多张照片
@@ -22,15 +23,6 @@ function normalizeBatchId(raw) {
   if (raw === undefined || raw === null || raw === '') return null;
   if (typeof raw !== 'string' || !BATCH_ID_RE.test(raw)) return undefined; // undefined = 非法
   return raw;
-}
-
-async function findCat(db, id) {
-  try {
-    const res = await db.collection(CATS).doc(id).get();
-    return (res && res.data) || null;
-  } catch (e) {
-    return null;
-  }
 }
 
 // config 读取失败必须 fail-closed（向上抛），不能当默认值：
@@ -73,9 +65,18 @@ async function uploadPhoto({ db, cloud, user, payload }) {
     batchId,
   };
 
+  // 并发上传必须原子追加：以前是「读整条 photos → concat 一张 → 整个数组写回」，
+  // 3 路并发时每路都基于同一份旧数组，后写回的把先写回的照片覆盖掉（9 张只落库 8 张）。
+  const extra = !cat.coverPhotoId && status === 'approved' ? { coverPhotoId: photo.photoId } : null;
+  const appended = await appendPhoto(db, cat._id, photo, extra);
+  if (appended) {
+    if (!appended.ok) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+    return { photo, status };
+  }
+
+  // 极薄假 db / 老 SDK 没有 command.push 时的回退（真实云函数不会走到这里）
   const photos = (cat.photos || []).concat([photo]);
-  const data = { photos, updatedAt: Date.now() };
-  if (!cat.coverPhotoId && status === 'approved') data.coverPhotoId = photo.photoId;
+  const data = Object.assign({ photos, updatedAt: Date.now(), photosVersion: photoVersionOf(cat) + 1 }, extra || {});
   await db.collection(CATS).doc(cat._id).update({ data });
   return { photo, status };
 }
@@ -95,18 +96,20 @@ async function setCover({ db, user, payload }) {
 }
 
 async function deletePhoto({ db, user, payload }) {
-  const cat = await findCat(db, payload.catId);
-  if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+  // 删除照片同样是整段 photos 读-改-写，和并发上传/审核交错会互相覆盖，统一走乐观锁重试
+  const out = await mutateCat(db, payload.catId, (cat) => {
+    const photo = (cat.photos || []).filter((p) => p && p.photoId === payload.photoId)[0];
+    if (!photo) throw new ApiError('NOT_FOUND', 'err.photo.notFound');
+    if (!canDeletePhoto(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
 
-  const photo = (cat.photos || []).filter((p) => p.photoId === payload.photoId)[0];
-  if (!photo) throw new ApiError('NOT_FOUND', 'err.photo.notFound');
-  if (!canDeletePhoto(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
-
-  const photos = (cat.photos || []).filter((p) => p.photoId !== payload.photoId);
-  const data = { photos, updatedAt: Date.now() };
-  if (cat.coverPhotoId === payload.photoId) data.coverPhotoId = null; // 读侧 resolveCover 回退到最早 approved
-  await db.collection(CATS).doc(cat._id).update({ data });
-  return { deleted: true, coverPhotoId: data.coverPhotoId === null ? null : cat.coverPhotoId };
+    const photos = (cat.photos || []).filter((p) => p && p.photoId !== payload.photoId);
+    const data = { photos };
+    if (cat.coverPhotoId === payload.photoId) data.coverPhotoId = null; // 读侧 resolveCover 回退到最早 approved
+    const coverPhotoId = data.coverPhotoId === null ? null : cat.coverPhotoId || null;
+    return { data, result: { deleted: true, coverPhotoId } };
+  });
+  if (!out.ok) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+  return out.result;
 }
 
 module.exports = { uploadPhoto, setCover, deletePhoto };
