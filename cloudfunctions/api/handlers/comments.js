@@ -8,7 +8,7 @@ const COMMENTS = 'comments';
 const USERS = 'users';
 const MAX_LIMIT = 100;
 
-function projectComment(comment, user) {
+function projectComment(comment, user, authorRole) {
   const out = {
     _id: comment._id,
     catId: comment.catId,
@@ -16,9 +16,37 @@ function projectComment(comment, user) {
     content: comment.content,
     createdAt: comment.createdAt,
   };
-  // 只有自己能拿到"可删"标记，前端据此显示删除入口
-  if (canDeleteComment(user, comment)) out.canDelete = true;
+  // 只有有权限的人拿到"可删"标记，前端据此决定是否显示删除按钮
+  if (canDeleteComment(user, comment, authorRole)) out.canDelete = true;
   return out;
+}
+
+async function findUser(db, id) {
+  if (!id) return null;
+  try {
+    const res = await db.collection(USERS).doc(id).get();
+    return (res && res.data) || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+// 取评论作者角色：{ userId: role }（用于判断删除权限）。
+// 按唯一作者逐个按 _id 取文档（云数据库 _id 的 in 查询在不同环境下不稳定，
+// 评论作者数量本来就少，逐个 get 更可靠）。
+async function readAuthorRoles(db, comments) {
+  const ids = [];
+  (comments || []).forEach((comment) => {
+    if (comment && comment.userId && ids.indexOf(comment.userId) < 0) ids.push(comment.userId);
+  });
+  const roleById = {};
+  await Promise.all(
+    ids.map(async (id) => {
+      const author = await findUser(db, id);
+      if (author) roleById[id] = author.role || 'user';
+    })
+  );
+  return roleById;
 }
 
 async function listComments({ db, user, payload }) {
@@ -31,7 +59,9 @@ async function listComments({ db, user, payload }) {
     .orderBy('createdAt', 'desc')
     .limit(MAX_LIMIT)
     .get();
-  const comments = (res && res.data ? res.data : []).map((c) => projectComment(c, user));
+  const rows = res && res.data ? res.data : [];
+  const roleById = await readAuthorRoles(db, rows);
+  const comments = rows.map((c) => projectComment(c, user, roleById[c.userId] || null));
   return { comments };
 }
 
@@ -54,7 +84,7 @@ async function addComment({ db, user, payload }) {
     createdAt: now,
   };
   const res = await db.collection(COMMENTS).add({ data: doc });
-  return { comment: projectComment({ ...doc, _id: res._id }, user) };
+  return { comment: projectComment({ ...doc, _id: res._id }, user, user.role) };
 }
 
 async function deleteComment({ db, user, payload }) {
@@ -69,7 +99,10 @@ async function deleteComment({ db, user, payload }) {
     comment = null;
   }
   if (!comment || comment.deleted) throw new ApiError('NOT_FOUND', 'err.comment.notFound');
-  if (!canDeleteComment(user, comment)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+  const author = await findUser(db, comment.userId);
+  if (!canDeleteComment(user, comment, (author && author.role) || null)) {
+    throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+  }
 
   await db.collection(COMMENTS).doc(id).update({ data: { deleted: true } });
   return { deleted: true };

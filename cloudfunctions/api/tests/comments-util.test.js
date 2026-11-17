@@ -33,15 +33,32 @@ test('validateContent：空 / 超长 / 非字符串 无效', () => {
   assert.equal(validateContent(123).ok, false);
 });
 
-test('canDeleteComment：作者本人可删', () => {
-  assert.equal(canDeleteComment({ _id: 'u1', role: 'user' }, { userId: 'u1' }), true);
+test('canDeleteComment：作者本人可删（含管理员/owner 自己的评论）', () => {
+  assert.equal(canDeleteComment({ _id: 'u1', role: 'user' }, { userId: 'u1' }, 'user'), true);
+  assert.equal(canDeleteComment({ _id: 'u2', role: 'admin' }, { userId: 'u2' }, 'admin'), true);
+  assert.equal(canDeleteComment({ _id: 'o1', role: 'owner' }, { userId: 'o1' }, 'owner'), true);
 });
 
-test('canDeleteComment：管理员可删他人评论', () => {
-  assert.equal(canDeleteComment({ _id: 'u2', role: 'admin' }, { userId: 'u1' }), true);
-  assert.equal(canDeleteComment({ _id: 'u2', role: 'owner' }, { userId: 'u1' }), true);
+test('canDeleteComment：普通管理员可删普通用户的评论', () => {
+  assert.equal(canDeleteComment({ _id: 'a1', role: 'admin' }, { userId: 'u1' }, 'user'), true);
+});
+
+test('canDeleteComment：普通管理员不能删其他管理员 / owner 的评论', () => {
+  assert.equal(canDeleteComment({ _id: 'a1', role: 'admin' }, { userId: 'a2' }, 'admin'), false);
+  assert.equal(canDeleteComment({ _id: 'a1', role: 'admin' }, { userId: 'o1' }, 'owner'), false);
+});
+
+test('canDeleteComment：总管理员可删任何人的评论', () => {
+  assert.equal(canDeleteComment({ _id: 'o1', role: 'owner' }, { userId: 'u1' }, 'user'), true);
+  assert.equal(canDeleteComment({ _id: 'o1', role: 'owner' }, { userId: 'a2' }, 'admin'), true);
+  assert.equal(canDeleteComment({ _id: 'o1', role: 'owner' }, { userId: 'o2' }, 'owner'), true);
 });
 
 test('canDeleteComment：普通用户不能删他人评论', () => {
-  assert.equal(canDeleteComment({ _id: 'u2', role: 'user' }, { userId: 'u1' }), false);
+  assert.equal(canDeleteComment({ _id: 'u2', role: 'user' }, { userId: 'u1' }, 'user'), false);
+});
+
+test('canDeleteComment：作者角色查不到时普通管理员保守不删', () => {
+  assert.equal(canDeleteComment({ _id: 'a1', role: 'admin' }, { userId: 'gone' }, null), false);
+  assert.equal(canDeleteComment({ _id: 'o1', role: 'owner' }, { userId: 'gone' }, null), true);
 });
