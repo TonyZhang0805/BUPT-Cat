@@ -6,6 +6,7 @@ const { preparePhoto } = require('../../utils/image');
 const { resolveTempUrls, PLACEHOLDER } = require('../../utils/cats');
 const breedUtil = require('../../utils/breeds');
 const relationUtil = require('../../utils/relations');
+const photoMonth = require('../../utils/photo-month');
 
 const CAMPUSES = ['xitucheng', 'shahe'];
 const SEX_VALUES = [null, 'male', 'female'];
@@ -50,6 +51,8 @@ function buildText(isAdmin) {
     photoChange: t('submit.photoChange'),
     photoRemove: t('submit.photoRemove'),
     photoFailed: t('submit.photoFailed'),
+    takenMonth: t('photo.takenMonth'),
+    takenMonthHint: t('submit.photoMonthHint'),
     // 关系编辑区
     relation: t('form.relation'),
     relationHint: t('form.relationHint'),
@@ -110,6 +113,10 @@ Page({
     // 提交时可选填一张照片：本地预览 + 提交时才上传
     photoPreview: '',
     photoTempFile: null,
+    // 提交照片的拍摄月份：默认本月（PRD v2.2）
+    photoTakenMonth: '',
+    photoTakenMonthLabel: '',
+    currentMonth: '',
     busy: false,
     // 猫际关系编辑（F27/F28）
     relations: [],
@@ -137,7 +144,13 @@ Page({
       }, 600);
       return;
     }
-    this.setData({ isEdit: !!this.editId });
+    const month = photoMonth.currentMonth();
+    this.setData({
+      isEdit: !!this.editId,
+      photoTakenMonth: month,
+      photoTakenMonthLabel: photoMonth.monthLabel(month),
+      currentMonth: month,
+    });
     const user = getApp().globalData.user;
     const isAdmin = !!user && (user.role === 'admin' || user.role === 'owner');
     this.setData({
@@ -229,6 +242,7 @@ Page({
       tagOptions: tagOptions(form.tags),
       breedRange: breedUtil.pickerRange(form.breedGroupIndex),
       breedLabelText: breedUtil.breedLabel(form.breed) || t('breed.unknown'),
+      photoTakenMonthLabel: photoMonth.monthLabel(this.data.photoTakenMonth || photoMonth.currentMonth()),
       relCampusTabs: this.buildRelCampusTabs(),
     });
     this.decorateRelations(this.data.relations);
@@ -318,6 +332,16 @@ Page({
 
   onRemovePhoto() {
     this.setData({ photoTempFile: null, photoPreview: '' });
+  },
+
+  // 新建猫照片的拍摄月份（只到月，默认本月）
+  onTakenMonthChange(e) {
+    const month = String((e.detail && e.detail.value) || '').slice(0, 7);
+    if (!photoMonth.isValidMonth(month)) return;
+    this.setData({
+      photoTakenMonth: month,
+      photoTakenMonthLabel: photoMonth.monthLabel(month),
+    });
   },
 
   // 压缩 + 上传到云存储，返回 { fileId, size }
@@ -585,6 +609,7 @@ Page({
           if (uploaded) {
             payload.photoFileId = uploaded.fileId;
             payload.photoSize = uploaded.size;
+            payload.photoTakenMonth = this.data.photoTakenMonth;
           }
         } catch (e) {
           this.setData({ busy: false });

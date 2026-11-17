@@ -11,6 +11,7 @@ const {
   MAX_PHOTO_BYTES,
   randomPhotoId,
 } = require('../lib/photo-util');
+const { resolveTakenMonth } = require('../lib/photo-month');
 
 const CATS = 'cats';
 
@@ -42,6 +43,10 @@ async function uploadPhoto({ db, cloud, user, payload }) {
     throw new ApiError('VALIDATION', 'err.photo.tooLarge');
   }
 
+  // 拍摄月份：一次上传的几张共用同一个值；不传默认本月（PRD v2.2）
+  const takenMonth = resolveTakenMonth(payload.takenMonth);
+  if (!takenMonth) throw new ApiError('VALIDATION', 'err.photo.monthInvalid');
+
   const config = await readConfig(db);
   // 管理员上传直接通过：管理员本身有审核权限，不能自己审自己；「照片需审核」只约束普通用户
   const status = isAdmin(user) ? 'approved' : photoStatus(config);
@@ -51,6 +56,7 @@ async function uploadPhoto({ db, cloud, user, payload }) {
     uploaderId: user._id,
     uploaderNickname: user.nicknameSet ? user.nickname : null,
     status,
+    takenMonth,
     createdAt: Date.now(),
   };
 

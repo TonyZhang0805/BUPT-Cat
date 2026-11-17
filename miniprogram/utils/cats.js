@@ -26,31 +26,39 @@ function resolveCoverFileId(cat) {
 // 微信 getTempFileURL 单次文件数上限是 50，超过必须分批，否则整批失败
 const TEMP_URL_BATCH_SIZE = 50;
 
-// 批量换临时 URL；失败的 fileID 不写进结果，调用方回退占位图
+// 批量换临时 URL；失败的 fileID 不写进结果，调用方回退占位图。
+// 弱网下整批失败会一次性丢很多图 → 对未解析成功的 fileID 再重试 1 次。
 async function resolveTempUrls(fileIds) {
   const uniq = [];
   (fileIds || []).forEach((id) => {
     if (id && uniq.indexOf(id) < 0) uniq.push(id);
   });
   if (!uniq.length) return {};
+
+  const map = {};
+  async function fetchBatch(batch) {
+    try {
+      const res = await wx.cloud.getTempFileURL({ fileList: batch });
+      (res.fileList || []).forEach((item) => {
+        if (item.status === 0 && item.tempFileURL) map[item.fileID] = item.tempFileURL;
+      });
+    } catch (e) {
+      // 单批失败只丢这一批，其余批次的图仍能正常显示
+      console.error('[cats] getTempFileURL 失败', e);
+    }
+  }
+
   const batches = [];
   for (let i = 0; i < uniq.length; i += TEMP_URL_BATCH_SIZE) {
     batches.push(uniq.slice(i, i + TEMP_URL_BATCH_SIZE));
   }
-  const map = {};
-  await Promise.all(
-    batches.map(async (batch) => {
-      try {
-        const res = await wx.cloud.getTempFileURL({ fileList: batch });
-        (res.fileList || []).forEach((item) => {
-          if (item.status === 0 && item.tempFileURL) map[item.fileID] = item.tempFileURL;
-        });
-      } catch (e) {
-        // 单批失败只丢这一批，其余批次的图仍能正常显示
-        console.error('[cats] getTempFileURL 失败', e);
-      }
-    })
-  );
+  await Promise.all(batches.map(fetchBatch));
+
+  // 只对仍缺 URL 的 fileID 重试一次（上限 50/批）
+  const missing = uniq.filter((id) => !map[id]);
+  for (let i = 0; i < missing.length; i += TEMP_URL_BATCH_SIZE) {
+    await fetchBatch(missing.slice(i, i + TEMP_URL_BATCH_SIZE));
+  }
   return map;
 }
 

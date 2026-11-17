@@ -94,6 +94,24 @@
           <view class="tool-btn danger" id="btn-remove-photo" bindtap="onRemovePhoto">{{txt.photoRemove}}</view>
         </view>
       </block>
+      <!-- 拍摄月份：只选到月，默认本月（PRD v2.2） -->
+      <view class="photo-month-row">
+        <text class="photo-month-label">{{txt.takenMonth}}</text>
+        <picker
+          mode="date"
+          fields="month"
+          value="{{photoTakenMonth}}-01"
+          start="2000-01-01"
+          end="{{currentMonth}}-01"
+          bindchange="onTakenMonthChange"
+        >
+          <view class="photo-month-picker">
+            <text>{{photoTakenMonthLabel}}</text>
+            <text class="photo-month-caret">▾</text>
+          </view>
+        </picker>
+      </view>
+      <view class="photo-month-hint">{{txt.takenMonthHint}}</view>
       <view class="hint">{{txt.photoHintOne}}</view>
     </view>
 

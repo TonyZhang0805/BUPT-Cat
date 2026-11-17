@@ -155,6 +155,18 @@
   border-top-right-radius: 10rpx;
 }
 
+.photo-month-tag {
+  position: absolute;
+  pointer-events: none;
+  right: 0;
+  bottom: 0;
+  padding: 4rpx 12rpx;
+  font-size: 20rpx;
+  color: #ffffff;
+  background: rgba(31, 36, 33, 0.62);
+  border-top-left-radius: 10rpx;
+}
+
 .big-photo {
   width: 100%;
   height: 520rpx;

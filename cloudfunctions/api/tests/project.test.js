@@ -54,6 +54,16 @@ test('非管理员仍能拿到展示所需字段', () => {
   assert.equal(out.photos[0].photoId, 'p1');
 });
 
+test('照片拍摄月份 takenMonth 对普通用户/管理员都可见（审核需要）', () => {
+  const withMonth = {
+    ...cat,
+    photos: [{ ...cat.photos[0], takenMonth: '2025-03' }],
+  };
+  assert.equal(projectCat(withMonth, 'user').photos[0].takenMonth, '2025-03');
+  assert.equal(projectCat(withMonth, 'admin').photos[0].takenMonth, '2025-03');
+  assert.equal('takenMonth' in projectCat(cat, 'user').photos[0], false, '老照片没有该字段时不伪造');
+});
+
 test('管理员能看到 location、pendingEdit、rejectReason 与 uploaderId', () => {
   const adminCat = { ...cat, pendingEdit: { fields: {} }, rejectReason: '信息不全' };
   const out = projectCat(adminCat, 'admin');

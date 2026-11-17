@@ -1,0 +1,73 @@
+<view class="page">
+  <nav-bar id="nav" title-key="gallery.title" show-back="{{true}}"></nav-bar>
+
+  <view class="empty" wx:if="{{loadError}}">
+    <view class="empty-title">{{loadError}}</view>
+    <view class="retry" bindtap="onRetry">{{txt.retry}}</view>
+  </view>
+
+  <block wx:elif="{{loading}}">
+    <view class="loading">{{txt.loading}}</view>
+  </block>
+
+  <block wx:else>
+    <!-- 最上面：哪只猫 + 共多少张 -->
+    <view class="cat-head">
+      <view class="cat-name">{{catName}}</view>
+      <view class="cat-count">{{countLabel}}</view>
+    </view>
+
+    <!-- 顶部筛选：全部 + 有照片的月份，可多选 -->
+    <view class="filter-box" wx:if="{{monthFilters.length > 1}}">
+      <view class="filter-title">{{txt.filterHint}}</view>
+      <scroll-view class="month-scroll" scroll-x enable-flex>
+        <view class="month-chips">
+          <view
+            wx:for="{{monthFilters}}"
+            wx:key="key"
+            wx:for-item="filter"
+            id="month-filter-{{filter.key || 'all'}}"
+            class="month-chip {{filter.active ? 'month-chip-active' : ''}}"
+            data-key="{{filter.key}}"
+            bindtap="onToggleMonth"
+          >{{filter.label}}</view>
+        </view>
+      </scroll-view>
+    </view>
+
+    <view class="empty" wx:if="{{!displayGroups.length}}">
+      <view class="empty-title">{{txt.empty}}</view>
+    </view>
+
+    <!-- 月份从今到过去依次展开；月份标题 + 该月照片格子 -->
+    <view class="month-group" wx:for="{{displayGroups}}" wx:key="key" wx:for-item="group">
+      <view class="month-title">{{group.label}}</view>
+      <view class="photo-grid">
+        <view
+          class="photo-cell"
+          wx:for="{{group.items}}"
+          wx:key="photoId"
+          wx:for-item="photo"
+        >
+          <image
+            class="photo"
+            src="{{photo.url}}"
+            mode="aspectFill"
+            data-url="{{photo.url}}"
+            data-id="{{photo.photoId}}"
+            bindtap="onPreview"
+            bindlongpress="onPhotoManage"
+          />
+          <view class="photo-badge cover" wx:if="{{photo.isCover}}">{{txt.coverBadge}}</view>
+          <view class="photo-badge pending" wx:elif="{{photo.pending}}">{{txt.pendingBadge}}</view>
+          <view
+            class="photo-manage"
+            wx:if="{{isAdmin}}"
+            data-id="{{photo.photoId}}"
+            catchtap="onPhotoManage"
+          >⋯</view>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>

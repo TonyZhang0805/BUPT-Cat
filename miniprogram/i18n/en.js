@@ -220,6 +220,7 @@ module.exports = {
   'submit.photoPick': 'Choose photo',
   'submit.photoChange': 'Replace photo',
   'submit.photoRemove': 'Remove',
+  'submit.photoMonthHint': 'Defaults to this month',
   'submit.photoFailed': 'Photo upload failed, please try again',
 
   // Review detail
@@ -292,6 +293,18 @@ module.exports = {
   'photo.pendingBadge': 'Pending',
   'photo.deleteConfirm': 'This cannot be undone. Delete this photo?',
   'photo.failed': 'Upload failed, please retry',
+  'photo.takenMonth': 'Taken',
+  'photo.takenMonthHint': 'Defaults to this month; photos in one batch share the same month',
+  'photo.expandAll': 'Show all {n}',
+
+  // Photo wall (grouped by month)
+  'gallery.title': 'Photo wall',
+  'gallery.total': '{n} photo(s)',
+  'gallery.all': 'All',
+  'gallery.filterHint': 'Filter by month (multi-select)',
+  'gallery.monthTitle': '{y}-{m}',
+  'gallery.loadFailed': 'Failed to load photos, please retry',
+  'gallery.empty': 'No photos yet',
 
   // AI (interface only in v1)
   'ai.title': 'Ask AI',
@@ -358,6 +371,7 @@ module.exports = {
   'err.user.notFound': 'User not found',
   'err.photo.tooLarge': 'Photo is still over 5MB after compression. Try another one or crop it.',
   'err.photo.notFound': 'Photo not found',
+  'err.photo.monthInvalid': 'Invalid photo month (cannot be later than this month)',
   'err.network': 'Network error, please try again',
 
   // ===== v2 additions (F26–F41): breed / relations / missing / filter / stats / favourites / user search =====
