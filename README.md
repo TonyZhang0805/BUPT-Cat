@@ -63,7 +63,7 @@ python3 scripts/gen-assets.py
 ## 文档
 
 - 设计文档（需求 / 架构 / 数据模型 / 权限 / 验收）：`docs/superpowers/specs/2026-11-17-bupt-cat-design.md`
-- v2 PRD / 开发计划 / 验收：`docs/superpowers/specs/2026-11-18-bupt-cat-v2-prd.md`
+- v2 PRD / 开发计划 / 验收：`docs/PRD-v2.md`
 - v2 演示脚本：`docs/demo/v2-demo-script.md`
 - 实施计划：`docs/superpowers/plans/2026-11-17-bupt-cat-plan.md`
 - 环境事实与部署确认行为：`docs/demo/env-notes.md`

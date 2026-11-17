@@ -514,7 +514,7 @@ seed 数据与提交表单**必须使用 key**，不得写中文。
 
 ## 8. 变更记录
 
-**v1.8（2026-11-18，owner 需求）** 新增 v2 功能（详见 `2026-11-18-bupt-cat-v2-prd.md`）：
+**v1.8（2026-11-18，owner 需求）** 新增 v2 功能（详见 `docs/PRD-v2.md`）：
 
 1. `cats` 增加 `breed`（40 项品种，未知为 null）、`isMissing`、`favoriteTotal`、`adoptedAt/neuteredAt/missingAt/catStarAt`；`isMissing` 与 `isInCatStar` 互斥。
 2. 新增 `cat_favorites`、`cat_relations` 两个集合；收藏数冗余到 `cats.favoriteTotal`；关系只存规范关系、读时双向推导（父母/孩子按性别自动映射）。
