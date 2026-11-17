@@ -224,6 +224,7 @@ module.exports = {
   // 提交时选填照片
   'submit.photoTitle': '猫咪照片（选填）',
   'submit.photoHintOne': '上传一张照片，方便管理员审核',
+  'submit.photoEditHint': '原有照片只能点击更换或删除，不能再新增',
   'submit.photoPick': '选择照片',
   'submit.photoChange': '更换照片',
   'submit.photoRemove': '移除',
@@ -415,6 +416,7 @@ module.exports = {
   'err.user.notFound': '用户不存在',
   'err.photo.tooLarge': '图片过大（压缩后仍超过 5MB），请换一张或裁剪后再传',
   'err.photo.notFound': '照片不存在',
+  'err.photo.replaceOnly': '原有照片只能替换或删除，不能新增',
   'err.photo.monthInvalid': '拍摄时间不合法（不能晚于本月）',
   'err.network': '网络异常，请重试',
 

@@ -224,6 +224,7 @@ module.exports = {
   // Optional photo on submit
   'submit.photoTitle': 'Cat photo (optional)',
   'submit.photoHintOne': 'Add one photo to make review easier',
+  'submit.photoEditHint': 'Existing photos can only be replaced or removed, not added',
   'submit.photoPick': 'Choose photo',
   'submit.photoChange': 'Replace photo',
   'submit.photoRemove': 'Remove',
@@ -415,6 +416,7 @@ module.exports = {
   'err.user.notFound': 'User not found',
   'err.photo.tooLarge': 'Photo is still over 5MB after compression. Try another one or crop it.',
   'err.photo.notFound': 'Photo not found',
+  'err.photo.replaceOnly': 'Existing photos can only be replaced or removed, not added',
   'err.photo.monthInvalid': 'Invalid photo month (cannot be later than this month)',
   'err.network': 'Network error, please try again',
 

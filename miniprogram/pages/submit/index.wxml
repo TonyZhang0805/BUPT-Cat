@@ -77,17 +77,29 @@
       <text class="label">{{txt.photoTitle}}</text>
       <!-- 我的提交编辑：保留/删除已提交照片；可再补一张新照片 -->
       <view class="existing-grid" wx:if="{{isMySubmission && existingPhotos.length}}">
-        <view class="existing-cell" wx:for="{{existingPhotos}}" wx:key="photoId">
+        <view
+          class="existing-cell"
+          wx:for="{{existingPhotos}}"
+          wx:key="photoId"
+          data-id="{{item.photoId}}"
+          bindtap="onReplaceExistingPhoto"
+        >
           <image class="existing-photo" src="{{item.url}}" mode="aspectFill" />
           <view class="existing-remove" data-id="{{item.photoId}}" catchtap="onRemoveExistingPhoto">×</view>
           <view class="existing-month" wx:if="{{item.monthLabel}}">{{item.monthLabel}}</view>
         </view>
       </view>
-      <view class="photo-pick" wx:if="{{!photoPreview}}" id="btn-pick-photo" bindtap="onChooseSubmitPhoto">
+      <view class="hint" wx:if="{{isMySubmission && hadOriginalPhotos}}">{{txt.photoEditHint}}</view>
+      <view
+        class="photo-pick"
+        wx:if="{{!photoPreview && (!isMySubmission || (!existingPhotos.length && !hadOriginalPhotos))}}"
+        id="btn-pick-photo"
+        bindtap="onChooseSubmitPhoto"
+      >
         <text class="photo-pick-plus">+</text>
         <text class="photo-pick-text">{{txt.photoPick}}</text>
       </view>
-      <block wx:else>
+      <block wx:if="{{photoPreview}}">
         <view class="photo-preview-wrap">
           <image
             class="photo-preview"
@@ -103,7 +115,10 @@
         </view>
       </block>
       <!-- 拍摄月份：只选到月，默认本月（PRD v2.2） -->
-      <view class="photo-month-row">
+      <view
+        class="photo-month-row"
+        wx:if="{{!isMySubmission || photoPreview || !hadOriginalPhotos}}"
+      >
         <text class="photo-month-label">{{txt.takenMonth}}</text>
         <picker
           mode="date"
@@ -119,7 +134,10 @@
           </view>
         </picker>
       </view>
-      <view class="photo-month-hint">{{txt.takenMonthHint}}</view>
+      <view
+        class="photo-month-hint"
+        wx:if="{{!isMySubmission || photoPreview || !hadOriginalPhotos}}"
+      >{{txt.takenMonthHint}}</view>
       <view class="hint">{{txt.photoHintOne}}</view>
     </view>
 
