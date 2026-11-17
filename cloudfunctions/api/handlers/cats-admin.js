@@ -86,10 +86,13 @@ async function submitCat({ db, cloud, user, payload }) {
 }
 
 // 普通用户改已通过的猫 → 进待审编辑；管理员直接改
-// 设计 §2.2/§3.4：普通用户可以给任意已通过的档案提修改（贡献纠错），审核通过才生效
+// owner 2026-11-17 决定：普通用户只能编辑自己提交的猫（前端也不给入口）
 async function updateCat({ db, user, payload }) {
   const cat = await findCat(db, payload.id);
   if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+  if (cat.submittedBy !== user._id && !isAdmin(user)) {
+    throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+  }
   if (!isAdmin(user) && cat.status !== 'approved') {
     throw new ApiError('CONFLICT', 'err.cat.notApproved');
   }
