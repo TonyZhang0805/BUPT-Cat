@@ -1,6 +1,7 @@
 'use strict';
 
 const { ApiError } = require('../lib/respond');
+const { isAdmin } = require('../lib/auth');
 const {
   photoStatus,
   canDeletePhoto,
@@ -44,7 +45,8 @@ async function uploadPhoto({ db, cloud, user, payload }) {
   }
 
   const config = await readConfig(db);
-  const status = photoStatus(config);
+  // 管理员上传直接通过：管理员本身有审核权限，不能自己审自己；「照片需审核」只约束普通用户
+  const status = isAdmin(user) ? 'approved' : photoStatus(config);
   const photo = {
     photoId: randomPhotoId(),
     fileId: payload.fileId,

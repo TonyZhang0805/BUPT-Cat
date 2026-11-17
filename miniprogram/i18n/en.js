@@ -237,6 +237,8 @@ module.exports = {
   'review.alreadyHandled': 'Another reviewer already handled this. Please refresh the list.',
   'review.photoHint': 'It will appear on the cat profile once approved',
   'submit.title': 'Add a cat',
+  'submit.hintAdmin': 'Admins publish immediately — no review needed',
+  'submit.successAdmin': 'Saved and published',
   'submit.photoHint': 'An admin reviews new cats before they appear in the list',
   'submit.campusXitucheng': 'Xitucheng',
   'submit.campusShahe': 'Shahe',
