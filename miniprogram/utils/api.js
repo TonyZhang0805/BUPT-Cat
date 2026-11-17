@@ -1,7 +1,10 @@
 // 统一云函数调用：拼 action、带 token、把 {ok:false} 转成带 code/msgKey 的 Error。
+// 另加调用超时兜底：云函数/网络异常时不会让页面永远停在「加载中」。
 const { keyForResult } = require('./errors');
+const { withTimeout } = require('./async');
 
 const TOKEN_KEY = 'token';
+const CALL_TIMEOUT_MS = 20 * 1000;
 
 function getToken() {
   try {
@@ -40,31 +43,52 @@ function handleUnauthorized(err) {
   });
 }
 
-function callApi(action, payload) {
-  const data = { action, token: getToken() };
-  if (payload !== undefined) data.payload = payload;
-
-  return wx.cloud.callFunction({ name: 'api', data }).then(
-    (res) => {
-      const result = (res && res.result) || {};
-      if (result.ok) return result.data;
-
-      const msgKey = keyForResult(result);
-      const err = new Error(msgKey);
-      err.code = result.code || 'VALIDATION';
-      err.msgKey = msgKey;
-      err.result = result;
-      handleUnauthorized(err);
-      throw err;
-    },
-    (e) => {
-      const err = new Error('err.network');
-      err.code = 'NETWORK';
-      err.msgKey = 'err.network';
-      err.cause = e;
-      throw err;
-    }
-  );
+function networkError(cause) {
+  const err = new Error('err.network');
+  err.code = 'NETWORK';
+  err.msgKey = 'err.network';
+  err.cause = cause;
+  return err;
 }
 
-module.exports = { callApi, getToken, setToken, clearToken, handleUnauthorized, TOKEN_KEY };
+// options.timeoutMs：仅测试/特殊场景需要覆盖默认超时
+function callApi(action, payload, options) {
+  const data = { action, token: getToken() };
+  if (payload !== undefined) data.payload = payload;
+  const timeoutMs = (options && options.timeoutMs) || CALL_TIMEOUT_MS;
+
+  return withTimeout(
+    wx.cloud.callFunction({ name: 'api', data }).then(
+      (res) => {
+        const result = (res && res.result) || {};
+        if (result.ok) return result.data;
+
+        const msgKey = keyForResult(result);
+        const err = new Error(msgKey);
+        err.code = result.code || 'VALIDATION';
+        err.msgKey = msgKey;
+        err.result = result;
+        handleUnauthorized(err);
+        throw err;
+      },
+      (e) => {
+        throw networkError(e);
+      }
+    ),
+    timeoutMs
+  ).catch((e) => {
+    // 服务端返回的业务错误原样抛出；超时/网络错误归一成 err.network
+    if (e && e.code === 'TIMEOUT') throw networkError(e);
+    throw e;
+  });
+}
+
+module.exports = {
+  callApi,
+  getToken,
+  setToken,
+  clearToken,
+  handleUnauthorized,
+  TOKEN_KEY,
+  CALL_TIMEOUT_MS,
+};
