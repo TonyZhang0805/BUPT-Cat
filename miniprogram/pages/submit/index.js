@@ -1,7 +1,7 @@
 const { t } = require('../../utils/i18n');
 const { callApi, getToken } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
-const { tagOptions } = require('../../utils/tags');
+const { tagOptions, MAX_TAGS } = require('../../utils/tags');
 const { preparePhoto, submitPhotoOptions } = require('../../utils/image');
 const { resolveTempUrls, PLACEHOLDER } = require('../../utils/cats');
 const { uploadCloudFile } = require('../../utils/upload');
@@ -347,8 +347,12 @@ Page({
 
   refreshLang() {
     const form = this.data.form;
+    // 三种标题：编辑我的提交 / 管理员编辑档案 / 新建；切语言时要保持当前模式
+    let titleKey = 'submit.title';
+    if (this.data.isMySubmission) titleKey = 'submit.editMySubmissionTitle';
+    else if (this.editId) titleKey = 'submit.editTitle';
     this.setData({
-      titleKey: this.editId ? 'submit.editTitle' : 'submit.title',
+      titleKey,
       txt: buildText(this.data.isAdmin),
       campusLabels: CAMPUSES.map(campusLabel),
       sexLabels: [t('cat.sex.unknown'), t('cat.sex.male'), t('cat.sex.female')],
@@ -618,14 +622,21 @@ Page({
     this.setData(patch);
   },
 
-  // 点一下选中（深色），再点一下取消（浅色）
+  // 点一下选中（深色），再点一下取消（浅色）；最多 MAX_TAGS 个，超限只提示不写入
   onToggleTag(e) {
     const key = e.currentTarget.dataset.key;
     if (!key) return;
     const tags = this.data.form.tags.slice();
     const idx = tags.indexOf(key);
-    if (idx >= 0) tags.splice(idx, 1);
-    else tags.push(key);
+    if (idx >= 0) {
+      tags.splice(idx, 1);
+    } else {
+      if (tags.length >= MAX_TAGS) {
+        wx.showToast({ title: t('err.cat.tagsTooMany'), icon: 'none' });
+        return;
+      }
+      tags.push(key);
+    }
     this.setData({ 'form.tags': tags, tagOptions: tagOptions(tags) });
   },
 

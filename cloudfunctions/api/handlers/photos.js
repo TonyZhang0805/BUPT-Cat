@@ -101,20 +101,23 @@ async function setCover({ db, user, payload }) {
   return { coverPhotoId: photo.photoId };
 }
 
-async function deletePhoto({ db, user, payload }) {
+async function deletePhoto({ db, cloud, user, payload }) {
   // 删除照片同样是整段 photos 读-改-写，和并发上传/审核交错会互相覆盖，统一走乐观锁重试
+  let removedFileId = null;
   const out = await mutateCat(db, payload.catId, (cat) => {
     const photo = (cat.photos || []).filter((p) => p && p.photoId === payload.photoId)[0];
     if (!photo) throw new ApiError('NOT_FOUND', 'err.photo.notFound');
     if (!canDeletePhoto(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
 
     const photos = (cat.photos || []).filter((p) => p && p.photoId !== payload.photoId);
-    const data = { photos };
-    if (cat.coverPhotoId === payload.photoId) data.coverPhotoId = null; // 读侧 resolveCover 回退到最早 approved
-    const coverPhotoId = data.coverPhotoId === null ? null : cat.coverPhotoId || null;
-    return { data, result: { deleted: true, coverPhotoId } };
+    // 与批量删除保持一致：封面回退到剩余最早一张已通过照片，而不是留 null 依赖读侧兜底
+    const coverPhotoId = nextCover(photos, cat.coverPhotoId || null);
+    removedFileId = photo.fileId || null;
+    return { data: { photos, coverPhotoId }, result: { deleted: true, coverPhotoId } };
   });
   if (!out.ok) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+  // 单张删除同样清理云存储文件（此前只有批量删除会清，文件会永久残留）
+  await deleteCloudFiles(cloud, [removedFileId]);
   return out.result;
 }
 

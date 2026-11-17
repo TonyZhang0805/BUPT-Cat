@@ -227,6 +227,21 @@ async function updateCat({ db, user, payload }) {
   const checked = validateCatFields(user.role, 'updateCat', merged);
   if (!checked.ok) throw new ApiError('VALIDATION', checked.errorKey);
 
+  // 改名同样要遵守同校区同名约束（排除自己），避免管理员把猫改成已有名字
+  const finalName = checked.value.name;
+  const finalCampus = checked.value.campus || cat.campus || 'xitucheng';
+  const nameChanged = finalName !== cat.name || finalCampus !== (cat.campus || 'xitucheng');
+  if (nameChanged) {
+    const dup = await db
+      .collection(CATS)
+      .where({ campus: finalCampus, name: finalName, status: 'approved', deleted: false })
+      .limit(1)
+      .get();
+    if (dup && dup.data && dup.data.some((row) => row._id !== cat._id)) {
+      throw new ApiError('CONFLICT', 'err.cat.nameTaken');
+    }
+  }
+
   // 关系不通过 pickWritable 处理：只有管理员能改已通过档案的关系。
   const relationInput = extractRelations(payload, patch);
   const relationItems = relationInput.provided
@@ -417,6 +432,22 @@ async function approve({ db, user, payload }) {
   if (!canApprove(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
   const cat = await findCat(db, payload.id);
   if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+
+  // 通过前复查同校区同名：提交时的查重只对比「当时的已通过猫」，
+  // 两条同名待审先后通过仍会产生重复档案
+  if (cat.status === 'pending') {
+    const dup = await db
+      .collection(CATS)
+      .where({
+        campus: cat.campus || 'xitucheng',
+        name: cat.name,
+        status: 'approved',
+        deleted: false,
+      })
+      .limit(1)
+      .get();
+    if (dup && dup.data && dup.data.length) throw new ApiError('CONFLICT', 'err.cat.nameTaken');
+  }
 
   // 审核写入也走乐观锁：通过新猫时会把 photos 整体置为 approved，
   // 若此时提交者正好在编辑（换/删照片），直接整段写回会覆盖掉对方的修改。
@@ -650,12 +681,16 @@ async function listMySubmissions({ db, user }) {
   // 扁平 items：自己提交的新猫 / 自己上传的待审照片
   // canDelete：待审/被驳回的提交可以由提交者自己删除（撤回），已通过的档案不行
   const items = [];
+  const submitterId = user._id;
+  const submitterName = user.nickname || user.username || '';
   ((res && res.data) || []).forEach((cat) => {
     if (cat.status === 'pending' || cat.status === 'rejected' || cat.status === 'approved') {
       items.push(
         mySubmissionItem('new', cat, {
           status: cat.status,
           submittedAt: cat.createdAt || 0,
+          submitterId,
+          submitterName,
           rejectReason: cat.status === 'rejected' ? cat.rejectReason || null : null,
           canDelete: cat.status === 'pending' || cat.status === 'rejected',
         })
@@ -679,6 +714,8 @@ async function listMySubmissions({ db, user }) {
         mySubmissionItem('photo', { _id: group.catId, name: group.catName, campus: group.campus }, {
           status,
           groupId: group.groupId,
+          submitterId,
+          submitterName,
           photoId: group.photoIds[0] || null,
           photoIds: group.photoIds,
           deletableIds: group.deletableIds,
@@ -781,6 +818,29 @@ async function updateMySubmission({ db, cloud, user, payload }) {
   const envId = (cloud && cloud.getWXContext && cloud.getWXContext().ENV) || '';
   let removedFiles = [];
   let finalChecked = null;
+  // 关系先校验：否则关系目标失效时接口报错，但名字/照片/状态已经落库（部分成功）
+  const relationItems = hasOwn(payload, 'relations')
+    ? await prepareRelations(db, payload && payload.catId, payload.relations)
+    : null;
+  // 改名也要遵守同校区同名约束（submitCat 已查重，这里此前会绕过）
+  const current = await findCat(db, payload && payload.catId);
+  if (
+    current &&
+    current.submittedBy === user._id &&
+    (current.status === 'pending' || current.status === 'rejected')
+  ) {
+    const rawName = patch.name !== undefined ? patch.name : current.name;
+    const mergedName = typeof rawName === 'string' ? rawName.trim() : '';
+    const mergedCampus = patch.campus !== undefined ? patch.campus : current.campus || 'xitucheng';
+    if (mergedName) {
+      const dup = await db
+        .collection(CATS)
+        .where({ campus: mergedCampus, name: mergedName, status: 'approved', deleted: false })
+        .limit(1)
+        .get();
+      if (dup && dup.data && dup.data.length) throw new ApiError('CONFLICT', 'err.cat.nameTaken');
+    }
+  }
   // 编辑提交会改 photos，走乐观锁：和并发上传/审核交错时不会互相覆盖
   const out = await mutateCat(db, payload && payload.catId, (cat) => {
     if (cat.submittedBy !== user._id) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
@@ -888,9 +948,8 @@ async function updateMySubmission({ db, cloud, user, payload }) {
   });
   if (!out.ok) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
 
-  if (hasOwn(payload, 'relations')) {
+  if (relationItems) {
     const now = Date.now();
-    const relationItems = await prepareRelations(db, out.cat._id, payload.relations);
     await persistRelations(db, { _id: out.cat._id, sex: finalChecked.sex }, relationItems, {
       now,
       actorId: user._id,
@@ -924,11 +983,13 @@ async function deleteMySubmission({ db, cloud, user, payload }) {
       const picked = [];
       photoIds.forEach((photoId) => {
         const photo = photos.filter((p) => p && p.photoId === photoId)[0];
-        if (!photo) throw new ApiError('NOT_FOUND', 'err.photo.notFound');
+        // 已被删掉的 id 跳过（重试/多端同时删除时保持幂等），全部都不在了才报 not found
+        if (!photo) return;
         if (photo.uploaderId !== user._id) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
         if (photo.status === 'approved') throw new ApiError('CONFLICT', 'err.photo.approvedCannotDelete');
         if (picked.indexOf(photo) < 0) picked.push(photo);
       });
+      if (!picked.length) throw new ApiError('NOT_FOUND', 'err.photo.notFound');
       const removeIds = picked.map((photo) => photo.photoId);
       const left = photos.filter((photo) => !photo || removeIds.indexOf(photo.photoId) < 0);
       targets = picked.map((photo) => ({ photoId: photo.photoId, fileId: photo.fileId }));
@@ -951,19 +1012,39 @@ async function deleteMySubmission({ db, cloud, user, payload }) {
     throw new ApiError('CONFLICT', 'err.cat.notDeletable');
   }
 
-  // 待审/被驳回的新猫：整条提交删除，管理员列表与红点自然不再包含
+  // 待审/被驳回的新猫：整条提交删除，管理员列表与红点自然不再包含。
+  // 用带状态条件的物理删除，避免和「管理员通过」并发时把刚通过的档案删掉：
+  // 通过走 mutateCat 先改 status=approved 的话，这里的条件就不再命中，返回 notDeletable。
   const files = (cat.photos || []).map((p) => p && p.fileId).filter(Boolean);
+  const statusCond = db.command && db.command.in ? db.command.in(['pending', 'rejected']) : 'pending';
+  const deleteCond = {
+    _id: cat._id,
+    submittedBy: user._id,
+    deleted: false,
+    status: statusCond,
+  };
+  let removed = 0;
+  try {
+    const res = await db.collection(CATS).where(deleteCond).remove();
+    removed = (res && res.stats && res.stats.removed) || 0;
+  } catch (e) {
+    // 物理删除失败退化为软删除（读侧都过滤 deleted:true，效果一致），仍受状态条件约束
+    const res = await db.collection(CATS).where(deleteCond).update({
+      data: { deleted: true, updatedAt: now },
+    });
+    removed = (res && res.stats && res.stats.updated) || 0;
+  }
+  if (!removed) {
+    const latest = await findCat(db, cat._id);
+    // 重试时已经删掉：幂等成功；否则说明已被审核通过，不允许再删
+    if (!latest || latest.deleted) return { deleted: true, type: 'new' };
+    throw new ApiError('CONFLICT', 'err.cat.notDeletable');
+  }
   await removeRelationsForCat(db, cat._id);
   try {
     await removeWhere(db, FAVORITES, { catId: cat._id });
   } catch (e) {
     /* 收藏集合不存在/清理失败不阻塞删除 */
-  }
-  try {
-    await db.collection(CATS).doc(cat._id).remove();
-  } catch (e) {
-    // 删除失败退化为软删除：读侧都过滤 deleted:true，效果一致
-    await db.collection(CATS).doc(cat._id).update({ data: { deleted: true, updatedAt: now } });
   }
   await deleteCloudFiles(cloud, files);
   return { deleted: true, type: 'new' };

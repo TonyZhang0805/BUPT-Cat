@@ -3,9 +3,7 @@
 
   <view class="card">
     <view class="cat-line" wx:if="{{catName}}">
-      <text class="cat-label">给</text>
-      <text class="cat-name">{{catName}}</text>
-      <text class="cat-label">上传照片</text>
+      <text class="cat-name">{{uploadForText}}</text>
     </view>
 
     <!-- 拍摄时间：只选到月，默认本月；同一次上传共用 -->

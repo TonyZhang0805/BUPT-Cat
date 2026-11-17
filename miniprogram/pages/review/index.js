@@ -182,16 +182,25 @@ Page({
   // 照片批量审核：多选 + 放大 + 批量通过/驳回
   applyPhotoData() {
     const photoRows = this.photoRows || [];
+    // 切语言会重跑本方法：按 photoId 保留用户当前勾选状态（photoRows 只是加载时的快照）
+    const prevSelected = {};
+    (this.data.photos || []).forEach((photo) => {
+      if (photo && photo.photoId) prevSelected[photo.photoId] = !!photo.selected;
+    });
+    const campusLabel = this.campusKey
+      ? t(CAMPUS_KEYS[this.campusKey] || CAMPUS_KEYS.xitucheng)
+      : '';
     const photos = photoRows.map((photo) => ({
       photoId: photo.photoId,
       url: photo.url || '',
-      monthLabel: photo.monthLabel || '',
-      selected: !!photo.selected,
+      monthLabel: photoMonth.isValidMonth(photo.takenMonth) ? photoMonth.monthLabel(photo.takenMonth) : '',
+      selected:
+        prevSelected[photo.photoId] !== undefined ? prevSelected[photo.photoId] : !!photo.selected,
     }));
     const sync = photoReview.syncSelection(photos);
     this.setData({
       catName: this.catName || '',
-      campusLabel: this.campusLabel || '',
+      campusLabel,
       uploader: this.uploader || '',
       photos,
       selectedCount: sync.selectedCount,
@@ -232,14 +241,14 @@ Page({
     const photos = (res && res.photos) || [];
     const urlMap = await resolveTempUrls(photos.map((photo) => photo.fileId));
     this.catName = (res && res.cat && res.cat.name) || '';
-    this.campusLabel = t(CAMPUS_KEYS[res && res.cat && res.cat.campus] || CAMPUS_KEYS.xitucheng);
+    this.campusKey = (res && res.cat && res.cat.campus) || '';
     this.uploader = (res && res.uploaderName) || '';
     // 单张（旧版直接点进来）默认选中；多张默认不选，避免误操作
     const preselected = photos.length === 1;
     this.photoRows = photos.map((photo) => ({
       photoId: photo.photoId,
       url: urlMap[photo.fileId] || '',
-      monthLabel: photoMonth.isValidMonth(photo.takenMonth) ? photoMonth.monthLabel(photo.takenMonth) : '',
+      takenMonth: photo.takenMonth || '',
       selected: preselected,
     }));
     this.setData({ loadError: '' });

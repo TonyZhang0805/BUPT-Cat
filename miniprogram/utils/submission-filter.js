@@ -26,7 +26,9 @@ function filterSubmissions(items, options) {
     if (!matchesKeyword(item, opts.keyword)) return false;
     if (opts.type && opts.type !== 'all' && item.type !== opts.type) return false;
     if (opts.status && opts.status !== 'all' && item.status !== opts.status) return false;
-    if (opts.submitterId && opts.submitterId !== 'all' && item.submitterId !== opts.submitterId) return false;
+    // 历史条目可能没有提交人 id：统一归成 'unknown'，与审核中心的「未知」chip 对齐
+    const submitterId = item.submitterId || 'unknown';
+    if (opts.submitterId && opts.submitterId !== 'all' && submitterId !== opts.submitterId) return false;
     return true;
   });
 }

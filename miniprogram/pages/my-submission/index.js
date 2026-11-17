@@ -191,7 +191,7 @@ Page({
       photos,
       photoUrl,
       photoMonthLabel,
-      rejectReason: (raw.cat && raw.cat.rejectReason) || this.data.rejectReason || '',
+      rejectReason: (raw.cat && raw.cat.rejectReason) || (raw.photo && raw.photo.rejectReason) || '',
       canEdit: !!raw.canEdit,
       canDelete: !!raw.canDelete,
     });

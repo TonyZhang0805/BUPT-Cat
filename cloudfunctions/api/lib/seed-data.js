@@ -4,7 +4,8 @@ const { monthStart } = require('./stats');
 const { pair, inverse } = require('./relations');
 const { BREED_KEYS } = require('./breeds');
 
-const TAG_KEYS = ['gentle', 'nervous', 'friendly', 'shy', 'foodie'];
+// 性格标签枚举（顺序与 miniprogram/utils/tags.js 的 TAG_DEFS 一致；check-tags 校验两边一致）
+const TAG_KEYS = ['friendly', 'clingy', 'aloof', 'shy', 'fearful', 'gentle', 'nervous', 'grumpy', 'playful', 'lazy', 'curious', 'foodie'];
 const SEED_CAMPUS_COUNT = 5;
 const CAMPUSES = ['xitucheng', 'shahe'];
 
