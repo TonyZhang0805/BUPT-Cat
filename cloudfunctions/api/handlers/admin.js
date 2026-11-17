@@ -16,6 +16,9 @@ function projectUserRow(user) {
     username: user.username || null,
     mutedUntil: user.mutedUntil || null,
     hasWechat: !!user.openid,
+    // 绑定的微信身份标识（openid）。小程序平台拿不到用户真实微信号，
+    // 这里是唯一可得、可用于区分账号的微信标识，仅管理员接口下发。
+    wechatId: user.openid || '',
     createdAt: user.createdAt || 0,
   };
 }

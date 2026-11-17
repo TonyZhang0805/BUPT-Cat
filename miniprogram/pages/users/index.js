@@ -24,7 +24,7 @@ function buildText() {
     saveSuccess: t('users.saveSuccess'),
     reason: t('common.reason'),
     none: t('common.none'),
-    subWechat: t('users.subWechat'),
+    wechatIdLabel: t('users.wechatIdLabel'),
   };
 }
 
