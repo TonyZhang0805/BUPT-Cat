@@ -5,6 +5,7 @@ const { preparePhoto, galleryPhotoOptions } = require('../../utils/image');
 const { uploadCloudFile } = require('../../utils/upload');
 const { mapWithConcurrency } = require('../../utils/async');
 const photoMonth = require('../../utils/photo-month');
+const { newBatchId } = require('../../utils/batch-id');
 
 const MAX_PICK_COUNT = 9;
 // 并发上传：9 张照片串行要等 9 次压缩+上传+接口；并发 3 路约快 2~3 倍
@@ -202,7 +203,9 @@ Page({
       return;
     }
 
-    // 并发上传（3 路）：每张「压缩 → 上传 → 登记」，失败的保留在页面可重试
+    // 并发上传（3 路）：每张「压缩 → 上传 → 登记」，失败的保留在页面可重试。
+    // 同一次提交共用一个 batchId，管理员在审核中心能把这几张合成一条批量审核。
+    const batchId = newBatchId();
     const failedFlags = new Array(total).fill(false);
     let ok = 0;
     let pendingCount = 0;
@@ -225,6 +228,7 @@ Page({
           fileId: up.fileID,
           size: prepared.size,
           takenMonth,
+          batchId,
         });
         if (res && res.status === 'pending') pendingCount += 1;
         ok += 1;

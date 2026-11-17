@@ -37,11 +37,20 @@
 }
 
 .chip {
-  padding: 8rpx 22rpx;
-  font-size: 23rpx;
+  min-height: 64rpx;
+  padding: 0 26rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  font-size: 24rpx;
   color: var(--color-text, #1f2421);
   background: var(--color-surface, #ffffff);
   border-radius: 999rpx;
+}
+
+.chip-hover {
+  opacity: 0.72;
 }
 
 .chip-active {

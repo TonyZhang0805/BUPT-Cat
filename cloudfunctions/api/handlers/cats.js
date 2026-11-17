@@ -85,13 +85,49 @@ async function listCats({ db, user, payload }) {
   return { cats: await attachMyFavorites(db, user && user._id, withLikes), tab, sort };
 }
 
+// 审核详情要按 uploaderId 解析出真正的上传者昵称（照片上传时未必已设置自定义昵称，
+// uploaderNickname 可能为 null）。读 users 失败按空处理，不阻塞审核详情。
+async function fetchUserNames(db, ids) {
+  const uniq = [];
+  (ids || []).forEach((id) => {
+    if (id && uniq.indexOf(id) < 0) uniq.push(id);
+  });
+  const map = new Map();
+  if (!uniq.length) return map;
+  try {
+    const cmd = db.command || {};
+    const res = await db
+      .collection('users')
+      .where({ _id: cmd.in ? cmd.in(uniq) : uniq })
+      .limit(MAX_LIMIT)
+      .get();
+    ((res && res.data) || []).forEach((u) => {
+      if (u && u._id) map.set(u._id, u.nickname || u.username || '');
+    });
+  } catch (e) {
+    /* 用户表读失败：退化为照片自带的 uploaderNickname */
+  }
+  return map;
+}
+
 async function getCat({ db, user, payload }) {
   const cat = await findCat(db, payload.id);
-  const isAdmin = user && (user.role === 'admin' || user.role === 'owner');
-  if (!cat || cat.deleted || (cat.status !== 'approved' && !isAdmin)) {
+  const isAdminUser = user && (user.role === 'admin' || user.role === 'owner');
+  if (!cat || cat.deleted || (cat.status !== 'approved' && !isAdminUser)) {
     throw new ApiError('NOT_FOUND', 'err.cat.notFound');
   }
-  const projected = projectCat(cat, user && user.role, user && user._id);
+  // audit 只对管理员生效：审核详情页要看到待审照片/待审档案原始内容；
+  // 公开页面不传，待审照片只对上传者本人可见（见 lib/project photoVisible）。
+  const audit = !!(isAdminUser && payload && payload.audit === true);
+  const projected = projectCat(cat, user && user.role, user && user._id, { audit });
+  if (audit) {
+    const names = await fetchUserNames(db, (projected.photos || []).map((p) => p.uploaderId));
+    projected.photos = (projected.photos || []).map((photo) =>
+      Object.assign({}, photo, {
+        uploaderName: names.get(photo.uploaderId) || photo.uploaderNickname || '',
+      })
+    );
+  }
   const like = user ? await readLike(db, user._id, cat._id) : null;
   projected.myLikeCount = (like && like.count) || 0;
   projected.myFavorited = user ? (await readFavorite(db, user._id, cat._id)) !== null : false;

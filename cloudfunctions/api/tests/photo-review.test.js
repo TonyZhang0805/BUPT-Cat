@@ -192,7 +192,7 @@ test('approvePhoto：通过单张待审照片，无封面时自动成为封面',
   );
 });
 
-test('rejectPhoto：移除待审照片，封面正好是它时置空', async () => {
+test('rejectPhoto：移除待审照片，封面正好是它时回退到下一张已通过照片', async () => {
   const db = makeDb([
     {
       _id: 'c1',
@@ -206,7 +206,7 @@ test('rejectPhoto：移除待审照片，封面正好是它时置空', async () 
   const out = await rejectPhoto({ db, user: owner, payload: { catId: 'c1', photoId: 'ph1' } });
   assert.equal(out.rejected, true);
   assert.equal(db.state[0].photos.length, 1);
-  assert.equal(db.state[0].coverPhotoId, null);
+  assert.equal(db.state[0].coverPhotoId, 'ph-ok', '封面失效时回退到最早的已通过照片');
 
   // 已通过的照片不能再走「驳回」
   await assert.rejects(
