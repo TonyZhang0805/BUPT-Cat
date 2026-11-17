@@ -121,3 +121,7 @@
 .switch-row.readonly {
   opacity: 0.65;
 }
+
+.wechat-id {
+  word-break: break-all;
+}

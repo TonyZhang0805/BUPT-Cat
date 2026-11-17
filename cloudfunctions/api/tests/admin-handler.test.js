@@ -47,8 +47,11 @@ test('listUsers：普通用户 FORBIDDEN；admin 可看且不泄露 openid/sessi
   );
   const out = await listUsers({ db: fakeDb({ users: [owner, other] }), user: admin });
   assert.equal(out.users.length, 2);
-  assert.equal('openid' in out.users[0], false);
+  assert.equal('openid' in out.users[1], false, '不直接暴露 openid 字段');
   assert.equal('sessionToken' in out.users[0], false);
+  // 绑定微信的用户额外下发 wechatId（= 绑定的微信 openid，仅管理员接口），未绑定为空
+  assert.equal(out.users[1].wechatId, 'o-b');
+  assert.equal(out.users[0].wechatId, '');
   assert.equal(out.config.ownerClaimed, true);
 });
 
