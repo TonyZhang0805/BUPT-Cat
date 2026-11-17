@@ -185,20 +185,9 @@ Page({
 
   async loadForEdit() {
     try {
-      // 普通用户编辑自己的已通过猫：表单要回填「上一次待审编辑」的内容，
-      // 否则再提交会把用户自己刚改的内容覆盖回旧值。两个请求并行，少一个往返。
-      const wantMine = !this.data.isAdmin;
-      const [res, mineResult] = await Promise.all([
-        callApi('getCat', { id: this.editId }),
-        wantMine
-          ? callApi('getMySubmission', { catId: this.editId }).catch(() => null)
-          : Promise.resolve(null),
-      ]);
-      let cat = res.cat;
-      const mine = mineResult;
-      if (wantMine && mine && mine.pendingEdit && mine.pendingEdit.fields) {
-        cat = { ...cat, ...mine.pendingEdit.fields };
-      }
+      // 已通过档案的编辑仅管理员可用（v2.12 起普通用户不再有待审编辑）
+      const res = await callApi('getCat', { id: this.editId });
+      const cat = res.cat;
       // 服务端把 relations 作为 getCat 的顶层字段返回（不是 cat.relations）；兼容老形状
       const catRelations = (res && res.relations) || cat.relations || [];
       const yearIndex = Math.max(0, YEARS.indexOf(cat.birthYear));

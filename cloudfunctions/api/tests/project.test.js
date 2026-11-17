@@ -64,11 +64,11 @@ test('照片拍摄月份 takenMonth 对普通用户/管理员都可见（审核�
   assert.equal('takenMonth' in projectCat(cat, 'user').photos[0], false, '老照片没有该字段时不伪造');
 });
 
-test('管理员能看到 location、pendingEdit、rejectReason 与 uploaderId', () => {
+test('管理员能看到 location、rejectReason 与 uploaderId；历史 pendingEdit 不再下发（v2.12）', () => {
   const adminCat = { ...cat, pendingEdit: { fields: {} }, rejectReason: '信息不全' };
   const out = projectCat(adminCat, 'admin');
   assert.equal(out.location, '3号楼后');
-  assert.deepEqual(out.pendingEdit, { fields: {} });
+  assert.equal('pendingEdit' in out, false, '待审编辑已移除，历史字段也不投影');
   assert.equal(out.rejectReason, '信息不全');
   assert.equal(out.photos[0].uploaderId, 'u1');
 });

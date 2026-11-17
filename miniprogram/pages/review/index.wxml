@@ -6,7 +6,7 @@
   <block wx:else>
     <view class="card">
       <view class="type-row">
-        <text class="type-chip">{{type === 'new' ? txt.typeNew : (type === 'edit' ? txt.typeEdit : txt.typePhoto)}}</text>
+        <text class="type-chip">{{type === 'photo' ? txt.typePhoto : txt.typeNew}}</text>
         <text class="cat-name">{{catName}}</text>
         <text class="campus">{{campusLabel}}</text>
       </view>
@@ -39,21 +39,8 @@
       </block>
 
       <block wx:else>
-        <view class="section" wx:if="{{type === 'edit'}}">
-          <view class="section-title">{{txt.proposed}}</view>
-          <view class="empty-inline" wx:if="{{!changes.length}}">{{txt.none}}</view>
-          <view class="prop-row" wx:for="{{changes}}" wx:key="key">
-            <text class="prop-label">{{item.label}}</text>
-            <view class="prop-values">
-              <text class="prop-old">{{item.current}}</text>
-              <text class="prop-arrow">→</text>
-              <text class="prop-new">{{item.next}}</text>
-            </view>
-          </view>
-        </view>
-
         <view class="section">
-          <view class="section-title">{{type === 'edit' ? txt.current : txt.submitted}}</view>
+          <view class="section-title">{{txt.submitted}}</view>
           <view class="field-row" wx:for="{{fields}}" wx:key="key">
             <text class="field-label">{{item.label}}</text>
             <text class="field-value">{{item.value}}</text>

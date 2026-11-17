@@ -1,7 +1,7 @@
 'use strict';
 
 // 白名单投影：客户端能拿到的字段只能来自这些名单。
-// 非管理员必须拿不到 location / pendingEdit / rejectReason / photos[].uploaderId。
+// 非管理员必须拿不到 location / rejectReason / photos[].uploaderId。
 
 const PUBLIC_CAT_FIELDS = [
   '_id',
@@ -24,7 +24,7 @@ const PUBLIC_CAT_FIELDS = [
   'createdAt',
 ];
 
-const ADMIN_CAT_FIELDS = ['location', 'pendingEdit', 'rejectReason'];
+const ADMIN_CAT_FIELDS = ['location', 'rejectReason'];
 
 const PUBLIC_PHOTO_FIELDS = ['photoId', 'fileId', 'uploaderNickname', 'status', 'createdAt', 'takenMonth'];
 const ADMIN_PHOTO_FIELDS = ['uploaderId'];
@@ -34,8 +34,8 @@ const BASE_WRITABLE = ['name', 'campus', 'birthYear', 'birthMonth', 'intro', 'pe
 const ADMIN_WRITABLE = ['location', 'isNeutered', 'isAdopted', 'isInCatStar', 'isMissing', 'sex'];
 
 // 提交新猫时普通用户也能填的状态位（owner 2026-11-17 要求：提交时即可标记绝育/领养/返回喵星/失踪）；
-// location 仍只有管理员能填；已提交后的修改仍按 updateCat 的规则（普通用户只能走 pendingEdit，
-// pendingEdit 不接受 isMissing，也不接受 relations——关系在 handler 里单独处理）。
+// location 仍只有管理员能填；已通过档案的修改仅管理员可直接提交（v2.12 起不再有普通用户待审编辑），
+// 关系在 handler 里单独处理。
 const SUBMIT_USER_WRITABLE = [...BASE_WRITABLE, 'sex', 'isNeutered', 'isAdopted', 'isInCatStar', 'isMissing'];
 
 const WRITABLE = {
