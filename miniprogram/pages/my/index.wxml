@@ -48,10 +48,12 @@
     class="item"
     wx:for="{{items}}"
     wx:key="key"
+    id="my-item-{{index}}"
     data-id="{{item.catId}}"
     data-type="{{item.type}}"
     data-status="{{item.status}}"
     data-photo="{{item.photoId}}"
+    data-photos="{{item.photoIdsText}}"
     bindtap="onRowTap"
   >
     <view class="type-row">
@@ -64,6 +66,7 @@
           data-id="{{item.catId}}"
           data-type="{{item.type}}"
           data-photo="{{item.photoId}}"
+          data-deletable="{{item.deletableIdsText}}"
           catchtap="onDeleteTap"
         >{{txt.delete}}</text>
         <text class="arrow">›</text>
@@ -75,6 +78,7 @@
     <view class="meta">
       <text>{{item.campusLabel}}</text>
       <text wx:if="{{item.submitTimeLabel}}"> · {{item.submitTimeLabel}}</text>
+      <text wx:if="{{item.photoCountLabel}}"> · {{item.photoCountLabel}}</text>
       <text wx:if="{{item.monthLabel}}"> · {{txt.photoMonth}} {{item.monthLabel}}</text>
     </view>
     <view class="reason" wx:if="{{item.rejectReason}}">

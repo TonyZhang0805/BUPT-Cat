@@ -1,0 +1,62 @@
+<view class="page">
+  <nav-bar id="nav" title-key="my.photoGroupTitle" show-back="{{true}}"></nav-bar>
+
+  <view class="empty" wx:if="{{loadError}}">{{loadError}}</view>
+
+  <block wx:else>
+    <view class="card" wx:if="{{!loading}}">
+      <view class="head">
+        <text class="cat-name">{{catName}}</text>
+        <text class="campus">{{campusLabel}}</text>
+      </view>
+
+      <view class="summary">
+        <text class="summary-item summary-approved" wx:if="{{counts.approved}}">{{txt.approved}} {{counts.approved}}</text>
+        <text class="summary-item summary-rejected" wx:if="{{counts.rejected}}">{{txt.rejected}} {{counts.rejected}}</text>
+      </view>
+
+      <view class="toolbar" wx:if="{{hasDeletable}}">
+        <view class="select-all" id="btn-my-photos-select-all" bindtap="onToggleAll">
+          {{allSelected ? txt.deselectAll : txt.selectAll}}
+        </view>
+        <text class="selected-count" id="my-photos-selected-count">{{txt.selectedCount}} {{selectedCount}}/{{deletableCount}}</text>
+      </view>
+
+      <view class="grid">
+        <view
+          class="cell cell-{{item.status}} {{item.selected ? 'cell-selected' : ''}}"
+          wx:for="{{photos}}"
+          wx:key="photoId"
+          id="my-photo-{{index}}"
+          data-index="{{index}}"
+          bindtap="onPhotoTap"
+        >
+          <image class="img" src="{{item.url}}" mode="aspectFill" />
+          <view class="check" wx:if="{{item.deletable}}">{{item.selected ? '✓' : ''}}</view>
+          <view class="badge badge-{{item.status}}" wx:if="{{item.statusLabel}}">{{item.statusLabel}}</view>
+          <view class="zoom" data-index="{{index}}" catchtap="onPreviewPhoto">{{txt.preview}}</view>
+          <view class="month" wx:if="{{item.monthLabel}}">{{item.monthLabel}}</view>
+        </view>
+      </view>
+
+      <view class="hint">{{txt.hint}}</view>
+      <view class="hint hint-warn" wx:if="{{allApproved}}">{{txt.photoAllApproved}}</view>
+    </view>
+
+    <view class="action-card">
+      <view class="action-row" wx:if="{{hasDeletable}}">
+        <view
+          class="btn-danger {{selectedCount ? '' : 'btn-disabled'}}"
+          id="btn-my-photos-delete-selected"
+          bindtap="onDeleteSelected"
+        >{{txt.deleteSelected}}</view>
+        <view
+          class="btn-danger-soft"
+          wx:if="{{canDelete}}"
+          id="btn-my-photos-delete-group"
+          bindtap="onDeleteGroup"
+        >{{txt.deleteGroup}}</view>
+      </view>
+    </view>
+  </block>
+</view>

@@ -65,12 +65,12 @@ function projectPhoto(photo, role) {
 // 照片可见性（owner 2026-11-18 规则）：
 // - approved：所有人可见；
 // - pending：只在「上传者本人」浏览猫咪详情/照片墙时可见（本人看到「待审」角标）；
-//   其他普通用户、管理员、创建者都看不到——待审内容只能在审核中心查看和审核，
-//   避免别人上传的待审照片提前出现在公开页面。
+// - rejected：公开页面（含上传者本人）都不展示；上传者只在「我的提交 → 照片提交」里
+//   看到「已驳回」并可自行删除（审核中心也不再展示）。
 function photoVisible(photo, role, viewerId) {
   if (!photo) return false;
   if (photo.status === 'approved') return true;
-  return !!viewerId && photo.uploaderId === viewerId;
+  return !!photo && photo.status === 'pending' && !!viewerId && photo.uploaderId === viewerId;
 }
 
 // v2 字段默认值：旧数据没有这些字段时也要给客户端稳定类型
