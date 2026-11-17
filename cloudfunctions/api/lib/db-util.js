@@ -12,4 +12,60 @@ async function removeWhere(db, collection, where) {
   return total;
 }
 
-module.exports = { removeWhere };
+// 集合不存在错误：云开发 errCode=-502005；测试/不同版本也可能是 message 命中
+function isAlreadyExistsError(e) {
+  if (!e) return false;
+  const code = e.errCode !== undefined ? e.errCode : e.code;
+  if (String(code) === '-502005') return true;
+  const msg = String(e.errMsg || e.message || '');
+  return /already exists|already exist|collection.*exists|已存在/i.test(msg);
+}
+
+// 集合是否已存在：用一次 limit(1) 探测，避免对已存在集合反复 createCollection。
+// 云开发对不存在的集合会抛「collection not exists」，这里当「不存在」处理。
+async function collectionExists(db, name) {
+  try {
+    await db.collection(name).limit(1).get();
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// 幂等建集合：已存在 → false；新建 → true；其它错误向上抛（不能把权限错误当成已存在）。
+// db 不支持 createCollection（老 fake db / 本地）时直接返回 false，由后续读写自行报错。
+async function ensureCollection(db, name) {
+  if (!db || typeof db.createCollection !== 'function' || !name) return false;
+  if (await collectionExists(db, name)) return false;
+  try {
+    await db.createCollection(name);
+    return true;
+  } catch (e) {
+    if (isAlreadyExistsError(e)) return false;
+    throw e;
+  }
+}
+
+// 分页取全量：limit 100 + skip（fake db 不支持 skip 时退化为单页）。
+// 统计 / AI 快照必须取全量，不能用 aggregate（fake db 不支持）。
+async function fetchAll(db, collection, where, options) {
+  const opts = options || {};
+  const pageSize = Math.max(1, Math.min(100, opts.pageSize || 100));
+  const maxPages = Math.max(1, opts.maxPages || 50);
+  const out = [];
+  const first = db.collection(collection).where(where || {});
+  const supportsSkip = typeof first.skip === 'function';
+  for (let page = 0; page < maxPages; page += 1) {
+    if (page > 0 && !supportsSkip) break;
+    // 每页重新构造 query，不依赖 SDK 链式对象是否可变
+    let req = page === 0 ? first : db.collection(collection).where(where || {});
+    if (supportsSkip) req = req.skip(page * pageSize);
+    const res = await req.limit(pageSize).get();
+    const rows = (res && res.data) || [];
+    out.push(...rows);
+    if (rows.length < pageSize) break;
+  }
+  return out;
+}
+
+module.exports = { removeWhere, ensureCollection, isAlreadyExistsError, fetchAll };

@@ -20,6 +20,11 @@
         placeholder="{{txt.search}}"
         confirm-type="search"
       />
+      <!-- 筛选按钮：已选条件数红点（F30） -->
+      <view id="btn-filter" class="filter-btn {{filterBadge > 0 ? 'has-filter' : ''}}" bindtap="openFilter">
+        <text>{{txt.filter}}</text>
+        <view class="filter-badge" wx:if="{{filterBadge > 0}}">{{filterBadge}}</view>
+      </view>
       <view class="sort" bindtap="onSortTap" data-sort="{{sort === 'newest' ? 'likes' : 'newest'}}">
         {{sort === 'newest' ? txt.sorts.newest : txt.sorts.likes}}
       </view>
@@ -36,11 +41,62 @@
       bind:select="onCardSelect"
       bind:like="onCardLike"
       bind:unlike="onCardUnlike"
+      bind:favorite="onCardFavorite"
+      bind:unfavorite="onCardUnfavorite"
     ></cat-card>
   </view>
 
   <view class="empty" wx:if="{{!loading && !cats.length}}">{{emptyText}}</view>
-  <view class="loading" wx:if="{{loading}}">{{txt.loading || '…'}}</view>
+  <view class="loading" wx:if="{{loading}}">{{txt.loading}}</view>
 
   <view class="fab" bindtap="goAddCat">＋ {{txt.addCat}}</view>
+
+  <!-- 筛选底部面板 -->
+  <block wx:if="{{filterVisible}}">
+    <view class="filter-mask" bindtap="onFilterDone"></view>
+    <view class="filter-panel">
+      <view class="filter-head">
+        <text class="filter-title">{{txt.filter}}</text>
+        <text class="filter-close" bindtap="onFilterDone">×</text>
+      </view>
+      <scroll-view class="filter-body" scroll-y>
+        <view class="filter-group" wx:for="{{filterGroups}}" wx:key="key" wx:for-item="group">
+          <view class="filter-group-title">{{group.title}}</view>
+          <block wx:if="{{group.key !== 'breed'}}">
+            <view class="filter-chips">
+              <view
+                wx:for="{{group.options}}"
+                wx:key="value"
+                wx:for-item="opt"
+                class="filter-chip {{opt.active ? 'filter-chip-active' : ''}}"
+                data-group="{{group.key}}"
+                data-value="{{opt.value}}"
+                bindtap="onFilterToggle"
+              >{{opt.label}}</view>
+            </view>
+          </block>
+          <block wx:else>
+            <view class="breed-group" wx:for="{{group.breedGroups}}" wx:key="key" wx:for-item="bg">
+              <view class="breed-group-title">{{bg.label}}</view>
+              <view class="filter-chips">
+                <view
+                  wx:for="{{bg.options}}"
+                  wx:key="value"
+                  wx:for-item="opt"
+                  class="filter-chip {{opt.active ? 'filter-chip-active' : ''}}"
+                  data-group="breed"
+                  data-value="{{opt.value}}"
+                  bindtap="onFilterToggle"
+                >{{opt.label}}</view>
+              </view>
+            </view>
+          </block>
+        </view>
+      </scroll-view>
+      <view class="filter-foot">
+        <view id="btn-filter-reset" class="filter-reset" bindtap="onFilterReset">{{txt.reset}}</view>
+        <view id="btn-filter-done" class="filter-done" bindtap="onFilterDone">{{txt.done}}</view>
+      </view>
+    </view>
+  </block>
 </view>

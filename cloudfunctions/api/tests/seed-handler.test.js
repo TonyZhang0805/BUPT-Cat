@@ -27,12 +27,12 @@ function fakeDb({ failOn }) {
 
 const owner = { _id: 'o1', role: 'owner' };
 
-test('reset：清空 cats / comments / cat_likes', async () => {
+test('reset：清空 cats / comments / cat_likes / cat_relations / cat_favorites', async () => {
   const db = fakeDb({});
   const out = await reset({ db, user: owner });
-  assert.deepEqual(out.removed, { cats: 2, comments: 2, likes: 2 });
-  // 每个集合分页删：第一次删 2 条，第二次删 0 条即停，共 6 次调用
-  assert.equal(db.calls.length, 6);
+  assert.deepEqual(out.removed, { cats: 2, comments: 2, likes: 2, relations: 2, favorites: 2 });
+  // 每个集合分页删：第一次删 2 条，第二次删 0 条即停，共 10 次调用
+  assert.equal(db.calls.length, 10);
 });
 
 test('reset：cat_likes 用非空 where（exists）', async () => {

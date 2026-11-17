@@ -3,11 +3,22 @@
 const { ApiError } = require('../lib/respond');
 const { isAdmin } = require('../lib/auth');
 const { projectCat } = require('../lib/project');
-const { validateCatFields, canApprove } = require('../lib/cat-edit');
+const { validateCatFields, canApprove, initialTimestamps, changedTimestamps } = require('../lib/cat-edit');
 const { isValidFileId, MAX_PHOTO_BYTES, randomPhotoId } = require('../lib/photo-util');
+const { prepareRelations, persistRelations, removeRelationsForCat } = require('../lib/relations');
 
 const CATS = 'cats';
 const MAX_LIMIT = 100;
+
+const hasOwn = (obj, key) => !!obj && Object.prototype.hasOwnProperty.call(obj, key);
+
+// 关系入参：submitCat 读 payload.relations；updateCat 兼容 payload.relations / payload.fields.relations。
+// 不传 = 本次不改关系（PRD §5.2：关系不通过 pickWritable，单独校验与保存）。
+function extractRelations(payload, fields) {
+  if (hasOwn(payload, 'relations')) return { provided: true, list: payload.relations };
+  if (hasOwn(fields, 'relations')) return { provided: true, list: fields.relations };
+  return { provided: false, list: undefined };
+}
 
 async function findCat(db, id) {
   try {
@@ -58,18 +69,32 @@ async function submitCat({ db, cloud, user, payload }) {
     throw new ApiError('CONFLICT', 'err.cat.nameTaken');
   }
 
+  // 关系先校验（目标必须 approved && !deleted、类型/性别合法），再建猫；
+  // 新猫此时还没有 _id，不可能自环。
+  const relationInput = extractRelations(payload, null);
+  const relationItems = relationInput.provided ? await prepareRelations(db, null, relationInput.list) : null;
+
   const now = Date.now();
+  const isMissing = checked.value.isMissing === true;
+  const isNeutered = !!checked.value.isNeutered;
+  const isAdopted = !!checked.value.isAdopted;
+  const isInCatStar = !!checked.value.isInCatStar;
   const doc = {
     ...checked.value,
     campus,
     intro: checked.value.intro || '',
+    breed: checked.value.breed === undefined ? null : checked.value.breed,
     photos,
     coverPhotoId,
     likeTotal: 0,
+    favoriteTotal: 0,
     sex: checked.value.sex === undefined ? null : checked.value.sex,
-    isNeutered: !!checked.value.isNeutered,
-    isAdopted: !!checked.value.isAdopted,
-    isInCatStar: !!checked.value.isInCatStar,
+    isNeutered,
+    isAdopted,
+    isInCatStar,
+    isMissing,
+    // 时间戳由服务端按状态写入：勾选写 now、未勾选为 null（PRD §3.6）
+    ...initialTimestamps({ isNeutered, isAdopted, isInCatStar, isMissing }, now),
     location: checked.value.location || '',
     personalityTags: checked.value.personalityTags || [],
     // 设计 §2.2：管理员提交直接生效，普通用户进待审
@@ -82,6 +107,9 @@ async function submitCat({ db, cloud, user, payload }) {
     updatedAt: now,
   };
   const res = await db.collection(CATS).add({ data: doc });
+  if (relationItems) {
+    await persistRelations(db, { _id: res._id, sex: doc.sex }, relationItems, { now, actorId: user._id });
+  }
   return { cat: projectCat({ ...doc, _id: res._id }, user.role, user._id) };
 }
 
@@ -107,18 +135,43 @@ async function updateCat({ db, user, payload }) {
     intro: cat.intro,
     personalityTags: cat.personalityTags,
     sex: cat.sex,
+    breed: cat.breed,
     location: cat.location,
     isNeutered: cat.isNeutered,
     isAdopted: cat.isAdopted,
     isInCatStar: cat.isInCatStar,
+    isMissing: cat.isMissing,
     ...patch,
   };
   const checked = validateCatFields(user.role, 'updateCat', merged);
   if (!checked.ok) throw new ApiError('VALIDATION', checked.errorKey);
 
+  // 关系不通过 pickWritable 处理：只有管理员能改已通过档案的关系；
+  // 普通用户的 pendingEdit 不接受 relations（静默忽略，不落 pendingEdit）。
+  const relationInput = extractRelations(payload, patch);
+  const relationItems =
+    isAdmin(user) && relationInput.provided ? await prepareRelations(db, cat._id, relationInput.list) : null;
+
   const now = Date.now();
   if (isAdmin(user)) {
-    await db.collection(CATS).doc(cat._id).update({ data: { ...checked.value, updatedAt: now } });
+    const finalFlags = {
+      isNeutered: !!checked.value.isNeutered,
+      isAdopted: !!checked.value.isAdopted,
+      isInCatStar: !!checked.value.isInCatStar,
+      isMissing: !!checked.value.isMissing,
+    };
+    // 只在状态真的变化时改时间戳（取消清空、重新勾选写新时间）
+    const tsPatch = changedTimestamps(cat, finalFlags, now);
+    await db.collection(CATS).doc(cat._id).update({
+      data: { ...checked.value, ...tsPatch, updatedAt: now },
+    });
+    if (relationItems) {
+      const finalSex = checked.value.sex !== undefined ? checked.value.sex : cat.sex;
+      await persistRelations(db, { _id: cat._id, sex: finalSex }, relationItems, {
+        now,
+        actorId: user._id,
+      });
+    }
     return { applied: true, pending: false };
   }
 
@@ -136,6 +189,8 @@ async function deleteCat({ db, user, payload }) {
   const cat = await findCat(db, payload.id);
   if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
   await db.collection(CATS).doc(cat._id).update({ data: { deleted: true, updatedAt: Date.now() } });
+  // 删猫时清理两端关系（PRD §5.3）；清理失败不阻塞删猫，读取时目标过滤兜底
+  await removeRelationsForCat(db, cat._id);
   return { deleted: true };
 }
 
@@ -252,6 +307,8 @@ async function reject({ db, user, payload }) {
     await db.collection(CATS).doc(cat._id).update({
       data: { status: 'rejected', rejectReason: reason, updatedAt: now },
     });
+    // 驳回待审新猫：提交时预存的关系一并清理（PRD §5.3）
+    await removeRelationsForCat(db, cat._id);
     return { rejected: true, editRejected: false };
   }
   throw new ApiError('CONFLICT', 'err.audit.nothingPending');

@@ -9,15 +9,20 @@
 
 ## 功能
 
-- **两校区猫列表**：西土城 / 沙河 两个 tab，按赞数或创建时间排序，按名字搜索
-- **猫详情**：封面大图（上传者昵称浮层）、性别图标、出生年月、简介、性格标签、照片墙、点赞（可连点多次）
+- **两校区猫列表**：西土城 / 沙河 / 纪念墙 tab，按赞数或创建时间排序，按名字搜索
+- **筛选器**：性别 / 品种 / 绝育 / 领养多选组合，与搜索、校区叠加
+- **猫详情**：封面大图（上传者昵称浮层）、性别图标、品种、出生年月、简介、性格标签、猫际关系、失踪标签、照片墙、点赞（可连点多次）
+- **猫际关系**：朋友 / 父母 / 子女（含未知性别），双向自动推导，详情页关系卡可跳转
+- **收藏**：列表/详情星形按钮 + 收藏数；「我的收藏」按校区查看，取消即时生效
+- **数据看板**：全校 / 西土城 / 沙河；概览、绝育两条进度条、领养、性别比例、本月、品种分布
+- **用户搜索**：昵称 / 用户名 / 微信号关键字 + 角色筛选（管理员）
 - **评论**：登录后评论（≤200 字），作者/管理员可删；管理员可禁言
 - **提交与审批**：普通用户提交新猫 → 进入待审；管理员/owner 审批（「编辑档案」入口仅管理员可见）
 - **多用户传图**：任何登录用户可给猫上传照片（客户端先压缩到 ~400KB，服务端兜底 ≤5MB），管理员设封面 / 删图
 - **纪念墙**：喵星猫灰化封面 + 徽标，详情顶部大图黑白、照片墙彩色
 - **中英双语**：右上角语言胶囊，系统文案全量翻译，用户内容（猫名/简介/评论/昵称）不翻译
 - **权限三级**：`user` < `admin` < `owner`；`location` 仅管理员可见，首个登录者自动成为 owner
-- **AI 问答**：保留接口（`aiAsk` → `AI_NOT_CONFIGURED`），默认不渲染入口
+- **AI 问答**：保留接口（`aiAsk` → `AI_NOT_CONFIGURED`）；新增只读脱敏 `getAiSnapshot` 供后续 AI 取数
 
 ## 演示账号
 
@@ -31,10 +36,11 @@
 ## 怎么跑
 
 1. 用微信开发者工具「导入项目」，选择本目录，AppID 用 `wxb673807e038d01e3`（基础库 3.18.0）。
-2. 云开发控制台里建 5 个集合：`users` / `cats` / `cat_likes` / `comments` / `config`（权限全部设「所有用户不可读写」，读写只走云函数），建议给 `users.openid`、`users.username` 建唯一稀疏索引。云环境 ID 已配在 `miniprogram/app.js`。
+2. 云开发控制台里建 7 个集合：`users` / `cats` / `cat_likes` / `cat_favorites` / `cat_relations` / `comments` / `config`（权限全部设「所有用户不可读写」，读写只走云函数），建议给 `users.openid`、`users.username` 建唯一稀疏索引，并给 `cat_favorites.userId+createdAt`、`cat_relations.aId` / `bId` 建索引。云环境 ID 已配在 `miniprogram/app.js`。
+   - 已有环境升级：部署 v2 云函数后，owner 在「我的 → 用户管理 → 初始化新集合」点一次（或控制台手动建 `cat_favorites` / `cat_relations`），并确认权限为「所有用户不可读写」。
 3. 云函数 `api`：`wechatide -c DeepSeek cloud_fn_deploy --appid wxb673807e038d01e3 --env cloud1-d1gyl87gyfa4f8a64 --path "<项目绝对路径>/cloudfunctions/api" --remote-npm-install`（或在开发者工具里右键「上传并部署」）。
 4. 首次初始化：第一个微信登录者会自动成为 owner（同时创建 `config/app` 文档）；之后以 owner 调 `seed` 灌入 10 只种子猫（含 2 只喵星、1 只 `sex=null`）+ 25 条评论（种子猫不预置照片，照片由用户/管理员真实上传）。
-5. 重置数据：owner 调 `reset`（只清 `cats` / `comments` / `cat_likes`，**不重置** `config` 里的照片审核/AI 开关，演示前请在「我的 → 用户管理」核对开关状态）。
+5. 重置数据：owner 调 `reset`（清 `cats` / `comments` / `cat_likes` / `cat_favorites` / `cat_relations`，**不重置** `config` 里的照片审核/AI 开关，演示前请在「我的 → 用户管理」核对开关状态）。
 
 ## 验证
 
@@ -45,6 +51,9 @@ cd cloudfunctions/api && node --test tests/*.test.js
 # 双语词典 / key 引用完整性（CI 同款）
 node scripts/check-i18n.js
 
+# 云端/客户端品种目录一致性 + 品种双语 key
+node scripts/check-breeds.js
+
 # 生成内置图形资源（性别图标 / 占位图）
 python3 scripts/gen-assets.py
 ```
@@ -54,6 +63,8 @@ python3 scripts/gen-assets.py
 ## 文档
 
 - 设计文档（需求 / 架构 / 数据模型 / 权限 / 验收）：`docs/superpowers/specs/2026-11-17-bupt-cat-design.md`
+- v2 PRD / 开发计划 / 验收：`docs/superpowers/specs/2026-11-18-bupt-cat-v2-prd.md`
+- v2 演示脚本：`docs/demo/v2-demo-script.md`
 - 实施计划：`docs/superpowers/plans/2026-11-17-bupt-cat-plan.md`
 - 环境事实与部署确认行为：`docs/demo/env-notes.md`
 - 批次部署验证证据：`docs/demo/batch-b.md`

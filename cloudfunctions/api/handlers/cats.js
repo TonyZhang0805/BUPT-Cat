@@ -2,11 +2,14 @@
 
 const { ApiError } = require('../lib/respond');
 const { projectCat } = require('../lib/project');
-const { resolveCover, tabFilter, sortCats } = require('../lib/cats-util');
+const { resolveCover, coverFileId, tabFilter, sortCats } = require('../lib/cats-util');
+const { relationsForCat } = require('../lib/relations');
 
 const CATS = 'cats';
 const LIKES = 'cat_likes';
+const FAVORITES = 'cat_favorites';
 const MAX_LIMIT = 100;
+const OPTION_CAMPUSES = ['all', 'xitucheng', 'shahe'];
 
 async function findCat(db, catId) {
   if (!catId || typeof catId !== 'string') throw new ApiError('VALIDATION', 'err.cat.notFound');
@@ -39,6 +42,34 @@ async function attachMyLikeCount(db, userId, cats) {
   return cats.map((cat) => Object.assign({}, cat, { myLikeCount: counts[cat._id] || 0 }));
 }
 
+async function readFavorite(db, userId, catId) {
+  if (!userId || !catId) return null;
+  try {
+    const res = await db.collection(FAVORITES).doc(`${userId}_${catId}`).get();
+    return (res && res.data) || null;
+  } catch (e) {
+    return null; // 集合不存在 / 没收藏过
+  }
+}
+
+// v2 收藏：给列表补 myFavorited（未登录 / 集合不存在一律 false）
+async function attachMyFavorites(db, userId, cats) {
+  const base = (cats || []).map((cat) => Object.assign({}, cat, { myFavorited: false }));
+  if (!userId || !base.length) return base;
+  const ids = base.map((cat) => cat._id);
+  const cmd = db.command || {};
+  const cond = ids.length === 1 ? ids[0] : cmd.in ? cmd.in(ids) : ids;
+  let rows = [];
+  try {
+    const res = await db.collection(FAVORITES).where({ userId, catId: cond }).limit(MAX_LIMIT).get();
+    rows = (res && res.data) || [];
+  } catch (e) {
+    rows = []; // 集合还没建：按未收藏处理
+  }
+  const favorited = new Set(rows.map((row) => row.catId));
+  return base.map((cat) => Object.assign({}, cat, { myFavorited: favorited.has(cat._id) }));
+}
+
 async function listCats({ db, user, payload }) {
   const tab = payload.tab || 'xitucheng';
   const sort = payload.sort || 'likes';
@@ -50,7 +81,8 @@ async function listCats({ db, user, payload }) {
   const cats = sortCats(res && res.data ? res.data : [], sort).map((cat) =>
     projectCat(cat, role, viewerId)
   );
-  return { cats: await attachMyLikeCount(db, user && user._id, cats), tab, sort };
+  const withLikes = await attachMyLikeCount(db, user && user._id, cats);
+  return { cats: await attachMyFavorites(db, user && user._id, withLikes), tab, sort };
 }
 
 async function getCat({ db, user, payload }) {
@@ -62,7 +94,39 @@ async function getCat({ db, user, payload }) {
   const projected = projectCat(cat, user && user.role, user && user._id);
   const like = user ? await readLike(db, user._id, cat._id) : null;
   projected.myLikeCount = (like && like.count) || 0;
-  return { cat: projected, coverPhotoId: resolveCover(projected.photos, cat.coverPhotoId) };
+  projected.myFavorited = user ? (await readFavorite(db, user._id, cat._id)) !== null : false;
+  const relations = await relationsForCat(db, cat);
+  return { cat: projected, coverPhotoId: resolveCover(projected.photos, cat.coverPhotoId), relations };
+}
+
+// 关系编辑弹层的候选猫（PRD §3.2）：已通过、未删除（含失踪/喵星），可按校区筛
+async function listCatOptions({ db, payload }) {
+  const rawCampus = payload && payload.campus !== undefined && payload.campus !== null ? payload.campus : 'all';
+  if (OPTION_CAMPUSES.indexOf(rawCampus) < 0) {
+    throw new ApiError('VALIDATION', 'err.cat.campusInvalid');
+  }
+  const where = { status: 'approved', deleted: false };
+  if (rawCampus !== 'all') where.campus = rawCampus;
+
+  const res = await db.collection(CATS).where(where).limit(MAX_LIMIT).get();
+  const cats = ((res && res.data) || [])
+    .filter((cat) => cat && cat._id && !cat.deleted && cat.status === 'approved')
+    .map((cat) => ({
+      _id: cat._id,
+      name: cat.name || '',
+      campus: cat.campus,
+      sex: cat.sex === undefined ? null : cat.sex,
+      breed: cat.breed === undefined ? null : cat.breed,
+      coverFileId: coverFileId(cat.photos, cat.coverPhotoId),
+    }))
+    .sort((a, b) => {
+      const an = String(a.name);
+      const bn = String(b.name);
+      if (an < bn) return -1;
+      if (an > bn) return 1;
+      return String(a._id).localeCompare(String(b._id));
+    });
+  return { cats };
 }
 
 async function readLike(db, userId, catId) {
@@ -152,4 +216,15 @@ async function unlike({ db, user, payload }) {
   return { count, likeTotal };
 }
 
-module.exports = { listCats, getCat, like, unlike, findCat, MAX_LIMIT };
+module.exports = {
+  listCats,
+  getCat,
+  listCatOptions,
+  like,
+  unlike,
+  findCat,
+  readFavorite,
+  attachMyLikeCount,
+  attachMyFavorites,
+  MAX_LIMIT,
+};
