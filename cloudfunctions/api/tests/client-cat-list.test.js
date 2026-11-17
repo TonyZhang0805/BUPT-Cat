@@ -49,3 +49,12 @@ test('emptyTextKey：筛选 > 搜索 > 纪念墙 > 页面默认', () => {
   active.missing = ['yes'];
   assert.equal(list.emptyTextKey({ tab: 'memorial', search: '黄', filters: active }), 'filter.empty');
 });
+
+test('applyListQuery：搜索不区分大小写（与我的提交/审核中心/用户管理一致）', () => {
+  const latin = [
+    { _id: 'l1', name: 'Mimi', campus: 'xitucheng' },
+    { _id: 'l2', name: 'Tom', campus: 'xitucheng' },
+  ];
+  assert.deepEqual(ids(list.applyListQuery(latin, { tab: 'xitucheng', search: 'mimi' })), ['l1']);
+  assert.deepEqual(ids(list.applyListQuery(latin, { tab: 'xitucheng', search: 'TOM' })), ['l2']);
+});

@@ -105,6 +105,8 @@ function compressOnce(filePath, quality, maxWidth, timeoutMs) {
 function tooLargeError() {
   const err = new Error('photo too large');
   err.code = 'PHOTO_TOO_LARGE';
+  // 页面用 keyForError 取文案；缺 msgKey 时会被当成 err.validation 显示「输入有误」
+  err.msgKey = 'err.photo.tooLarge';
   return err;
 }
 
@@ -145,7 +147,8 @@ async function preparePhoto(file, options) {
     const outSize = await getFileSize(out, infoTimeoutMs);
     // 没量到体积时按"有压缩"接受；量到了则只接受确实变小的结果
     if (outSize && outSize >= sourceSize) continue;
-    best = { tempFilePath: out, size: outSize || sourceSize };
+    // sizeKnown=false 表示只是没量到压缩产物体积，不能用原始体积去撞硬上限
+    best = { tempFilePath: out, size: outSize || sourceSize, sizeKnown: !!outSize };
     sourcePath = out;
     sourceSize = outSize || sourceSize;
   }
@@ -157,7 +160,7 @@ async function preparePhoto(file, options) {
     }
     throw tooLargeError();
   }
-  if (best.size > hardMaxBytes) throw tooLargeError();
+  if (best.sizeKnown && best.size > hardMaxBytes) throw tooLargeError();
   return { tempFilePath: best.tempFilePath, size: best.size, compressed: true };
 }
 

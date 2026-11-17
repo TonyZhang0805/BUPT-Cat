@@ -9,7 +9,6 @@ const filterUtil = require('./filter');
 function normalizedQuery(search) {
   return String(search || '').trim();
 }
-
 // 单只猫是否属于当前 tab：纪念墙 = isInCatStar；校区 tab = campus 相同；all/缺省 = 全部
 function inTab(cat, tab) {
   if (!cat) return false;
@@ -23,7 +22,11 @@ function applyListQuery(cats, options) {
   const opts = options || {};
   const q = normalizedQuery(opts.search);
   let list = (cats || []).filter((cat) => inTab(cat, opts.tab));
-  if (q) list = list.filter((cat) => String(cat.name || '').indexOf(q) >= 0);
+  if (q) {
+    // 与「我的提交 / 审核中心 / 用户管理」一致：搜索不区分大小写
+    const needle = q.toLowerCase();
+    list = list.filter((cat) => String(cat.name || '').toLowerCase().indexOf(needle) >= 0);
+  }
   return filterUtil.applyFilters(list, opts.filters);
 }
 

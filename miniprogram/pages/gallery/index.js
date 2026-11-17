@@ -100,6 +100,9 @@ Page({
         return;
       }
       this.monthGroups = photoMonth.groupPhotosByMonth(this.photos);
+      // 重新拉数据后，已选月份可能已没有照片（例如刚把该月删光）：求交集避免整页误显示空态
+      const monthKeys = this.monthGroups.map((group) => group.key);
+      const selectedMonths = (this.data.selectedMonths || []).filter((key) => monthKeys.indexOf(key) >= 0);
       this.setData({
         catName: this.catName,
         loading: false,
@@ -107,6 +110,7 @@ Page({
         countLabel: t('gallery.total', { n: this.photos.length }),
         // 重新拉数据后旧选择可能指向已删除照片，清空选择（选择模式保留）
         selectedIds: [],
+        selectedMonths,
         selectedCount: 0,
         selectedLabel: '',
         allVisibleSelected: false,

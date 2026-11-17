@@ -8,6 +8,8 @@ const CAMPUSES = ['xitucheng', 'shahe'];
 const SEXES = ['male', 'female'];
 const MAX_NAME = 20;
 const MAX_INTRO = 500;
+// 每只猫最多 4 个性格标签；超限明确报错，不静默截断
+const MAX_TAGS = 4;
 
 // 状态位 → 时间戳字段（PRD §3.6：勾选写入当时时间，取消清空，重新勾选写新时间）
 const STATE_TIMESTAMPS = [
@@ -76,17 +78,20 @@ function validateCatFields(role, action, payload) {
 
   if (raw.personalityTags !== undefined) {
     if (!Array.isArray(raw.personalityTags)) return { ok: false, errorKey: 'err.validation' };
-    // 标签上限跟随注册表长度（TAG_KEYS），加标签时只需扩枚举，不用改这里
     const picked = [];
     for (const tag of raw.personalityTags) {
       if (TAG_KEYS.indexOf(tag) < 0) return { ok: false, errorKey: 'err.cat.tagInvalid' };
       if (picked.indexOf(tag) < 0) picked.push(tag);
     }
-    value.personalityTags = picked.slice(0, TAG_KEYS.length);
+    if (picked.length > MAX_TAGS) return { ok: false, errorKey: 'err.cat.tagsTooMany' };
+    value.personalityTags = picked;
   }
 
-  for (const key of ['location', 'isNeutered', 'isAdopted', 'isInCatStar']) {
-    if (raw[key] !== undefined) value[key] = raw[key];
+  if (raw.location !== undefined) value.location = raw.location;
+  // 状态位统一归成布尔：旧客户端/异常请求传 "false"/1 时不能原样落库，
+  // 否则前端按真假显示、看板按 === true 统计，同一字段会出现两种结论
+  for (const flag of ['isNeutered', 'isAdopted', 'isInCatStar']) {
+    if (raw[flag] !== undefined) value[flag] = raw[flag] === true;
   }
   // isMissing 归一成布尔，避免客户端传 "false" 字符串被当成 true
   if (raw.isMissing !== undefined) value.isMissing = raw.isMissing === true;
@@ -136,5 +141,6 @@ module.exports = {
   SEXES,
   MAX_NAME,
   MAX_INTRO,
+  MAX_TAGS,
   STATE_TIMESTAMPS,
 };

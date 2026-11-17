@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { createFakeDb } = require('./fake-db');
-const { deleteMySubmission, listPending, listMySubmissions } = require('../handlers/cats-admin');
+const { deleteMySubmission, listPending, listMySubmissions, approve } = require('../handlers/cats-admin');
 
 const FILE_OLD = 'cloud://env-1.bucket/cats/old.jpg';
 const FILE_NEW = 'cloud://env-1.bucket/cats/new.jpg';
@@ -274,4 +274,48 @@ test('deleteMySubmission：待审新猫的照片不能用 photoIds 单删（随�
     (e) => e.code === 'CONFLICT' && e.msgKey === 'err.audit.photoInPendingCat'
   );
   assert.equal(db.get('cats', 'c-pending').photos.length, 1);
+});
+
+test('deleteMySubmission：photoIds 混入已删除的 id 时跳过（重试幂等），剩下的照删', async () => {
+  const deleted = [];
+  const db = createFakeDb({
+    cats: [
+      cat('c1', {
+        status: 'approved',
+        photos: [pendingPhoto({ photoId: 'p1' }), pendingPhoto({ photoId: 'p2', fileId: FILE_NEW })],
+        coverPhotoId: 'p1',
+      }),
+    ],
+  });
+  const out = await deleteMySubmission({
+    db,
+    cloud: makeCloud(deleted),
+    user,
+    payload: { catId: 'c1', photoIds: ['gone', 'p1'] },
+  });
+  assert.deepEqual(out, { deleted: true, type: 'photo', count: 1 });
+  assert.deepEqual(db.get('cats', 'c1').photos.map((p) => p.photoId), ['p2']);
+  assert.deepEqual(deleted, [FILE_OLD]);
+});
+
+test('deleteMySubmission 与 approve 并发：已通过档案绝不能被提交者物理删除', async () => {
+  for (let i = 0; i < 5; i += 1) {
+    const db = createFakeDb(
+      { cats: [cat('c1')] },
+      { latency: { get: 2, update: 2, remove: 2 } }
+    );
+    const results = await Promise.allSettled([
+      approve({ db, user: owner, payload: { id: 'c1' } }),
+      deleteMySubmission({ db, cloud: makeCloud([]), user, payload: { catId: 'c1' } }),
+    ]);
+    const approvedOk = results[0].status === 'fulfilled';
+    const saved = db.get('cats', 'c1');
+    if (approvedOk) {
+      assert.ok(saved, 'approve 报成功后猫必须还在');
+      assert.equal(saved.status, 'approved');
+      assert.equal(saved.deleted, false);
+    } else {
+      assert.ok(!saved || saved.deleted, 'delete 成功后猫应已删除');
+    }
+  }
 });

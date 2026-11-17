@@ -39,6 +39,7 @@ Page({
   data: {
     catId: '',
     catName: '',
+    uploadForText: '',
     titleKey: 'photoUpload.title',
     replacePhotoId: '',
     replaceMode: false,
@@ -64,6 +65,7 @@ Page({
     this.setData({
       catId: (query && (query.catId || query.id)) || '',
       catName,
+      uploadForText: catName ? t('photoUpload.uploadFor', { name: catName }) : '',
       titleKey: replacePhotoId ? 'photoUpload.replaceTitle' : 'photoUpload.title',
       replacePhotoId,
       replaceMode: !!replacePhotoId,
@@ -87,6 +89,7 @@ Page({
   refreshLang() {
     this.setData({
       txt: buildText(),
+      uploadForText: this.data.catName ? t('photoUpload.uploadFor', { name: this.data.catName }) : '',
       takenMonthLabel: photoMonth.monthLabel(this.data.takenMonth || photoMonth.currentMonth()),
       countLabel: t('photoUpload.selected', { n: (this.data.photos || []).length, max: MAX_PICK_COUNT }),
     });
