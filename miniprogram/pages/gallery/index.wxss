@@ -164,3 +164,122 @@
   background: var(--color-primary, #2f6b4f);
   border-radius: 999rpx;
 }
+
+/* v2.10：管理员照片墙批量删除（选择模式） */
+
+.page.selecting {
+  padding-bottom: 180rpx;
+}
+
+.cat-head-right {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  flex: none;
+}
+
+.select-toggle {
+  flex: none;
+  padding: 8rpx 24rpx;
+  font-size: 24rpx;
+  line-height: 1.5;
+  color: var(--color-primary, #2f6b4f);
+  background: var(--color-bg, #f4f5f3);
+  border-radius: 999rpx;
+}
+
+.select-toggle.is-on {
+  color: #ffffff;
+  background: var(--color-primary, #2f6b4f);
+}
+
+.photo-cell.is-selected .photo {
+  transform: scale(0.92);
+}
+
+.photo-cell.is-selected {
+  box-shadow: 0 0 0 4rpx var(--color-primary, #2f6b4f) inset;
+}
+
+.photo-cell.is-selected::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(47, 107, 79, 0.28);
+}
+
+.photo-check {
+  position: absolute;
+  right: 10rpx;
+  top: 10rpx;
+  z-index: 2;
+  width: 40rpx;
+  height: 40rpx;
+  line-height: 40rpx;
+  text-align: center;
+  font-size: 26rpx;
+  font-weight: 700;
+  color: transparent;
+  background: rgba(31, 36, 33, 0.35);
+  border: 2rpx solid #ffffff;
+  border-radius: 50%;
+}
+
+.photo-check.is-on {
+  color: #ffffff;
+  background: var(--color-primary, #2f6b4f);
+}
+
+.select-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 18rpx 28rpx calc(18rpx + env(safe-area-inset-bottom));
+  background: var(--color-surface, #ffffff);
+  box-shadow: 0 -6rpx 24rpx rgba(31, 36, 33, 0.08);
+}
+
+.select-bar-info {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  min-width: 0;
+}
+
+.select-bar-count {
+  font-size: 24rpx;
+  color: var(--color-text-muted, #6f7773);
+  white-space: nowrap;
+}
+
+.select-bar-btn {
+  flex: none;
+  padding: 0 30rpx;
+  height: 72rpx;
+  line-height: 72rpx;
+  text-align: center;
+  font-size: 26rpx;
+  border-radius: 999rpx;
+}
+
+.select-bar-btn.ghost {
+  color: var(--color-primary, #2f6b4f);
+  background: var(--color-bg, #f4f5f3);
+}
+
+.select-bar-btn.danger {
+  color: #ffffff;
+  background: var(--color-danger, #b3261e);
+}
+
+.select-bar-btn.is-disabled {
+  color: #ffffff;
+  background: var(--color-text-muted, #a9aeab);
+  opacity: 0.6;
+}

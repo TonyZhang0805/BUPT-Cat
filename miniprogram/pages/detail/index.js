@@ -194,7 +194,8 @@ Page({
     }
   },
 
-  // 照片墙折叠：超过 3 行时只渲染前 3 行，按钮进入按月分组的照片墙
+  // 照片墙折叠：最多渲染 3 行；「查看/展开全部」按钮只要有照片就显示（v2.10），
+  // 点击都进入同一个按月分组的照片墙页（管理员可在那里批量删除照片）
   applyPhotoDisplay() {
     const photos = this.data.photoUrls || [];
     const isAdmin = ROLE_ADMIN(getApp().globalData.user);
@@ -203,7 +204,9 @@ Page({
       photoDisplay: folded.display,
       photoOverflow: folded.overflow,
       photoTotalLabel: photos.length ? t('gallery.total', { n: photos.length }) : '',
-      expandLabel: photos.length ? t('photo.expandAll', { n: photos.length }) : '',
+      expandLabel: photos.length
+        ? t(folded.overflow ? 'photo.expandAll' : 'photo.viewAll', { n: photos.length })
+        : '',
     });
   },
 

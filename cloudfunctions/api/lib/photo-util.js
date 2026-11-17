@@ -35,6 +35,18 @@ function randomPhotoId() {
   return `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
+// 入参里的照片 id：支持 photoIds 数组（批量）与单个 photoId（旧客户端兼容），去重后截断。
+// max 默认 50（审核/删除提交），批量删除照片可传更大值（照片墙一次全选可能超过 50 张）。
+function normalizePhotoIds(payload, max) {
+  const out = [];
+  const push = (id) => {
+    if (typeof id === 'string' && id && out.indexOf(id) < 0) out.push(id);
+  };
+  if (payload && Array.isArray(payload.photoIds)) payload.photoIds.forEach(push);
+  if (payload && payload.photoId) push(payload.photoId);
+  return out.slice(0, Math.max(1, Number(max) || 50));
+}
+
 module.exports = {
   MAX_PHOTO_BYTES,
   photoStatus,
@@ -42,4 +54,5 @@ module.exports = {
   canSetCover,
   isValidFileId,
   randomPhotoId,
+  normalizePhotoIds,
 };
