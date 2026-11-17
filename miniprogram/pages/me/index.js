@@ -2,7 +2,8 @@ const { t } = require('../../utils/i18n');
 const { callApi, getToken, setToken, clearToken } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
 const { displayNickname } = require('../../utils/cats');
-const { updateTabBar } = require('../../utils/tabbar');
+const { updateTabBar, syncTabBarVisibility } = require('../../utils/tabbar');
+const access = require('../../utils/access');
 
 const ROLE_KEY = { user: 'me.role.user', admin: 'me.role.admin', owner: 'me.role.owner' };
 const roleKey = (role) => ROLE_KEY[role] || ROLE_KEY.user;
@@ -46,6 +47,8 @@ const credentialKey = (user) =>
 Page({
   data: {
     txt: buildText(),
+    // 未登录时导航标题为「登录」（owner 2026-11-18），登录后「我的」
+    navTitleKey: 'login.title',
     loggedIn: false,
     user: null,
     roleLabel: '',
@@ -61,10 +64,26 @@ Page({
     pendingCount: 0, // 审核中心红点：待审总数（新提交 + 待审编辑 + 待审照片）
   },
 
+  onLoad() {
+    // 首屏直接用本地 token 决定标题，避免「登录 → 我的」闪一下
+    this.setData({ navTitleKey: access.meNavTitleKey(!!getToken()) });
+  },
+
   onShow() {
+    // 先按本地 token 同步一次登录态：未登录时立刻收起 tabBar、标题改为「登录」，
+    // 不等 getMe 返回，避免先闪一下可点的底部 tab
+    this.applyLoggedInState(!!getToken());
     this.refreshLang();
     // 保留用户还没保存的昵称/头像，别被后台数据覆盖
     this.loadMe({ keepDrafts: true }).then(() => this.loadPendingCount());
+  },
+
+  // 未登录时：标题「登录」+ 隐藏 tabBar（不登录就不能靠底部 tab 切走）；登录后恢复
+  applyLoggedInState(loggedIn) {
+    this.setData({ loggedIn, navTitleKey: access.meNavTitleKey(loggedIn) });
+    syncTabBarVisibility(!access.shouldHideTabBar(loggedIn));
+    const nav = this.selectComponent('#nav');
+    if (nav && nav.refreshLang) nav.refreshLang();
   },
 
   refreshLang() {
@@ -83,7 +102,8 @@ Page({
   async loadMe(options) {
     const keepDrafts = !!(options && options.keepDrafts);
     if (!getToken()) {
-      this.setData({ loggedIn: false, user: null });
+      this.setData({ user: null });
+      this.applyLoggedInState(false);
       return;
     }
     try {
@@ -106,11 +126,13 @@ Page({
         patch.dirty = false;
       }
       this.setData(patch);
+      this.applyLoggedInState(true);
     } catch (e) {
       // 只有鉴权失败才退出登录；网络错误保留当前登录态，只提示
       if (e && e.code === 'UNAUTHORIZED') {
         clearToken();
-        this.setData({ loggedIn: false, user: null });
+        this.setData({ user: null });
+        this.applyLoggedInState(false);
         return;
       }
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
@@ -249,7 +271,9 @@ Page({
     } catch (e) {
       /* ignore */
     }
-    this.setData({ loggedIn: false, user: null });
+    this.applyLoggedInState(false);
+    this.setData({ user: null });
+    // 退出后直接去登录页，且登录页不允许返回（未登录时没有底部 tab / 返回箭头）
     wx.reLaunch({ url: '/pages/login/index' });
   },
   // 注销账号：总管理员禁止（服务端也拦），其余账号二次确认后删除

@@ -1,5 +1,5 @@
 <view class="page">
-  <nav-bar id="nav" title-key="me.title"></nav-bar>
+  <nav-bar id="nav" title-key="{{navTitleKey}}"></nav-bar>
 
   <view class="empty" wx:if="{{!loggedIn}}">
     <view class="empty-title">{{txt.loginFirst}}</view>

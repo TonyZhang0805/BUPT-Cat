@@ -878,6 +878,29 @@ owner 需求：猫咪详情页照片虽然最多显示 3 行，但**不论有没
 
 **测试数据**：团子的 4 张测试照片及其云存储文件已全部删除（团子恢复 `photos=[]`）；测试中复用自西特乐的 2 个云存储文件被删除后，已清理西特乐上对应的 2 条失效记录（西特乐现有 20 张有效照片，文件与记录一一对应）；其它测试猫均已恢复 `photos=[]`。体验版按要求**未上传**。
 
+## v2.11 未登录入口收紧验收（2026-11-18 凌晨）
+
+owner 反馈：未登录时「请先登录」页和「登录」页底部 tabBar 仍然存在且可点、登录页左上角返回箭头也可点，未登录用户能绕过登录页操作；「请先登录」页顶部标题应显示「登录」而不是「我的」。
+
+**实现**：
+
+- `pages/me` 未登录：底部 tabBar 收起（`syncTabBarVisibility(false)`），导航标题由 `me.title`「我的」改为 `login.title`「登录」；登录后恢复「我的」+ tabBar。
+- `pages/login` 未登录：`nav-bar show-back=false` 隐藏返回箭头，并防御性 `wx.hideTabBar`；登录成功 reLaunch 首页，首页/数据 tab 页 `onShow` 主动 `showTabBar` 恢复底部导航。
+- 退出登录直接 reLaunch 登录页，登录页同样无返回箭头/无 tabBar，避免退出后绕过登录页点 tab 或返回。
+- 纯逻辑抽到 `utils/access.js`（`meNavTitleKey` / `shouldHideTabBar` / `shouldShowBackOnLogin`）与 `utils/tabbar.js::syncTabBarVisibility`，Node 环境下安全 no-op。
+
+| 编号 | 结果 | 证据 |
+|---|---|---|
+| F67-1 | 清空 token + 重进「我的」：底部 tabBar 消失、顶部标题显示「登录」、页面仍显示「请先登录」+ 登录按钮；此时无法通过底部 tab 切到首页/数据 | `v2-11-loggedout-me.jpg`（页面 data `navTitleKey=login.title`） |
+| F67-2 | 点「登录」进入登录页：左上角返回箭头消失（`showBack=false`）、底部 tabBar 不存在；页面 title 仍为「登录」 | `v2-11-login-no-back.jpg` |
+| F67-3 | 账号 zqy01/123456 登录成功 → reLaunch 首页：底部 tabBar 恢复（首页/数据/我的均可点），「我的」页标题恢复「我的」且展示账号信息 | `v2-11-after-login.jpg`、`v2-11-me-loggedin.jpg` |
+| F67-4 | 已登录「我的」页点「退出登录」并确认 → 直接进入登录页，且登录页无返回箭头、无 tabBar；随后重新登录恢复 tabBar | 模拟器运行验证；`v2-11-login-no-back.jpg` |
+| F67-5 | 单测覆盖纯逻辑：未登录标题 key=login.title、登录后=me.title；未登录隐藏 tabBar；登录页未登录不显示返回箭头；Node 环境 syncTabBarVisibility 不抛错 | `client-access.test.js` |
+
+**自动化**：单测 **478/478**（v2.11 新增 4 条：我的页标题 key、tabBar 显隐、登录页返回箭头、Node 环境 sync 不抛错）；i18n **541/541**；品种一致性 OK；全部 JS `node --check` 通过。
+
+**说明**：本次只改客户端页面/工具函数，不改云函数接口；模拟器已用真实登录流程验证（登录→退出→再登录），console 无 error/warn。测试结束清除了模拟器本地 token（当前停留在登录页），owner 会话 token 已过期，需要重新用账号密码登录。
+
 ## 独立审查与修复（2026-11-17 晚，v2 合入后）
 
 两个只读 reviewer（后端/小程序端）审查 v2 diff，发现并已修复：
