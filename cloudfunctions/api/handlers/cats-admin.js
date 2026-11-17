@@ -5,6 +5,7 @@ const { isAdmin } = require('../lib/auth');
 const { projectCat } = require('../lib/project');
 const { validateCatFields, canApprove, initialTimestamps, changedTimestamps } = require('../lib/cat-edit');
 const { isValidFileId, MAX_PHOTO_BYTES, randomPhotoId } = require('../lib/photo-util');
+const { resolveTakenMonth } = require('../lib/photo-month');
 const { prepareRelations, persistRelations, removeRelationsForCat } = require('../lib/relations');
 const { removeWhere } = require('../lib/db-util');
 
@@ -48,6 +49,9 @@ async function submitCat({ db, cloud, user, payload }) {
     if (payload.photoSize && Number(payload.photoSize) > MAX_PHOTO_BYTES) {
       throw new ApiError('VALIDATION', 'err.photo.tooLarge');
     }
+    // 拍摄月份：新建猫随档案提交，管理员审核时可见；不传默认本月（PRD v2.2）
+    const takenMonth = resolveTakenMonth(payload.photoTakenMonth, now0);
+    if (!takenMonth) throw new ApiError('VALIDATION', 'err.photo.monthInvalid');
     const photoStatus = isAdmin(user) ? 'approved' : 'pending';
     const photo = {
       photoId: randomPhotoId(),
@@ -55,6 +59,7 @@ async function submitCat({ db, cloud, user, payload }) {
       uploaderId: user._id,
       uploaderNickname: user.nicknameSet ? user.nickname : null,
       status: photoStatus,
+      takenMonth,
       createdAt: now0,
     };
     photos.push(photo);
@@ -235,6 +240,7 @@ function flattenPendingPhotos(cats) {
         photoId: photo.photoId,
         fileId: photo.fileId,
         uploaderNickname: photo.uploaderNickname || null,
+        takenMonth: photo.takenMonth || null,
         createdAt: photo.createdAt || 0,
       });
     });

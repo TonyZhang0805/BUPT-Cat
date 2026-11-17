@@ -54,6 +54,7 @@ const ACTIONS = {
 
   // owner 维护：幂等创建缺失集合（PRD §5.1 / §7）
   ensureCollections: { auth: true, run: maintenance.ensureCollections },
+  backfillPhotoMonths: { auth: true, run: maintenance.backfillPhotoMonths },
 
   listComments: { auth: 'optional', run: comments.listComments },
   addComment: { auth: true, run: comments.addComment },

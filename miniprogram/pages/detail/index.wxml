@@ -96,10 +96,14 @@
       </view>
 
       <view class="section">
-        <view class="section-title">{{txt.photos}}</view>
+        <view class="section-head">
+          <view class="section-title">{{txt.photos}}</view>
+          <view class="photo-total" wx:if="{{photoTotalLabel}}">{{photoTotalLabel}}</view>
+        </view>
         <view class="no-photos" wx:if="{{!photoUrls.length}}">{{txt.noPhotos}}</view>
+        <!-- 最多展示 3 行；超过时只渲染前 3 行，「展开全部」进入按月分组的照片墙（F49） -->
         <view class="photo-wall {{isAdmin ? 'admin' : ''}}" wx:if="{{photoUrls.length}}">
-          <view class="photo-cell" wx:for="{{photoUrls}}" wx:key="photoId">
+          <view class="photo-cell" wx:for="{{photoDisplay}}" wx:key="photoId">
             <image
               class="photo"
               src="{{item.url}}"
@@ -117,6 +121,29 @@
             </view>
           </view>
         </view>
+        <view id="btn-photo-expand" class="photo-expand" wx:if="{{photoOverflow}}" bindtap="onOpenGallery">
+          <text>{{expandLabel}}</text>
+          <text class="photo-expand-arrow">›</text>
+        </view>
+
+        <!-- 上传拍摄时间：只选到月份，默认本月；同一次上传的多张共用 -->
+        <view class="photo-month-row">
+          <text class="photo-month-label">{{txt.takenMonth}}</text>
+          <picker
+            mode="date"
+            fields="month"
+            value="{{takenMonth}}-01"
+            start="2000-01-01"
+            end="{{currentMonth}}-01"
+            bindchange="onTakenMonthChange"
+          >
+            <view class="photo-month-picker">
+              <text>{{takenMonthLabel}}</text>
+              <text class="photo-month-caret">▾</text>
+            </view>
+          </picker>
+        </view>
+        <view class="photo-month-hint">{{txt.takenMonthHint}}</view>
         <button id="btn-upload-photo" class="btn-ghost" bindtap="onUploadPhoto">{{txt.uploadPhoto}}</button>
       </view>
 
