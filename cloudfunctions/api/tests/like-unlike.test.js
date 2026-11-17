@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
+const { createFakeDb } = require('./fake-db');
 const { like, unlike, getCat, listCats } = require('../handlers/cats');
 
 // 极简内存版云数据库：够 cats.js 的 doc.get/doc.update/add/where.get 用
@@ -59,6 +60,11 @@ function makeDb(initial) {
           },
           async get() {
             return { data: rows() };
+          },
+          async update({ data }) {
+            const hit = rows();
+            hit.forEach((doc) => applyData(doc, data));
+            return { stats: { updated: hit.length } };
           },
           async remove() {
             const hit = rows();
@@ -166,4 +172,62 @@ test('listCats：列表返回的每只猫都带 myLikeCount（没有记录的为
     byId[cat._id] = cat.myLikeCount;
   });
   assert.deepEqual(byId, { 'cat-1': 2, 'cat-2': 0 });
+});
+
+// ---------- 并发取消赞（CAS） ----------
+
+test('unlike：两个请求并发取消最后一个赞 → count=0，likeTotal 只扣 1 次', async () => {
+  for (let i = 0; i < 5; i += 1) {
+    const db = createFakeDb(
+      {
+        cats: [{ ...CAT, likeTotal: 1 }],
+        cat_likes: [{ _id: 'u-1_cat-1', userId: 'u-1', catId: 'cat-1', count: 1 }],
+      },
+      { latency: { get: 2, update: 2 } }
+    );
+    const results = await Promise.all([
+      unlike({ db, user: USER, payload: { catId: 'cat-1' } }),
+      unlike({ db, user: USER, payload: { catId: 'cat-1' } }),
+    ]);
+    assert.equal(db.get('cats', 'cat-1').likeTotal, 0, 'likeTotal 只能扣 1 次');
+    assert.equal(db.get('cat_likes', 'u-1_cat-1').count, 0);
+    assert.deepEqual(results.map((r) => r.count), [0, 0]);
+  }
+});
+
+test('unlike：count=3 时两个并发取消各扣一次 → count=1、likeTotal=1', async () => {
+  const db = createFakeDb(
+    {
+      cats: [{ ...CAT, likeTotal: 3 }],
+      cat_likes: [{ _id: 'u-1_cat-1', userId: 'u-1', catId: 'cat-1', count: 3 }],
+    },
+    { latency: { get: 2, update: 2 } }
+  );
+  const results = await Promise.all([
+    unlike({ db, user: USER, payload: { catId: 'cat-1' } }),
+    unlike({ db, user: USER, payload: { catId: 'cat-1' } }),
+  ]);
+  assert.deepEqual(results.map((r) => r.count).sort(), [1, 2]);
+  assert.equal(db.get('cat_likes', 'u-1_cat-1').count, 1);
+  assert.equal(db.get('cats', 'cat-1').likeTotal, 1);
+});
+
+test('unlike：条件更新连续冲突时返回当前值，且不扣 likeTotal', async () => {
+  const db = createFakeDb({
+    cats: [{ ...CAT, likeTotal: 5 }],
+    cat_likes: [{ _id: 'u-1_cat-1', userId: 'u-1', catId: 'cat-1', count: 1 }],
+  });
+  // 模拟 CAS 永远不命中（极端并发）：where().update 恒返回 updated=0
+  const origCollection = db.collection.bind(db);
+  db.collection = (name) => {
+    const col = origCollection(name);
+    if (name === 'cat_likes' && typeof col.where === 'function') {
+      col.where = () => ({ update: async () => ({ stats: { updated: 0 } }) });
+    }
+    return col;
+  };
+  const res = await unlike({ db, user: USER, payload: { catId: 'cat-1' } });
+  assert.deepEqual(res, { count: 1, likeTotal: 5 });
+  assert.equal(db.get('cats', 'cat-1').likeTotal, 5);
+  assert.equal(db.get('cat_likes', 'u-1_cat-1').count, 1);
 });

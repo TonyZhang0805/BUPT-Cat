@@ -228,28 +228,43 @@ async function like({ db, user, payload }) {
 }
 
 // 取消赞：只能取消自己点过的数量（点几次最多取消几次），不允许把 likeTotal 扣成负数
-// 喵星猫同样可以取消赞
+// 喵星猫同样可以取消赞。
+// 并发安全：以读到的 count 作为更新条件做「条件自减」，只有真正减成功才扣 likeTotal；
+// 两个请求同时取消最后一个赞时，只有一个能命中 count=1，另一个重试后读到 0 直接返回。
 async function unlike({ db, user, payload }) {
   const cat = await findCat(db, payload.catId);
   if (!cat || cat.deleted || cat.status !== 'approved') {
     throw new ApiError('NOT_FOUND', 'err.cat.notFound');
   }
 
-  const existing = await readLike(db, user._id, cat._id);
-  if (!existing || !existing.count) return { count: 0, likeTotal: cat.likeTotal || 0 };
-
-  const count = await bumpLikeCount(db, user._id, cat._id, -1);
-  if (count < 0) {
-    // 并发下扣成负数：把个人计数钉回 0，且不扣总数（这次等价于「没有可取消的赞」）
-    try {
-      await db.collection(LIKES).doc(`${user._id}_${cat._id}`).update({ data: { count: 0 } });
-    } catch (e) {
-      /* 兜底失败不影响主流程 */
+  const likeId = `${user._id}_${cat._id}`;
+  const dec = db.command && db.command.inc ? db.command.inc(-1) : -1;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const existing = await readLike(db, user._id, cat._id);
+    if (!existing || !(existing.count > 0)) {
+      // 没有可取消的赞：返回当前真实值，不动 likeTotal
+      const fresh = await findCat(db, cat._id);
+      return { count: 0, likeTotal: (fresh && fresh.likeTotal) || 0 };
     }
-    return { count: 0, likeTotal: await bumpLikeTotal(db, cat._id, 0) };
+    // existing 可能是内存假 db 返回的活引用，update 后 count 会变；先记下更新前的值
+    const previous = existing.count;
+    const res = await db
+      .collection(LIKES)
+      .where({ _id: likeId, count: previous })
+      .update({ data: { count: dec } });
+    const updated = (res && res.stats && res.stats.updated) || 0;
+    if (updated === 1) {
+      return { count: previous - 1, likeTotal: await bumpLikeTotal(db, cat._id, -1) };
+    }
+    // 条件不命中 = 并发改了 count，重读后重试
   }
-  const likeTotal = await bumpLikeTotal(db, cat._id, -1);
-  return { count, likeTotal };
+  // 连续冲突（极端情况）：返回当前状态且不扣 likeTotal，用户再点一次即可
+  const existing = await readLike(db, user._id, cat._id);
+  const fresh = await findCat(db, cat._id);
+  return {
+    count: existing && existing.count > 0 ? existing.count : 0,
+    likeTotal: (fresh && fresh.likeTotal) || 0,
+  };
 }
 
 module.exports = {
