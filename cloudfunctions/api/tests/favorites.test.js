@@ -172,3 +172,26 @@ test('listFavorites：非法 campus → VALIDATION err.cat.campusInvalid', async
     (e) => e.code === 'VALIDATION' && e.msgKey === 'err.cat.campusInvalid'
   );
 });
+
+test('listFavorites：排序与首页同口径（sort=newest 按猫创建时间，非法值回退 likes）', async () => {
+  const db = createFakeDb({
+    cats: [
+      cat('c1', { name: '新猫', likeTotal: 1, createdAt: 200 }),
+      cat('c2', { name: '热猫', likeTotal: 9, createdAt: 100 }),
+    ],
+    cat_favorites: [
+      { _id: 'u1_c1', userId: 'u1', catId: 'c1', createdAt: 10 },
+      { _id: 'u1_c2', userId: 'u1', catId: 'c2', createdAt: 20 },
+    ],
+  });
+
+  const likes = await listFavorites({ db, user: USER, payload: {} });
+  assert.deepEqual(likes.cats.map((c) => c._id), ['c2', 'c1'], '默认按点赞数');
+
+  const newest = await listFavorites({ db, user: USER, payload: { sort: 'newest' } });
+  assert.deepEqual(newest.cats.map((c) => c._id), ['c1', 'c2'], 'newest 按猫 createdAt');
+
+  const invalid = await listFavorites({ db, user: USER, payload: { sort: 'hot' } });
+  assert.deepEqual(invalid.cats.map((c) => c._id), ['c2', 'c1'], '非法 sort 回退 likes');
+  assert.equal(newest.total, 2);
+});

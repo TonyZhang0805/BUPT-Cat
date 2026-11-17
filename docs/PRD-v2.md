@@ -1,9 +1,9 @@
 # BUPT 校园猫 v2 PRD / 开发计划 / 测试验收
 
-- 版本：v2.0
-- 日期：2026-11-18
-- 状态：已与 owner 确认方向，开发中
-- 范围：品种、猫际关系、失踪标签、筛选器、用户搜索/筛选、数据看板、收藏、AI 取数接口（只预留，不做 AI 问答）
+- 版本：v2.1
+- 日期：2026-11-17（v2.1 增补：收藏页纪念墙/搜索/筛选/排序、首页失踪与喵星筛选）
+- 状态：v2.0 已完成并合入；v2.1 增补开发完成
+- 范围：品种、猫际关系、失踪标签、筛选器、用户搜索/筛选、数据看板、收藏（含纪念墙/搜索/筛选/排序）、AI 取数接口（只预留，不做 AI 问答）
 - 基线：设计文档 v1.7；现有 203 条单测、i18n 308 key
 
 ## 1. 目标与成功标准
@@ -63,12 +63,13 @@
 - 领养与失踪、领养与喵星可同时成立：领养标签对喵星猫也显示。
 - 失踪猫仍在校区列表/详情（带灰色标签）；看板「现存」排除它。
 
-### 3.4 筛选器（F30）
+### 3.4 筛选器（F30 / F46）
 
-- 首页搜索框旁新增「筛选」按钮，打开底部面板：性别（公/母/未识别）、品种（40 项按大类分组 + 未知）、绝育（已/未）、领养（已/未）。
+- 首页搜索框旁「筛选」按钮，打开底部面板，共 **6 组**：性别（公/母/未识别）、品种（40 项按大类分组 + 未知）、绝育（已/未）、领养（已/未）、**失踪（已/未）**、**返回喵星（已/未）**。
 - 组内多选 OR、组间 AND，再与校区 tab、名字搜索叠加；按钮显示已选条件数红点。
 - 客户端即时过滤已加载列表（与现有搜索同一套 `applyFilter`），不额外请求；「重置」清空，「完成」收起；无结果显示「没有符合条件的猫」。
 - 筛选状态在切 tab、切排序、切语言时保留。
+- **收藏页使用同一套面板与纯函数**（`utils/filter.js`、`utils/filter-panel.js`、`utils/cat-list.js`），新增筛选项不会出现两页行为不一致。
 
 ### 3.5 用户管理搜索与筛选（F31/F32）
 
@@ -93,12 +94,14 @@
 - 颜色：浅绿 `#A8D5BA`、深绿 `#2F6B4F`、蓝 `#3C6E9F`；百分比取整，0 分母显示 0%。
 - 看板公开，无需登录；失败可重试。
 
-### 3.7 收藏（F39–F41）
+### 3.7 收藏（F39–F41 / F46–F48）
 
 - 登录后可用；未登录点收藏跳登录页（与点赞一致）。
 - 星形按钮在点赞右侧，列表卡和详情页都有；同时显示收藏数。
 - 空心 → 实心（+1）；实心 → 空心（−1）；以服务端返回为准，连点只应用最后一次响应。
-- 「我的」新增「我的收藏」入口；收藏页顶部「已收藏 N 只猫」（全部校区有效收藏数）；西土城/沙河切换；卡片与首页一致；点卡片进同一详情页。
+- 「我的」新增「我的收藏」入口；收藏页顶部「已收藏 N 只猫」（全部校区有效收藏数）；**西土城 / 沙河 / 纪念墙** 三个 tab；卡片与首页一致；点卡片进同一详情页。
+- **纪念墙**：收藏页切到「纪念墙」时只显示 `isInCatStar=true` 的收藏猫（灰卡 + 「返回喵星」角标）；空态「纪念墙上还没有猫咪」。
+- **搜索 / 筛选 / 排序与首页完全一致**：搜索按名字实时过滤；筛选面板 6 组复用同一套选项；排序在「赞最多 / 最新」间切换（服务端 `listFavorites` 新增 `sort` 入参，与 `listCats` 同口径）；搜索词、筛选、排序、tab 在切页/切语言后保留。
 - 详情页取消收藏后返回，列表刷新即消失；未返回前可再点回；列表页取消立即消失。
 - 数据：新集合 `cat_favorites`，`_id = userId_catId` 去重；`cats.favoriteTotal` 冗余计数，原子增减 + 负数兜底。
 - 只允许收藏 approved 且未删除的猫；喵星猫也可收藏。
@@ -151,7 +154,7 @@ catStarAt: null | timestamp,
 |---|---|---|---|
 | `favorite` | true | `{catId}` | `{favorited:true, favoriteTotal}` |
 | `unfavorite` | true | `{catId}` | `{favorited:false, favoriteTotal}` |
-| `listFavorites` | true | `{campus?}` | `{cats:[...], total}` |
+| `listFavorites` | true | `{campus?, sort?}` | `{cats:[...], total}`（`sort` 同 `listCats`：`likes` 默认 / `newest`） |
 | `listCatOptions` | optional | `{campus?}` | `{cats:[{_id,name,campus,sex,breed,coverFileId}]}` |
 | `getStats` | false | `{campus:'all'|'xitucheng'|'shahe'}` | 见 5.4 |
 | `getAiSnapshot` | false | `{}` | 见 5.5 |
@@ -211,9 +214,9 @@ getStats(scope) -> {
 - **品种**：`utils/breeds.js`（组 + key 列表，与云端 `lib/breeds.js` 由 `scripts/check-breeds.js` 校验一致）；提交页两级 `multiSelector`。
 - **关系**：提交页关系区（已选小卡 + 编辑弹层）；详情页关系模块，封面批量 `resolveTempUrls`；关系文案 `t('relation.'+type)`。
 - **失踪**：`cat-card`、详情 chips 新增灰色 `tag-missing/chip-missing`；领养标签去掉喵星隐藏条件。
-- **收藏**：`cat-card` 点赞右侧星 + 计数（`favoriteTotal/myFavorited`），事件 `favorite/unfavorite`；详情 `meta-row` 同样；新增 `pages/favorites`，`listFavorites` 拉数据，`onShow` 刷新；我的加入口。
+- **收藏**：`cat-card` 点赞右侧星 + 计数（`favoriteTotal/myFavorited`），事件 `favorite/unfavorite`；详情 `meta-row` 同样；新增 `pages/favorites`，`listFavorites` 拉数据，`onShow` 刷新；我的加入口。**v2.1**：收藏页增加纪念墙 tab 与搜索/筛选/排序，复用 `styles/list-toolbar.wxss`、`utils/filter-panel.js`、`utils/cat-list.js`，与首页视觉/逻辑一致。
 - **看板**：新增 `pages/stats`（tab 页），范围 segmented、6 个模块、进度条 inline width、性别图标、本月 5 宫格、品种网格；下拉刷新。
-- **筛选**：首页底部面板（4 组 chips + 重置/完成），`utils/filter.js` 纯函数；筛选按钮红点。
+- **筛选**：首页底部面板（**6 组** chips + 重置/完成），`utils/filter.js` 纯函数；筛选按钮红点。面板装配抽到 `utils/filter-panel.js`，首页/收藏页共用。
 - **用户搜索**：用户页搜索框 + 角色 chips；`utils/user-filter.js` 纯函数。
 - **样式**：`app.wxss` 增加星色/灰标签/进度条颜色变量；卡片元信息行允许 wrap。
 - **资源**：`scripts/gen-assets.py` 新增星形（空心灰/实心黄）、数据 tab 图标、未知性别图标。
@@ -234,6 +237,7 @@ getStats(scope) -> {
 2. **PR-B api**（`cloudfunctions/api/**`）：`lib/breeds.js`、`lib/relations.js`、`lib/stats.js`、`lib/ai-context.js`；改 `project.js`/`cat-edit.js`/`cats-util.js`/`bootstrap.js`/`seed-data.js`/`index.js`；新增 `handlers/favorites.js`、`handlers/stats.js`、`handlers/ai.js`、`handlers/maintenance.js`；改 `handlers/cats.js`/`cats-admin.js`/`seed.js`；新增单测。
 3. **PR-C miniprogram**（`miniprogram/**`、`scripts/gen-assets.py`、`scripts/check-breeds.js`、CI）：tabBar/图标/工具/组件/页面/i18n/样式。
 4. **PR-D docs-final**：验收 F26–F45 + 截图、README/PROJECT-HANDOFF/final-report 更新。
+5. **PR-E v2.1**（2026-11-17）：首页筛选 +失踪/+返回喵星；收藏页纪念墙/搜索/筛选/排序；共享 `styles/list-toolbar.wxss`、`utils/filter-panel.js`、`utils/cat-list.js`；`listFavorites` 增加 `sort`；验收 F46–F48。
 
 ### 顺序
 
@@ -243,9 +247,9 @@ PR-A 冻结契约 → PR-B 与 PR-C 并行 → 联调 → PR-D → 部署/验收
 
 ### 9.1 自动化
 
-- `cd cloudfunctions/api && node --test tests/*.test.js`：现有 203 条全过，新增后目标 ≥260。
+- `cd cloudfunctions/api && node --test tests/*.test.js`：v2.0 后 350 条，v2.1 后 **356 条**全过（新增 6 条：筛选 2 + 列表查询 3 + 收藏排序 1）。
 - 新增单测：关系（pair/inverse/双向/校验/显示）、收藏（幂等/计数/列表/权限）、看板（口径/两套分母/月界/品种）、AI 快照、品种白名单/互斥/时间戳、投影、种子/reset、ensureCollections、客户端筛选/用户筛选纯函数。
-- `node scripts/check-i18n.js`：0 错误，zh/en 一致（≥408）。
+- `node scripts/check-i18n.js`：0 错误，zh/en 各 **436** key。
 - `node scripts/check-breeds.js`：云端/客户端品种 key 完全一致，且每个 key 双语存在。
 - 全部 JS `node --check`；CI 加 check-breeds。
 - 开发者工具自动化：首页卡片、筛选、详情关系、编辑表单、看板范围、收藏页、用户搜索；截图 `docs/demo/v2-*.jpg`。
@@ -258,7 +262,7 @@ PR-A 冻结契约 → PR-B 与 PR-C 并行 → 联调 → PR-D → 部署/验收
 | F27 | 新建猫加关系；A 设 B 为爸爸 → B 显示「孩子/儿子」；B 改 A 为妈妈 → A 侧自动对应；无自环/重复 |
 | F28 | 关系区在出没地点下方、照片上方；头像/名字/关系三行换行正常；点卡片进对方详情 |
 | F29 | 失踪灰色标签仅 true 显示；失踪与喵星互斥（前端+服务端）；领养+喵星同时显示 |
-| F30 | 性别/品种/绝育/领养多选组合；与搜索、校区 tab 叠加；清空恢复；空态 |
+| F30 | 性别/品种/绝育/领养/**失踪**/**返回喵星** 多选组合；与搜索、校区 tab 叠加；清空恢复；空态 |
 | F31 | 用户搜索匹配昵称/用户名/微信号；边输入边筛，删字恢复 |
 | F32 | 角色筛选（全部/总管理员/管理员/普通用户）与搜索叠加 |
 | F33 | 看板 tab 在首页和我的之间；三范围切换；概览 5 数正确 |
@@ -268,18 +272,21 @@ PR-A 冻结契约 → PR-B 与 PR-C 并行 → 联调 → PR-D → 部署/验收
 | F37 | 本月 5 项按时间戳正确；月初边界正确 |
 | F38 | 品种分布只显示有猫的品种，数量降序；未知不显示 |
 | F39 | 列表/详情星形收藏，收藏数正确；未登录跳登录 |
-| F40 | 我的收藏入口；页顶总数；西土城/沙河切换；卡片/详情与首页一致 |
+| F40 | 我的收藏入口；页顶总数；西土城/沙河/**纪念墙**切换；卡片/详情与首页一致 |
 | F41 | 详情取消→返回消失；未返回可点回；列表取消立即消失 |
 | F42 | `getAiSnapshot` 结构正确且无敏感字段；`aiAsk` 仍占位 |
 | F43 | 新增文案 zh/en 完整，切换即时生效 |
 | F44 | 回归 F1–F25 关键流程 |
 | F45 | 空态/错误态/加载态：无猫、无收藏、无用户、网络失败可重试 |
+| F46 | 首页筛选新增「失踪」「返回喵星」两组（已/未），可与搜索、校区 tab、其它筛选叠加；收藏页面板 6 组完全一致 |
+| F47 | 收藏页新增「纪念墙」tab：只显示已收藏的喵星猫；灰卡/角标与首页一致；无数据显示「纪念墙上还没有猫咪」 |
+| F48 | 收藏页搜索、筛选、排序与首页完全一致；排序切「最新」后服务端按 `createdAt` 重排；切 tab/切语言后条件保留 |
 
 ### 9.3 完成定义
 
 - PR-A～D self-merge；CI 绿；单测/i18n/语法/品种一致性全过。
 - 云函数部署成功；两个集合创建；权限正确；日志无异常。
-- 自动化 + 手工 F26–F45 通过并截图。
+- 自动化 + 手工 F26–F48 通过并截图。
 - README / PROJECT-HANDOFF / acceptance / final-report 更新。
 - 体验版 1.0.5 上传并确认（上传前单独确认）。
 
@@ -291,4 +298,5 @@ PR-A 冻结契约 → PR-B 与 PR-C 并行 → 联调 → PR-D → 部署/验收
 - 收藏计数固定 `_id` 去重 + 原子 inc + 负数兜底；极端并发仍可能轻微漂移。
 - 存量数据无品种/时间戳，需管理员补录；种子数据只用于演示。
 - 体验版上传需 owner 在开发者工具确认。
-- 假设：关系目标含失踪/喵星、可跨校区；一对猫一条关系；收藏需登录；筛选客户端执行；收藏页固定按点赞排序；未知品种不展示不统计；普通用户新建可填品种/关系/失踪。
+- 假设：关系目标含失踪/喵星、可跨校区；一对猫一条关系；收藏需登录；筛选客户端执行；收藏页排序支持 `likes`/`newest`（默认 likes）；未知品种不展示不统计；普通用户新建可填品种/关系/失踪。
+- v2.1 变更：首页筛选 4 → 6 组；收藏页新增纪念墙 tab、搜索、筛选、排序；`listFavorites` 增加 `sort` 入参；共享样式 `styles/list-toolbar.wxss`、筛选装配 `utils/filter-panel.js`、列表查询 `utils/cat-list.js`。

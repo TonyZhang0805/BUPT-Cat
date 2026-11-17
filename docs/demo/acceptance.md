@@ -638,8 +638,8 @@
 | F26 | 新建/编辑可选品种（含未知）；列表卡/详情在性别右侧显示浅绿品种标签；未知不显示；中英正确 | ☑ 表单/两级选择器/未知不展示（`v2-submit-breed.jpg`）；列表 `v2-breed-card.jpg`、详情 `v2-breed-detail.jpg`（西特乐·奶牛）；无品种卡不显示 | ☐ |
 | F27 | 新建猫加关系；A 设 B 为爸爸 → B 显示「孩子/儿子」；B 改 A 为妈妈 → A 侧自动对应；无自环/重复 | ☑ 真实接口：A 设 B 为 son → B 侧显示 mother；B 改 A 为 daughter → A 侧显示 father（一对猫只保留一条） | ☐ |
 | F28 | 关系区在出没地点下方、照片上方；头像/名字/关系三行换行正常；点卡片进对方详情 | ☑ 详情关系区渲染 4 张卡、三行样式、自动换行（`v2-detail-rel2.jpg`）；点卡跳转 handler 已接 | ☐ |
-| F29 | 失踪灰色标签仅 true 显示；失踪与喵星互斥（前端+服务端）；领养+喵星同时显示 | ☐ 逻辑单测通过；线上暂无失踪猫，界面待有数据时验 | ☐ |
-| F30 | 性别/品种/绝育/领养多选组合；与搜索、校区 tab 叠加；清空恢复；空态 | ☑ 性别 male=10、+已绝育=4、重置=16；品种面板 4 组（`v2-filter.jpg`） | ☐ |
+| F29 | 失踪灰色标签仅 true 显示；失踪与喵星互斥（前端+服务端）；领养+喵星同时显示 | ☑ 线上「小弹」`isMissing=true`：列表灰色「失踪」标签（`v2-filter6-missing-empty.jpg`）；互斥单测覆盖 | ☐ |
+| F30 | 性别/品种/绝育/领养/失踪/返回喵星多选组合；与搜索、校区 tab 叠加；清空恢复；空态 | ☑ 面板 6 组（`v2-filter6-panel2.jpg`）；「返回喵星=已」筛出 2 只灰卡（`v2-filter6-catstar-list.jpg`）；「失踪=已」筛出小弹；重置恢复 | ☐ |
 | F31 | 用户搜索匹配昵称/用户名/微信号；边输入边筛，删字恢复 | ☑ 真实用户列表：输入「乐乐」=1 条（`v2-users-search.jpg`）；纯函数单测覆盖用户名/openid | ☐ |
 | F32 | 角色筛选（全部/总管理员/管理员/普通用户）与搜索叠加 | ☑ 真实列表角色=owner 时 1 条 | ☐ |
 | F33 | 看板 tab 在首页和我的之间；三范围切换；概览 5 数正确 | ☑ 真实数据：全校 24/19/7/0/5；沙河 8/5（`v2-stats-real.jpg`） | ☐ |
@@ -649,12 +649,15 @@
 | F37 | 本月 5 项按时间戳正确；月初边界正确 | ☑ 新增 24，领养/绝育/失踪/喵星 0（存量猫无历史时间戳，符合「不迁移历史」）；月界单测覆盖 | ☐ |
 | F38 | 品种分布只显示有猫的品种，数量降序；未知不显示 | ☐ 线上 24 只猫都未填品种，当前为空；mock 数据下 7 个品种按数量降序正常（`v2-stats-mock4.jpg`） | ☐ |
 | F39 | 列表/详情星形收藏，收藏数正确；未登录跳登录 | ☑ 详情点赞右侧星形实心、数字 1（`v2-detail-favorite.jpg`） | ☐ |
-| F40 | 我的收藏入口；页顶总数；西土城/沙河切换；卡片/详情与首页一致 | ☑ 页顶「已收藏 1 只猫」、校区切换、卡片同首页（`v2-favorites-real.jpg`） | ☐ |
+| F40 | 我的收藏入口；页顶总数；西土城/沙河/纪念墙切换；卡片/详情与首页一致 | ☑ 页顶「已收藏 4 只猫」、三 tab、卡片同首页（`v2-fav-memorial-filters.jpg`）；纪念墙只显示喵星收藏（`v2-fav-memorial-fav.jpg`） | ☐ |
 | F41 | 详情取消→返回消失；未返回可点回；列表取消立即消失 | ☑ 收藏页列表取消后 cats/total 归 0（接口 + 页面状态验证） | ☐ |
 | F42 | `getAiSnapshot` 结构正确且无敏感字段；`aiAsk` 仍占位 | ☑ 24 只猫、stats 同看板；JSON 不含 location/fileId/uploader/openid | ☐ |
-| F43 | 新增文案 zh/en 完整，切换即时生效 | ☑ 看板 EN 文案 / tabBar Home/Data/Me（`v2-stats-en.jpg`）；434/434 keys | ☐ |
+| F43 | 新增文案 zh/en 完整，切换即时生效 | ☑ 看板 EN 文案 / tabBar Home/Data/Me（`v2-stats-en.jpg`）；434/434 keys（v2.1 后 436/436） | ☐ |
 | F44 | 回归 F1–F25 关键流程 | ☐ 单测 350 全过；登录/列表/详情/评论/审批关键路径待真机回归 | ☐ |
 | F45 | 空态/错误态/加载态：无猫、无收藏、无用户、网络失败可重试 | ☑ 收藏空态、看板加载失败/重试、用户搜索空态 | ☐ |
+| F46 | 首页筛选新增「失踪」「返回喵星」两组（已/未），可与搜索、校区 tab、其它筛选叠加；收藏页面板 6 组完全一致 | ☑ 首页面板 6 组、喵星筛选出灰卡、失踪筛选出「小弹」（`v2-filter6-panel2.jpg` / `v2-filter6-catstar-list.jpg` / `v2-filter6-missing-empty.jpg`）；收藏页面板同 6 组（`v2-fav-filter-panel.jpg`） | ☐ |
+| F47 | 收藏页新增「纪念墙」tab：只显示已收藏的喵星猫；灰卡/角标与首页一致；无数据显示「纪念墙上还没有猫咪」 | ☑ 收藏「年糕」后纪念墙显示灰卡 + 「返回喵星」角标（`v2-fav-memorial-fav.jpg`）；取消收藏后空态「纪念墙上还没有猫咪」 | ☐ |
+| F48 | 收藏页搜索、筛选、排序与首页完全一致；排序切「最新」后服务端按 `createdAt` 重排；切 tab/切语言后条件保留 | ☑ 搜索「西特」=1；+绝育=已仍=1（`v2-fav-search-filter.jpg`）；排序「最新」顺序 奶油→小八嘎→西特乐（`v2-fav-sort-newest.jpg`）；EN 面板 Missing/Cat Star（`v2-filter6-en-panel.jpg`） | ☐ |
 
 ## v2 自动化记录
 
@@ -664,6 +667,22 @@
 - JS 语法：全部 `node --check` 通过
 - 云函数部署：`execution_success`（75 files / 126.5 KB），`getStats` / `favorite` / `unfavorite` / `getCat.relations` / `listCatOptions` / `getAiSnapshot` / `ensureCollections` 已在真实环境调用通过
 - 测试数据：临时猫 `v2关系测试A/B` 已软删并硬删，`cat_relations` / `cat_favorites` 已清空；测试收藏已取消
+
+## v2.1 增补验收（2026-11-17 晚）
+
+owner 反馈：首页筛选增加「是否失踪 / 是否返回喵星」；收藏页增加纪念墙与搜索、筛选、排序（逻辑与首页完全一致）。
+
+| 编号 | 结果 | 证据 |
+|---|---|---|
+| F46 | 首页筛选 6 组：性别 / 品种 / 绝育 / 领养 / 失踪 / 返回喵星；「返回喵星=已」筛出灰卡与「返回喵星」角标；「失踪=已」筛出「小弹」（灰色标签）；收藏页筛选面板同 6 组 | `v2-filter6-panel2.jpg`、`v2-filter6-catstar.jpg`、`v2-filter6-catstar-list.jpg`、`v2-filter6-missing-empty.jpg`、`v2-fav-filter-panel.jpg` |
+| F47 | 收藏页出现「西土城 / 沙河 / 纪念墙」三 tab；收藏喵星猫「年糕」后，纪念墙只显示该猫（灰卡 + 角标）；取消收藏后回到「纪念墙上还没有猫咪」空态 | `v2-fav-memorial-filters.jpg`、`v2-fav-memorial-fav.jpg` |
+| F48 | 收藏页搜索「西特」=1 条；叠加「绝育=已」仍=1；排序赞最多 → 最新，顺序由「西特乐 / 奶油 / 小八嘎」变为「奶油 / 小八嘎 / 西特乐」；EN 文案 Missing / Cat Star / Memorial / My favourites | `v2-fav-search-filter.jpg`、`v2-fav-sort-newest.jpg`、`v2-fav-en.jpg`、`v2-filter6-en-panel.jpg` |
+
+**实现**：`listFavorites` 新增 `sort`（likes 默认 / newest，与 `listCats` 同口径）；收藏页复用 `utils/filter.js`（新增 missing/catStar 两组）、`utils/filter-panel.js`（面板装配）、`utils/cat-list.js`（tab→搜索→筛选）与 `styles/list-toolbar.wxss`（工具条/面板样式），确保两页逻辑与视觉一致。
+
+**自动化**：单测 **356/356**（新增 6 条：筛选 2、列表查询 3、收藏排序 1）；i18n **436/436**；品种一致性 OK；全部 JS `node --check` 通过。云函数已重新部署（77 files / 133.0 KB，`execution_success`）。模拟器 console 无 error/warn。
+
+**测试数据**：为验证纪念墙临时收藏「年糕」，验后已取消；收藏总数回到 4，`cat_favorites` 无新增残留。
 
 ## 独立审查与修复（2026-11-17 晚，v2 合入后）
 
@@ -681,7 +700,7 @@
 | M3(client) | 审核详情看不到品种/失踪/关系 | 审核页新增 breed/isMissing/关系摘要 |
 | L1–L7 | 看板领养并入绝育卡、收藏页无错误重试、英文单复数、筛选 safe-area、死 import、非法 breed 回填等 | 已修（错误文案切语言刷新留作已知限制） |
 
-**测试**：350/350；i18n 434/434；品种一致性 OK；全部 JS 语法 OK。云函数已重新部署并真实调用验证。
+**测试**：350/350；i18n 434/434；品种一致性 OK；全部 JS 语法 OK。云函数已重新部署并真实调用验证。（v2.1 增补后：356/356、i18n 436/436，见上节。）
 
 ## 待 owner 处理/确认
 
