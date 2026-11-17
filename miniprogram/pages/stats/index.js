@@ -1,7 +1,7 @@
 const { t } = require('../../utils/i18n');
 const { callApi } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
-const { updateTabBar } = require('../../utils/tabbar');
+const { updateTabBar, syncTabBarVisibility } = require('../../utils/tabbar');
 const breedUtil = require('../../utils/breeds');
 
 const SCOPES = ['all', 'xitucheng', 'shahe'];
@@ -159,6 +159,8 @@ Page({
 
   // tab 页：从别的 tab 切回来时刷新文案与数据
   onShow() {
+    // tab 页始终显示底部 tabBar（防止从「我的」未登录态收起后残留）
+    syncTabBarVisibility(true);
     if (this.loadedOnce) {
       this.refreshLang();
       this.load();

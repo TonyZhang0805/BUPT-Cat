@@ -1,6 +1,6 @@
 const { t } = require('../../utils/i18n');
 const { callApi, getToken, setToken } = require('../../utils/api');
-const { updateTabBar } = require('../../utils/tabbar');
+const { updateTabBar, syncTabBarVisibility } = require('../../utils/tabbar');
 const { keyForError } = require('../../utils/errors');
 const { resolveCoverFileId, resolveTempUrls, cardLabels, decorateCards } = require('../../utils/cats');
 const { buildFilterGroups } = require('../../utils/filter-panel');
@@ -54,6 +54,8 @@ Page({
   },
 
   onShow() {
+    // tab 页始终显示底部 tabBar：从「我的」未登录态（tabBar 被收起）登录后 reLaunch 回来要恢复
+    syncTabBarVisibility(true);
     if (this.loadedOnce) {
       this.refreshLang();
       this.loadCats();
