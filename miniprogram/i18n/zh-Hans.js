@@ -133,6 +133,13 @@ module.exports = {
 
   'audit.pendingPhotos': '待审照片',
   'audit.reviewHint': '点条目查看完整内容',
+  'audit.searchPlaceholder': '搜索猫名 / 提交人',
+  'audit.filterType': '审核类型',
+  'audit.filterUser': '提交用户',
+  'audit.allUsers': '全部用户',
+  'audit.typeAll': '全部类型',
+  'audit.emptySearch': '没有符合条件的审核',
+  'audit.total': '共 {n} 条待审',
   'audit.photoUploader': '上传者',
   'audit.title': '审核',
   'audit.empty': '没有待审核的提交',
@@ -221,6 +228,11 @@ module.exports = {
   'submit.photoChange': '更换照片',
   'submit.photoRemove': '移除',
   'submit.photoMonthHint': '不选默认本月',
+  'submit.editMySubmissionTitle': '编辑提交',
+  'submit.resubmit': '重新提交审核',
+  'submit.myHint': '修改后会覆盖同一条审核，管理员看到的是更新后的内容',
+  'submit.photoReplace': '更换照片',
+  'submit.keepPhoto': '保留这张照片',
   'submit.photoFailed': '照片上传失败，请重试',
 
   // 审核详情
@@ -261,6 +273,26 @@ module.exports = {
 
   'my.rejectReason': '驳回原因',
   'my.pendingEditHint': '有编辑待管理员审核',
+  'my.searchPlaceholder': '搜索猫名 / 提交人',
+  'my.filterType': '提交类型',
+  'my.filterStatus': '审核状态',
+  'my.statusAll': '全部状态',
+  'my.typeAll': '全部类型',
+  'my.type.new': '添加新猫',
+  'my.type.photo': '添加照片',
+  'my.type.edit': '待审编辑',
+  'my.emptySearch': '没有符合条件的提交',
+  'my.submitTime': '提交时间',
+  'my.viewDetail': '查看提交内容',
+  'my.editSubmission': '编辑并重新提交',
+  'my.resubmitSuccess': '已重新提交审核',
+  'my.submissionDetail': '提交详情',
+  'my.replacePhoto': '更换照片',
+  'my.photoMonth': '拍摄时间',
+  'my.currentPhoto': '当前照片',
+  'my.noPhoto': '没有照片',
+  'my.currentStatus': '当前状态',
+  'my.editHint': '修改后会覆盖同一条审核，管理员看到的是更新后的内容',
 
   // 用户管理
   'users.title': '用户管理',
@@ -305,6 +337,8 @@ module.exports = {
   'photoUpload.selected': '已选 {n}/{max} 张',
   'photoUpload.hint': '最多 9 张，一次上传的照片共用同一拍摄时间',
   'photoUpload.empty': '还没有选择照片',
+  'photoUpload.replace': '保存修改',
+  'photoUpload.replaceTitle': '更换待审照片',
 
   // 照片墙（按月分组）
   'gallery.title': '照片墙',
@@ -376,6 +410,7 @@ module.exports = {
   'err.init.forbidden': '初始化已关闭',
   'err.validation': '请求有误',
   'err.cat.notFound': '猫咪不存在',
+  'err.cat.notPendingEdit': '该提交当前不可编辑',
   'err.comment.notFound': '评论不存在',
   'err.user.notFound': '用户不存在',
   'err.photo.tooLarge': '图片过大（压缩后仍超过 5MB），请换一张或裁剪后再传',
@@ -498,9 +533,6 @@ module.exports = {
   'users.roleFilter': '角色',
   'users.roleAll': '全部',
   'users.searchEmpty': '没有找到匹配的用户',
-  'users.initCollections': '初始化新集合',
-  'users.initCollectionsHint': '部署新版本后点一次，创建收藏（cat_favorites）和猫际关系（cat_relations）集合；已存在不会重复创建。',
-  'users.initCollectionsDone': '已初始化（新建 {n} 个集合）',
 
   // 表单：品种 / 失踪 / 关系
   'form.breed': '品种',

@@ -700,6 +700,23 @@ owner 反馈：详情页照片太多导致下方内容难找；需要照片 3 �
 
 **测试数据**：临时把「西特乐」1 张照片改为 2025-03 验证分组/筛选后已恢复 2026-11；临时待审照片（2025年3月）已在审核页驳回删除；临时上传照片已删除；线上照片恢复 11 张、全部 2026-11。
 
+## v2.3 增补验收（2026-11-17 晚）
+
+owner 反馈：我的提交里待审核内容点不进去、不能改；审核中心三类分组不直观；初始化集合按钮不应出现在用户界面；另外详情页折叠照片需要显示拍摄年月。
+
+| 编号 | 结果 | 证据 |
+|---|---|---|
+| F52 | 我的提交列表混排「添加新猫 / 添加照片 / 待审编辑」三种类型与「待审核 / 已通过 / 已驳回」状态；顶部搜索（猫名/提交人）+ 类型/状态筛选；筛选空态正确 | `v2-4-my-list.jpg`、`v2-4-my-pending.jpg` |
+| F53 | 待审新猫可进「提交详情」查看全部内容；「编辑并重新提交」回填全部字段/关系/照片，改名+改简介后保存 → 同一条记录变为 pending、管理员审核中心仍只有同一条；待审照片可「更换照片」，同 photoId 原位替换文件与拍摄月份 | `v2-4-my-detail.jpg`、`v2-4-my-edit2.jpg`、`v2-4-my-detail-updated.jpg`、`v2-4-my-photo-replaced2.jpg` |
+| F54 | 审核中心改为一条条平铺，开头类型徽标（添加新猫/添加照片/待审编辑）；搜索猫名/提交人；可按审核类型、提交用户筛选；新猫/编辑行可直接通过/驳回；用户管理不再显示「初始化新集合」 | `v2-4-audit-flat.jpg`、`v2-4-audit-flat2.jpg`、`v2-4-audit-filter-empty.jpg`、`v2-4-users-no-init.jpg` |
+| 附带 | 详情页照片右上角悬浮拍摄年月（折叠的 3 行也能看到） | `v2-4-detail-photo-month.jpg` |
+
+**实现**：`listMySubmissions` / `listPending` 增加扁平 `items`（类型/提交者/缩略图/拍摄月）；新增 `getMySubmission`、`updateMySubmission`（同一条待审新猫重提）、`replaceMyPendingPhoto`（同 photoId 替换）；`utils/submission-filter.js` 统一搜索/筛选；新增 `pages/my-submission`；`pages/submit` 支持 `from=my` 全量编辑；`pages/photo-upload` 支持 `replacePhotoId`；`pages/audit` 扁平列表 + 类型/用户筛选。
+
+**自动化**：单测 **387/387**（v2.3 新增 9 条）；i18n **487/487**；品种一致性 OK；全部 JS `node --check` 通过。云函数已部署（84 files / 145.9 KB，`execution_success`）。`ensureCollections` 已执行：`created: []`，`cat_favorites` / `cat_relations` 均已存在。
+
+**测试数据**：临时待审猫「测试待审猫改」已硬删除；西特乐临时待审照片（2025-04）已从 photos 移除；线上照片恢复原有 20 张；console 无 error/warn。
+
 ## 独立审查与修复（2026-11-17 晚，v2 合入后）
 
 两个只读 reviewer（后端/小程序端）审查 v2 diff，发现并已修复：

@@ -1,0 +1,260 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert');
+const { createFakeDb } = require('./fake-db');
+const {
+  listMySubmissions,
+  getMySubmission,
+  updateMySubmission,
+  replaceMyPendingPhoto,
+  listPending,
+} = require('../handlers/cats-admin');
+
+const FILE_OLD = 'cloud://env-1.bucket/cats/old.jpg';
+const FILE_NEW = 'cloud://env-1.bucket/cats/new.jpg';
+const cloud = { getWXContext: () => ({ ENV: 'env-1' }) };
+const user = { _id: 'u1', role: 'user', nickname: '用户一', nicknameSet: true };
+const owner = { _id: 'o1', role: 'owner', nickname: '管理员', nicknameSet: true };
+
+function cat(id, extra) {
+  return {
+    _id: id,
+    name: id,
+    campus: 'xitucheng',
+    status: 'pending',
+    deleted: false,
+    submittedBy: 'u1',
+    createdAt: 100,
+    updatedAt: 100,
+    photos: [],
+    coverPhotoId: null,
+    likeTotal: 0,
+    favoriteTotal: 0,
+    isNeutered: false,
+    isAdopted: false,
+    isInCatStar: false,
+    isMissing: false,
+    sex: 'female',
+    breed: null,
+    intro: '',
+    personalityTags: [],
+    location: '',
+    ...extra,
+  };
+}
+
+function pendingPhoto(extra) {
+  return Object.assign(
+    {
+      photoId: 'p1',
+      fileId: FILE_OLD,
+      uploaderId: 'u1',
+      uploaderNickname: '用户一',
+      status: 'pending',
+      takenMonth: '2026-11',
+      createdAt: 120,
+    },
+    extra || {}
+  );
+}
+
+test('listMySubmissions：items 覆盖新猫 / 待审编辑 / 待审照片，cats 保持兼容', async () => {
+  const db = createFakeDb({
+    users: [
+      { _id: 'u1', nickname: '用户一', username: 'u1' },
+      { _id: 'u2', nickname: '用户二', username: 'u2' },
+    ],
+    cats: [
+      cat('c-pending', { name: '待审猫', createdAt: 300 }),
+      cat('c-approved', { name: '已通过猫', status: 'approved', createdAt: 200 }),
+      cat('c-edit', {
+        name: '待审编辑猫',
+        status: 'approved',
+        createdAt: 100,
+        pendingEdit: { fields: { name: '新名字' }, editBy: 'u1', editAt: 400 },
+      }),
+      cat('c-other', {
+        name: '别人的猫',
+        status: 'approved',
+        submittedBy: 'u2',
+        createdAt: 50,
+        photos: [pendingPhoto({ photoId: 'p-other', fileId: FILE_NEW, uploaderId: 'u1' })],
+      }),
+      cat('c-rejected', { name: '被驳回猫', status: 'rejected', rejectReason: '信息不全', createdAt: 10 }),
+    ],
+  });
+
+  const out = await listMySubmissions({ db, user });
+  assert.equal(out.cats.length, 4, 'cats 兼容返回本人 4 只猫');
+  const types = out.items.map((item) => [item.type, item.catName, item.status]);
+  assert.deepEqual(types, [
+    ['edit', '待审编辑猫', 'pending'],
+    ['new', '待审猫', 'pending'],
+    ['new', '已通过猫', 'approved'],
+    ['photo', '别人的猫', 'pending'],
+    ['new', '被驳回猫', 'rejected'],
+  ]);
+  const photoItem = out.items.find((item) => item.type === 'photo');
+  assert.equal(photoItem.photoId, 'p-other');
+  assert.equal(photoItem.uploaderId, undefined);
+  assert.equal(photoItem.takenMonth, '2026-11');
+  assert.equal(out.items.find((item) => item.catName === '被驳回猫').rejectReason, '信息不全');
+});
+
+test('getMySubmission：本人待审新猫可读且 canEdit；他人/待审照片校验归属', async () => {
+  const db = createFakeDb({
+    cats: [
+      cat('c1', { name: '我的待审猫' }),
+      cat('c2', {
+        name: '已通过猫',
+        status: 'approved',
+        photos: [pendingPhoto({ photoId: 'p1' })],
+      }),
+    ],
+    cat_relations: [],
+  });
+
+  const mine = await getMySubmission({ db, user, payload: { catId: 'c1' } });
+  assert.equal(mine.type, 'new');
+  assert.equal(mine.status, 'pending');
+  assert.equal(mine.canEdit, true);
+  assert.equal(mine.cat.name, '我的待审猫');
+  assert.equal('location' in mine.cat, false);
+
+  const photo = await getMySubmission({ db, user, payload: { catId: 'c2', photoId: 'p1' } });
+  assert.equal(photo.type, 'photo');
+  assert.equal(photo.canEdit, true);
+
+  await assert.rejects(
+    () => getMySubmission({ db, user: { _id: 'u9', role: 'user' }, payload: { catId: 'c1' } }),
+    (e) => e.code === 'FORBIDDEN'
+  );
+});
+
+test('updateMySubmission：复用同一条待审记录；字段/照片变化，status 重新 pending', async () => {
+  const db = createFakeDb({
+    cats: [
+      cat('c1', {
+        name: '旧名',
+        status: 'rejected',
+        rejectReason: '信息不全',
+        photos: [pendingPhoto({ photoId: 'p1' })],
+        coverPhotoId: 'p1',
+      }),
+    ],
+  });
+
+  const out = await updateMySubmission({
+    db,
+    cloud,
+    user,
+    payload: {
+      catId: 'c1',
+      fields: { name: '新名', intro: '新简介', sex: 'male', isNeutered: true, isInCatStar: false, isMissing: false },
+      keepPhotoIds: [],
+      photoFileId: FILE_NEW,
+      photoSize: 1000,
+      photoTakenMonth: '2025-03',
+    },
+  });
+  assert.equal(out.submitted, true);
+
+  const saved = db.get('cats', 'c1');
+  assert.equal(saved.name, '新名');
+  assert.equal(saved.intro, '新简介');
+  assert.equal(saved.sex, 'male');
+  assert.equal(saved.status, 'pending');
+  assert.equal(saved.rejectReason, null);
+  assert.equal(saved.photos.length, 1);
+  assert.equal(saved.photos[0].fileId, FILE_NEW);
+  assert.equal(saved.photos[0].status, 'pending');
+  assert.equal(saved.photos[0].takenMonth, '2025-03');
+  assert.equal(saved.coverPhotoId, saved.photos[0].photoId);
+  assert.equal(db.all('cats').length, 1, '不能新建第二条审核');
+});
+
+test('updateMySubmission：保留已有照片；他人投稿/非待审状态拒绝', async () => {
+  const db = createFakeDb({
+    cats: [cat('c1', { photos: [pendingPhoto({ photoId: 'p1' })] })],
+  });
+  await updateMySubmission({
+    db,
+    cloud,
+    user,
+    payload: { catId: 'c1', fields: { name: '改名' }, keepPhotoIds: ['p1'] },
+  });
+  assert.equal(db.get('cats', 'c1').photos.length, 1);
+  assert.equal(db.get('cats', 'c1').photos[0].photoId, 'p1');
+
+  const other = createFakeDb({ cats: [cat('c2')] });
+  await assert.rejects(
+    () => updateMySubmission({ db: other, cloud, user: { _id: 'u9', role: 'user' }, payload: { catId: 'c2', fields: { name: 'x' } } }),
+    (e) => e.code === 'FORBIDDEN'
+  );
+
+  const approved = createFakeDb({ cats: [cat('c3', { status: 'approved' })] });
+  await assert.rejects(
+    () => updateMySubmission({ db: approved, cloud, user, payload: { catId: 'c3', fields: { name: 'x' } } }),
+    (e) => e.code === 'CONFLICT'
+  );
+});
+
+test('replaceMyPendingPhoto：同 photoId 替换文件与月份；非本人/非待审拒绝', async () => {
+  const db = createFakeDb({
+    cats: [cat('c1', { status: 'approved', photos: [pendingPhoto({ photoId: 'p1' })] })],
+  });
+  const out = await replaceMyPendingPhoto({
+    db,
+    cloud,
+    user,
+    payload: { catId: 'c1', photoId: 'p1', fileId: FILE_NEW, size: 1000, takenMonth: '2025-03' },
+  });
+  assert.equal(out.photo.photoId, 'p1');
+  assert.equal(out.photo.fileId, FILE_NEW);
+  assert.equal(out.photo.takenMonth, '2025-03');
+  assert.equal(out.photo.status, 'pending');
+
+  await assert.rejects(
+    () =>
+      replaceMyPendingPhoto({
+        db,
+        cloud,
+        user: { _id: 'u9', role: 'user' },
+        payload: { catId: 'c1', photoId: 'p1', fileId: FILE_NEW },
+      }),
+    (e) => e.code === 'FORBIDDEN'
+  );
+});
+
+test('listPending：新增扁平 items，带类型与提交者昵称，兼容旧三组数组', async () => {
+  const db = createFakeDb({
+    users: [{ _id: 'u1', nickname: '用户一', username: 'u1' }],
+    cats: [
+      cat('c1', { name: '待审新猫', status: 'pending' }),
+      cat('c2', {
+        name: '待审编辑猫',
+        status: 'approved',
+        pendingEdit: { fields: { name: '新名' }, editBy: 'u1', editAt: 300 },
+      }),
+      cat('c3', {
+        name: '有照片的猫',
+        status: 'approved',
+        photos: [pendingPhoto({ photoId: 'p9', uploaderNickname: null, uploaderId: 'u1', takenMonth: '2025-03' })],
+      }),
+    ],
+  });
+
+  const out = await listPending({ db, user: owner });
+  assert.equal(out.pendingNew.length, 1);
+  assert.equal(out.pendingEdits.length, 1);
+  assert.equal(out.pendingPhotos.length, 1);
+  assert.deepEqual(out.items.map((item) => item.type), ['edit', 'photo', 'new'], '按提交时间倒序');
+  const editItem = out.items.find((item) => item.type === 'edit');
+  assert.equal(editItem.submitterName, '用户一');
+  assert.equal(editItem.submittedAt, 300);
+  const photoItem = out.items.find((item) => item.type === 'photo');
+  assert.equal(photoItem.photoId, 'p9');
+  assert.equal(photoItem.takenMonth, '2025-03');
+  assert.equal(photoItem.submitterName, '用户一', '照片上传者昵称缺失时用用户表兜底');
+});

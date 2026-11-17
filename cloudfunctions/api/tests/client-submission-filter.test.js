@@ -1,0 +1,53 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert');
+const {
+  filterSubmissions,
+  isFiltering,
+  normalizeKeyword,
+} = require('../../../miniprogram/utils/submission-filter');
+
+const items = [
+  { type: 'new', status: 'pending', catId: 'c1', catName: '小茂', submitterId: 'u1', submitterName: '用户一' },
+  { type: 'photo', status: 'pending', catId: 'c2', catName: '三花', submitterId: 'u2', submitterName: '用户二' },
+  { type: 'edit', status: 'pending', catId: 'c1', catName: '小茂', submitterId: 'u1', submitterName: '用户一' },
+  { type: 'new', status: 'approved', catId: 'c3', catName: '萨拉赫', submitterId: 'u3', submitterName: '用户三' },
+  { type: 'new', status: 'rejected', catId: 'c4', catName: '团子', submitterId: 'u1', submitterName: '用户一' },
+];
+
+test('filterSubmissions：关键字匹配猫名/提交者，且忽略大小写', () => {
+  assert.deepEqual(
+    filterSubmissions(items, { keyword: '小茂' }).map((item) => item.catId),
+    ['c1', 'c1']
+  );
+  assert.deepEqual(
+    filterSubmissions(items, { keyword: '用户一' }).map((item) => item.type),
+    ['new', 'edit', 'new']
+  );
+  assert.equal(normalizeKeyword('  ABC '), 'abc');
+});
+
+test('filterSubmissions：类型/状态/用户维度叠加（维度内单选）', () => {
+  assert.deepEqual(
+    filterSubmissions(items, { type: 'photo' }).map((item) => item.catId),
+    ['c2']
+  );
+  assert.deepEqual(
+    filterSubmissions(items, { status: 'pending', submitterId: 'u1' }).map((item) => item.type),
+    ['new', 'edit']
+  );
+  assert.deepEqual(
+    filterSubmissions(items, { keyword: '小茂', type: 'edit', status: 'pending' }).map((item) => item.type),
+    ['edit']
+  );
+  assert.equal(filterSubmissions(items, {}).length, 5);
+});
+
+test('filterSubmissions：空结果与 isFiltering', () => {
+  assert.deepEqual(filterSubmissions(items, { keyword: '不存在' }), []);
+  assert.equal(isFiltering({}), false);
+  assert.equal(isFiltering({ type: 'all', status: 'all' }), false);
+  assert.equal(isFiltering({ type: 'new' }), true);
+  assert.equal(isFiltering({ keyword: 'x' }), true);
+});

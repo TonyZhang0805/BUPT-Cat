@@ -3,81 +3,72 @@
 
   <view class="hint-top">{{txt.reviewHint}}</view>
 
-  <view class="group">
-    <view class="group-title">
-      <text>{{txt.pendingNew}}</text>
-      <text class="count" wx:if="{{counts.newCats}}">{{counts.newCats}}</text>
+  <view class="toolbar">
+    <input
+      id="audit-search"
+      class="search"
+      value="{{keyword}}"
+      bindinput="onSearch"
+      placeholder="{{txt.search}}"
+      confirm-type="search"
+    />
+
+    <view class="filter-label">{{txt.filterType}}</view>
+    <view class="chips">
+      <view
+        wx:for="{{typeTabs}}"
+        wx:key="key"
+        wx:for-item="tab"
+        class="chip {{tab.active ? 'chip-active' : ''}}"
+        data-type="{{tab.key}}"
+        bindtap="onTypeTap"
+      >{{tab.label}}</view>
     </view>
-    <view class="empty" wx:if="{{!pendingNew.length}}">{{txt.none}}</view>
-    <view
-      class="item"
-      wx:for="{{pendingNew}}"
-      wx:key="_id"
-      data-type="new"
-      data-id="{{item._id}}"
-      bindtap="onRowTap"
-    >
-      <image class="item-thumb" wx:if="{{item.thumbUrl}}" src="{{item.thumbUrl}}" mode="aspectFill" />
-      <view class="item-main">
-        <text class="item-name">{{item.name}}</text>
-        <text class="item-meta">{{item.campusLabel}}</text>
+
+    <view class="filter-label">{{txt.filterUser}}</view>
+    <scroll-view class="user-scroll" scroll-x enable-flex>
+      <view class="chips user-chips">
+        <view
+          wx:for="{{userTabs}}"
+          wx:key="key"
+          wx:for-item="tab"
+          class="chip {{tab.active ? 'chip-active' : ''}}"
+          data-user="{{tab.key}}"
+          bindtap="onUserTap"
+        >{{tab.label}}</view>
       </view>
-      <view class="item-actions">
-        <view class="btn-sm btn-approve" data-id="{{item._id}}" catchtap="onApprove">{{txt.approve}}</view>
-        <view class="btn-sm btn-reject" data-id="{{item._id}}" catchtap="onReject">{{txt.reject}}</view>
-      </view>
-    </view>
+    </scroll-view>
   </view>
 
-  <view class="group">
-    <view class="group-title">
-      <text>{{txt.pendingEdits}}</text>
-      <text class="count" wx:if="{{counts.edits}}">{{counts.edits}}</text>
-    </view>
-    <view class="empty" wx:if="{{!pendingEdits.length}}">{{txt.none}}</view>
-    <view
-      class="item"
-      wx:for="{{pendingEdits}}"
-      wx:key="_id"
-      data-type="edit"
-      data-id="{{item._id}}"
-      bindtap="onRowTap"
-    >
-      <image class="item-thumb" wx:if="{{item.thumbUrl}}" src="{{item.thumbUrl}}" mode="aspectFill" />
-      <view class="item-main">
-        <text class="item-name">{{item.name}}</text>
-        <text class="item-meta">{{item.campusLabel}}</text>
-      </view>
-      <view class="item-actions">
-        <view class="btn-sm btn-approve" data-id="{{item._id}}" catchtap="onApprove">{{txt.approve}}</view>
-        <view class="btn-sm btn-reject" data-id="{{item._id}}" catchtap="onReject">{{txt.reject}}</view>
-      </view>
-    </view>
-  </view>
+  <view class="total" wx:if="{{totalLabel}}">{{totalLabel}}</view>
 
-  <view class="group">
-    <view class="group-title">
-      <text>{{txt.pendingPhotos}}</text>
-      <text class="count" wx:if="{{counts.photos}}">{{counts.photos}}</text>
-    </view>
-    <view class="empty" wx:if="{{!pendingPhotos.length}}">{{txt.none}}</view>
-    <view
-      class="item"
-      wx:for="{{pendingPhotos}}"
-      wx:key="photoId"
-      data-type="photo"
-      data-id="{{item.catId}}"
-      data-photo="{{item.photoId}}"
-      bindtap="onRowTap"
-    >
-      <image class="item-thumb" wx:if="{{item.url}}" src="{{item.url}}" mode="aspectFill" />
-      <view class="item-main">
-        <text class="item-name">{{item.catName}}</text>
+  <view class="empty" wx:if="{{!items.length}}">{{emptyText}}</view>
+
+  <view
+    wx:for="{{items}}"
+    wx:key="key"
+    class="item"
+    data-type="{{item.type}}"
+    data-id="{{item.catId}}"
+    data-photo="{{item.photoId}}"
+    bindtap="onRowTap"
+  >
+    <text class="type-badge type-{{item.type}}">{{item.typeLabel}}</text>
+    <image class="item-thumb" wx:if="{{item.thumbUrl}}" src="{{item.thumbUrl}}" mode="aspectFill" />
+    <view class="item-main">
+      <text class="item-name">{{item.catName}}</text>
+      <view class="item-meta-row">
         <text class="item-meta">{{item.campusLabel}}</text>
-        <text class="item-meta" wx:if="{{item.uploader}}">· {{txt.photoUploader}} {{item.uploader}}</text>
+        <text class="item-meta" wx:if="{{item.submitterLabel}}">· {{txt.filterUser}} {{item.submitterLabel}}</text>
         <text class="item-meta" wx:if="{{item.monthLabel}}">· {{item.monthLabel}}</text>
       </view>
+    </view>
+    <view class="item-actions" wx:if="{{item.type === 'photo'}}">
       <text class="arrow">›</text>
+    </view>
+    <view class="item-actions" wx:else>
+      <view class="btn-sm btn-approve" data-id="{{item.catId}}" catchtap="onApprove">{{txt.approve}}</view>
+      <view class="btn-sm btn-reject" data-id="{{item.catId}}" catchtap="onReject">{{txt.reject}}</view>
     </view>
   </view>
 </view>

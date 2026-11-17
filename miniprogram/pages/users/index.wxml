@@ -52,13 +52,5 @@
       <text>{{txt.ai}}</text>
       <text class="switch {{config.aiEnabled ? 'on' : ''}}">{{config.aiEnabled ? '✓' : ''}}</text>
     </view>
-    <!-- v2 部署：owner 一次性初始化 cat_favorites / cat_relations（幂等，PRD §7） -->
-    <block wx:if="{{isOwner}}">
-      <view class="switch-row" id="btn-init-collections" bindtap="onInitCollections">
-        <text>{{txt.initCollections}}</text>
-        <text class="arrow">›</text>
-      </view>
-      <view class="hint">{{txt.initCollectionsHint}}</view>
-    </block>
   </view>
 </view>
