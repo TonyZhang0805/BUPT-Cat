@@ -74,6 +74,7 @@ function buildText(isAdmin) {
     edit: t('form.relationEdit'),
     relationCampusAll: t('form.relationCampusAll'),
     loading: t('common.loading'),
+    retry: t('common.retry'),
     confirm: t('common.confirm'),
     cancel: t('common.cancel'),
     delete: t('common.delete'),
@@ -128,6 +129,11 @@ Page({
     replacePhotoId: '',
     // 我的提交编辑：单张照片槽位的显隐（删光原照片后重新出现添加入口）
     photoSlot: { showExisting: false, canAdd: true, showPreview: false, showMonth: true },
+    // 我的提交编辑：加载状态/错误/服务端 canEdit。加载完成前禁止选图与提交，
+    // 否则用户先选的图会被加载结果覆盖成「原图 + 新图」的非法组合（owner 2026-11-18 修复）
+    mySubmissionLoading: false,
+    mySubmissionLoadError: '',
+    canEditSubmission: true,
     // 提交照片的拍摄月份：默认本月（PRD v2.2）
     photoTakenMonth: '',
     photoTakenMonthLabel: '',
@@ -178,8 +184,12 @@ Page({
     });
     this.refreshLang();
     if (this.editId) {
-      if (this.fromMy) this.loadMySubmissionForEdit();
-      else this.loadForEdit();
+      if (this.fromMy) {
+        this.setData({ mySubmissionLoading: true });
+        this.loadMySubmissionForEdit();
+      } else {
+        this.loadForEdit();
+      }
     }
   },
 
@@ -319,6 +329,9 @@ Page({
         relations,
         existingPhotos,
         replacePhotoId: '',
+        mySubmissionLoading: false,
+        mySubmissionLoadError: '',
+        canEditSubmission: !!(res && res.canEdit),
         photoTakenMonth: month,
         photoTakenMonthLabel: photoMonth.monthLabel(month),
         tagOptions: tagOptions(cat.personalityTags || []),
@@ -330,8 +343,17 @@ Page({
       const nav = this.selectComponent('#nav');
       if (nav && nav.refreshLang) nav.refreshLang();
     } catch (e) {
-      wx.showToast({ title: t(keyForError(e)), icon: 'none' });
+      const msg = t(keyForError(e));
+      this.setData({ mySubmissionLoading: false, mySubmissionLoadError: msg });
+      wx.showToast({ title: msg, icon: 'none' });
     }
+  },
+
+  // 加载失败后的重试入口（下拉刷新也可重试）
+  retryLoadMySubmission() {
+    if (this.data.mySubmissionLoading) return;
+    this.setData({ mySubmissionLoading: true, mySubmissionLoadError: '' });
+    this.loadMySubmissionForEdit();
   },
 
   // 照片槽位显隐：有原图显示原图/更换，删光后重新出现添加入口（owner 2026-11-17）
@@ -367,6 +389,14 @@ Page({
     });
     if (this.data.isMySubmission) {
       this.setData({ titleKey: 'submit.editMySubmissionTitle', 'txt.hint': t('submit.myHint') });
+      // 原照片的月份文案是加载时按当时语言算的，切语言后要跟着重算（owner 2026-11-18）
+      const existingPhotos = (this.data.existingPhotos || []).map((photo) => ({
+        ...photo,
+        monthLabel: photoMonth.isValidMonth(photo.takenMonth)
+          ? photoMonth.monthLabel(photo.takenMonth)
+          : '',
+      }));
+      this.setData({ existingPhotos });
     }
     this.decorateRelations(this.data.relations);
     this.refreshRelationTypeOptions();
@@ -440,7 +470,7 @@ Page({
 
   // 选填照片：选完立刻后台压缩+上传（提交时通常已传好，明显减少等待）
   onChooseSubmitPhoto() {
-    if (this.data.busy) return;
+    if (this.data.busy || this.data.mySubmissionLoading) return;
     wx.chooseMedia({
       count: 1,
       mediaType: ['image'],
@@ -455,16 +485,55 @@ Page({
     });
   },
 
+  // 移除照片：换图预览中点「移除」= 新图和它替换的原图一起删（owner 2026-11-18 修复）。
+  // 之前只清掉新图预览，被替换的原图又露出来，看起来像「移除没生效」。
   onRemovePhoto() {
-    this.invalidatePhotoUpload();
-    this.setData({ photoTempFile: null, photoPreview: '', replacePhotoId: '' });
-    this.setPhotoUploadStatus('');
+    if (this.data.busy || this.data.mySubmissionLoading) return;
+    this.applyPhotoRemoval(photoEdit.photoRemovePatch(this.photoRemoveInput()));
+  },
+
+  onRemoveExistingPhoto(e) {
+    if (this.data.busy || this.data.mySubmissionLoading) return;
+    const photoId = e.currentTarget.dataset.id;
+    if (!photoId) return;
+    this.applyPhotoRemoval(
+      photoEdit.photoRemovePatch({ ...this.photoRemoveInput(), removePhotoId: photoId })
+    );
+  },
+
+  // 照片删除入口共用的当前槽位数据（原图 / 新图预览 / 正在替换的 photoId）
+  photoRemoveInput() {
+    return {
+      existingPhotos: this.data.existingPhotos,
+      photoPreview: this.data.photoPreview,
+      photoTempFile: this.data.photoTempFile,
+      replacePhotoId: this.data.replacePhotoId,
+    };
+  },
+
+  applyPhotoRemoval(patch) {
+    const next = {
+      existingPhotos: patch.existingPhotos,
+      photoPreview: patch.photoPreview,
+      photoTempFile: patch.photoTempFile,
+      replacePhotoId: patch.replacePhotoId,
+    };
+    // 删掉的原照片如果带着拍摄月份，槽位清空后要回到本月：
+    // 否则下一张新图会默默继承旧照片的月份（owner 2026-11-18 顺带修复）。
+    if (patch.droppedExisting && patch.slotEmpty) {
+      const month = photoMonth.currentMonth();
+      next.photoTakenMonth = month;
+      next.photoTakenMonthLabel = photoMonth.monthLabel(month);
+    }
+    if (patch.droppedPreview) this.invalidatePhotoUpload();
+    this.setData(next);
+    if (patch.droppedPreview) this.setPhotoUploadStatus('');
     this.refreshPhotoSlot();
   },
 
   // 我的提交编辑：点已有照片 → 选择新图替换（保持同一 photoId / 同一条审核）
   onReplaceExistingPhoto(e) {
-    if (this.data.busy) return;
+    if (this.data.busy || this.data.mySubmissionLoading) return;
     const photoId = e.currentTarget.dataset.id;
     if (!photoId) return;
     wx.chooseMedia({
@@ -483,22 +552,6 @@ Page({
         this.startPhotoUpload(file);
       },
     });
-  },
-
-  onRemoveExistingPhoto(e) {
-    if (this.data.busy) return;
-    const photoId = e.currentTarget.dataset.id;
-    const existingPhotos = (this.data.existingPhotos || []).filter((photo) => photo.photoId !== photoId);
-    const patch = { existingPhotos };
-    if (this.data.replacePhotoId === photoId) {
-      this.invalidatePhotoUpload();
-      patch.replacePhotoId = '';
-      patch.photoPreview = '';
-      patch.photoTempFile = null;
-      this.setPhotoUploadStatus('');
-    }
-    this.setData(patch);
-    this.refreshPhotoSlot();
   },
 
   // 关系快照：我的提交重新提交时，只有关系真的改了才带 relations（省一次服务端关系读写）
@@ -546,7 +599,7 @@ Page({
     const task = (async () => {
       const prepared = await preparePhoto(file, submitPhotoOptions());
       if (token !== this.photoUploadToken) return null;
-      this.setData({ photoUploadStatus: 'uploading' });
+      this.setPhotoUploadStatus('uploading');
       const up = await uploadCloudFile(prepared.tempFilePath, `cats/pending/${Date.now()}.jpg`);
       if (token !== this.photoUploadToken) {
         wx.cloud.deleteFile({ fileList: [up.fileID] }).catch(() => {});
@@ -585,7 +638,9 @@ Page({
 
   // 页面退出时清理还没被提交引用到的已上传照片（避免云存储孤儿文件）
   onUnload() {
-    this.invalidatePhotoUpload(false);
+    // 未提交且不在提交中的已上传文件要清掉（v2.2 §8）；提交中/已提交时不能删，
+    // 否则可能删掉服务端正在引用的文件（owner 2026-11-18 修复）
+    this.invalidatePhotoUpload(!this.photoSubmitted && !this.data.busy);
   },
 
   // 提交阶段提示：压缩/上传/提交分开显示，用户知道卡在哪一步
@@ -819,6 +874,20 @@ Page({
       return;
     }
     if (this.data.busy) return;
+    if (this.data.isMySubmission) {
+      if (this.data.mySubmissionLoading) {
+        wx.showToast({ title: t('common.loading'), icon: 'none' });
+        return;
+      }
+      if (this.data.mySubmissionLoadError) {
+        wx.showToast({ title: this.data.mySubmissionLoadError, icon: 'none' });
+        return;
+      }
+      if (!this.data.canEditSubmission) {
+        wx.showToast({ title: t('err.cat.notPendingEdit'), icon: 'none' });
+        return;
+      }
+    }
     const form = this.data.form;
     // 出生年月选填：年或月任意一个为「不确定」→ 都按 null 提交（避免半截数据）
     let birthYear = YEARS[form.birthYearIndex];
@@ -950,7 +1019,10 @@ Page({
   // 下拉刷新：编辑模式下重新拉一次档案（新建模式无数据可刷，直接收起）
   async onPullDownRefresh() {
     try {
-      if (this.editId) await this.loadForEdit();
+      // 我的提交编辑走 getMySubmission；getCat 对普通用户只返回已通过档案，
+      // 这里若用 loadForEdit 会误报 err.cat.notFound 且刷新无效（owner 2026-11-18 修复）
+      if (this.data.isMySubmission) await this.loadMySubmissionForEdit();
+      else if (this.editId) await this.loadForEdit();
     } finally {
       wx.stopPullDownRefresh();
     }

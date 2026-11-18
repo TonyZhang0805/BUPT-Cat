@@ -993,6 +993,48 @@ owner 确认：标签扩到 12 个（含新增「怕人」），每只猫最多�
 
 **测试数据**：只对「小白」做了一次点赞 + 两次取消，结束后 `myLikeCount=0`、`likeTotal=0`，与操作前一致；未改照片/用户数据，未跑 `reset`/`seed`。体验版未上传。
 
+## v2.13.2「我的提交」照片移除修复验收（2026-11-18）
+
+**问题**（owner 真机截图）：普通用户编辑待审/被驳回的新猫提交时，点原照片换成新图后点「移除」，被替换的原照片又显示出来；需求是移除后槽位清空、回到「+ 选择照片」的初始上传入口。根因：`onRemovePhoto` 只清了 `photoPreview`，没有删除 `replacePhotoId` 指向的原照片。
+
+**修复**：`utils/photo-edit.js` 新增纯函数 `photoRemovePatch`，预览区「移除」与原图右上角 × 两个入口共用；换图预览中点「移除」= 丢弃新图 + 删除被替换的原照片，槽位清空并重置拍摄月份。
+
+**同轮自审修复（同一页面/流程）**：
+
+| 编号 | 问题 | 修复 |
+|---|---|---|
+| R1 | 加载完成前可先选图；加载结果清空 `replacePhotoId`，提交必报 `err.photo.replaceOnly`，补救时「移除」还会删原图 | 加载中/失败隐藏表单，只显示加载/重试；照片入口与提交按钮加门禁 |
+| R2 | 加载失败后表单仍可提交：空 `keepPhotoIds`/空 `relations` 会清掉原照片与关系 | 失败态只显示错误 + 重试，提交拦截 |
+| R3 | 「我的提交」下拉刷新误调 `getCat`，普通用户必然 `err.cat.notFound` | 改走 `loadMySubmissionForEdit` |
+| R4 | `onUnload` 传 `false` 不清理未提交的已上传照片，云存储产生孤儿 | 未提交且不在提交中时清理；提交中/已提交不删 |
+| R5 | 上传阶段只改状态值不同步文案，界面一直显示「正在压缩照片…」 | 改用 `setPhotoUploadStatus('uploading')` |
+| R6 | `onRemovePhoto` 缺 busy 守卫，提交中仍可清槽位/删文件 | 补 `busy` 守卫 |
+| R7 | 删除原照片后，下一张新图继承旧照片的拍摄月份 | 槽位清空时重置为本月 |
+| R8 | 切语言后原照片的月份标签不刷新 | `refreshLang` 重算 `existingPhotos[].monthLabel` |
+| R9 | 服务端 `canEdit=false`（编辑期间管理员已通过）仍可提交 | 禁用提交按钮并提示 `err.cat.notPendingEdit` |
+| R10 | 换图提示未说明「移除」会删原图，容易误删 | 文案改为「保存后会用这张照片替换原照片；点「移除」会连原照片一起删除」 |
+
+| 编号 | 结果 | 证据 |
+|---|---|---|
+| F72-1 | 复现序列：待审提交有原图 p1（2025-03）→ 点原图换图（preview+replacePhotoId=p1）→ 点「移除」→ 槽位 `showExisting=false / showPreview=false / canAdd=true / showMonth=true`，`existingPhotos=[]`、`photoPreview=''`、`replacePhotoId=''`、月份重置 2026-11；不再出现旧照片 | 模拟器实测 page data；`v2-13-photo-replace-preview.jpg`、`v2-13-photo-remove-empty.jpg` |
+| F72-2 | 原图右上角 × 删除：删光后同样回到「+ 选择照片」，不会误删未提交的新图；历史 2 张照片删 1 张时保留另 1 张、不出现添加入口 | 页面 handler 测试 + 模拟器实测 |
+| F72-3 | 页面 handler 回归：换图移除、× 删除、加载中禁止选图、加载失败/加载中/不可编辑时提交拦截、`onUnload` 按 busy/submitted 清理、上传文案、切语言月份、`retryLoadMySubmission` | `cloudfunctions/api/tests/client-submit-photo-remove.test.js` 13 条 |
+| F72-4 | 纯函数状态转移：换图移除/无原图移除/× 删除/删正在替换的原图/不改入参 | `client-photo-edit.test.js` 新增 5 条 |
+| F72-5 | 加载失败态：进入 `?id=不存在&from=my` 显示「猫咪不存在」+「重试」，表单与提交按钮不渲染 | 模拟器实测，`v2-13-my-submit-load-error.jpg` |
+| F72-6 | 服务端契约无需改：`keepPhotoIds=[]`（无新图）→ `photos=[]、cover=null`、旧文件清理、`status=pending`；`keepPhotoIds=[]` + 新图 → 按新增落 1 张 | 只读审计用 fake-db 探针复核 |
+
+**自动化**：云函数单测 **517/517**（v2.13.2 新增 18 条：页面 handler 13 + 纯函数 5）；i18n **543/543**；品种/标签一致；全部 JS `node --check` 通过。修复在模拟器用真实页面代码 + mock 选图/上传复测；未写真实云数据。
+
+**部署/体验版**：本次为纯客户端改动，云函数不需要重新部署；已上传的体验版 1.0.6 不含此修复，需 owner 明确同意后重新上传并「选为体验版」。
+
+**本轮审计发现但未修（服务端/后续排期）**：
+
+1. **高**：删除云存储文件前未校验文件归属/是否仍被其它照片引用；任意登录用户可把公开接口拿到的他人 `fileId` 登记进自己的待审提交，再撤回/替换触发删除，造成他人照片不可逆丢失。建议上传路径带用户命名空间 + 删除前引用检查（需单独设计，避免破坏旧客户端）。
+2. **中**：`updateMySubmission` 把 `keepPhotoIds` 当权威白名单，无 `photosVersion` 并发校验；多端/陈旧请求可能静默删掉另一端刚换的照片。
+3. **中**：历史 pending 提交若有 2 张照片，服务端单槽位上限只拦「新增」不收敛存量；建议收敛到 1 张并补测试。
+4. **中**：`listMySubmissions` / `listPending` 仍扫前 100 只已通过猫，数据量上来后照片提交会从「我的提交」消失（demo 数据 17 只不触发）。
+5. **低**：`replaceMyPendingPhoto` 换图后不删旧云文件（该入口自 v2.7 起不可达）；整条撤回重试不幂等；`replaceMyPendingPhoto` 直接返回 DB 原始照片对象；`keepPhotoIds` 非数组时静默按「保留全部」处理。
+
 ## 独立审查与修复（2026-11-17 晚，v2 合入后）
 
 两个只读 reviewer（后端/小程序端）审查 v2 diff，发现并已修复：

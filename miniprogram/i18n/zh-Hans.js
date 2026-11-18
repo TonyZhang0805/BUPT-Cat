@@ -235,7 +235,7 @@ module.exports = {
   'submit.photoTitle': '猫咪照片（选填）',
   'submit.photoHintOne': '上传一张照片，方便管理员审核',
   'submit.photoEditHint': '点照片可更换（同一条审核），右上角 × 可删除；删掉后可重新选一张',
-  'submit.photoReplacing': '保存后将用这张照片替换原照片',
+  'submit.photoReplacing': '保存后会用这张照片替换原照片；点「移除」会连原照片一起删除',
   'submit.photoPick': '选择照片',
   'submit.photoChange': '更换照片',
   'submit.photoRemove': '移除',
