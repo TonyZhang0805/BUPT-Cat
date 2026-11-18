@@ -26,7 +26,11 @@
   </view>
 
   <view class="card">
-    <view class="empty" wx:if="{{!users.length}}">{{emptyText || txt.empty}}</view>
+    <view class="empty" wx:if="{{loadError}}">
+      {{loadError}}
+      <view class="retry" bindtap="load">{{txt.retry}}</view>
+    </view>
+    <view class="empty" wx:elif="{{!users.length}}">{{emptyText || txt.empty}}</view>
     <view class="user-row" wx:for="{{users}}" wx:key="_id" data-id="{{item._id}}" bindtap="onUserTap">
       <view class="user-main">
         <view class="name-row">

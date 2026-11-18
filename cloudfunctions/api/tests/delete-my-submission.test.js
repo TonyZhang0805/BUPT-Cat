@@ -198,9 +198,10 @@ test('deleteMySubmission：待审照片归属/状态校验', async () => {
     () => deleteMySubmission({ db, user, payload: { catId: 'c1', photoId: 'p2' } }),
     (e) => e.code === 'CONFLICT' && e.msgKey === 'err.photo.approvedCannotDelete'
   );
-  await assert.rejects(
-    () => deleteMySubmission({ db, user, payload: { catId: 'c1', photoId: 'nope' } }),
-    (e) => e.code === 'NOT_FOUND'
+  // 已不存在的 id：幂等成功（count 0），重试/多端删除不再报错（审计）
+  assert.deepEqual(
+    await deleteMySubmission({ db, user, payload: { catId: 'c1', photoId: 'nope' } }),
+    { deleted: true, type: 'photo', count: 0, photoIds: [] }
   );
 });
 

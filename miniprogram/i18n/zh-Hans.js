@@ -440,6 +440,7 @@ module.exports = {
   'detail.deleteConfirm': '删除这只猫的档案？（软删除，评论与点赞保留）',
   'detail.editCat': '编辑档案',
   'detail.deleteCat': '删除档案',
+  'detail.deleteSuccess': '已删除档案',
   'users.adminHint': '管理员可审批、删评论、禁言普通用户',
   'users.ownerHint': '仅创建者可见：任命/移交/配置开关',
   'users.configTitle': '功能开关',
@@ -462,6 +463,7 @@ module.exports = {
   'err.validation': '请求有误',
   'err.cat.notFound': '猫咪不存在',
   'err.cat.notPendingEdit': '该提交当前不可编辑',
+  'err.cat.notEditable': '该档案当前不可编辑',
   'err.cat.notDeletable': '这条提交当前不可删除',
   'err.comment.notFound': '评论不存在',
   'err.user.notFound': '用户不存在',
@@ -474,8 +476,11 @@ module.exports = {
   'err.photo.stale': '照片已被更新，请刷新后重试',
   'err.photo.invalidParams': '照片参数有误，请刷新后重试',
   'err.photo.alreadyReviewed': '照片已被审核，无法更换',
+  'err.photo.tooManySelection': '一次选择的照片过多，请分批操作',
+  'err.photo.tooMany': '这只猫的照片已达上限，无法继续上传',
   'err.photo.uploadTimeout': '照片上传超时，请检查网络后重试',
   'err.network': '网络异常，请重试',
+  'err.INTERNAL': '服务开小差了，请稍后重试',
 
   // ===== v2 新增（F26–F41）：品种 / 关系 / 失踪 / 筛选 / 看板 / 收藏 / 用户搜索 =====
   // tabBar

@@ -2,6 +2,7 @@
 
 const { ApiError } = require('../lib/respond');
 const { isAdmin } = require('../lib/auth');
+const { projectPhoto } = require('../lib/project');
 const { readConfigStrict } = require('../lib/bootstrap');
 const {
   photoStatus,
@@ -11,6 +12,7 @@ const {
   MAX_PHOTO_BYTES,
   randomPhotoId,
   normalizePhotoIds,
+  assertPhotoSelectionLimit,
 } = require('../lib/photo-util');
 const { resolveTakenMonth } = require('../lib/photo-month');
 const { findCat, appendPhoto, mutateCat, photoVersionOf } = require('../lib/cat-store');
@@ -19,6 +21,8 @@ const { deleteCloudFiles } = require('../lib/cloud-files');
 
 // 照片墙批量删除一次最多处理多少张（全选一屏/多屏照片也够用）
 const BATCH_DELETE_MAX = 100;
+// 单猫照片上限：防止任意用户无限追加把猫文档撑大（审计建议）
+const MAX_PHOTOS_PER_CAT = 100;
 
 const CATS = 'cats';
 // 一次上传（批量选图）共用一个 batchId：审核中心按 batchId 把同一次提交的多张照片
@@ -42,6 +46,9 @@ async function uploadPhoto({ db, cloud, user, payload }) {
   // 设计 §3.3：只收「已通过档案」的追加照片；新提交/被驳回档案的照片随档案一起审，
   // 否则提交者能在档案通过前先自行往照片墙塞图（审核 / approve 时会被一并置通过）。
   if (cat.status !== 'approved') throw new ApiError('CONFLICT', 'err.audit.photoInPendingCat');
+  if ((cat.photos || []).length >= MAX_PHOTOS_PER_CAT) {
+    throw new ApiError('VALIDATION', 'err.photo.tooMany');
+  }
   const envId = (cloud.getWXContext && cloud.getWXContext().ENV) || '';
   if (!payload.fileId || !isValidFileId(payload.fileId, envId)) {
     throw new ApiError('VALIDATION', 'err.photo.invalidFileId');
@@ -77,14 +84,14 @@ async function uploadPhoto({ db, cloud, user, payload }) {
   const appended = await appendPhoto(db, cat._id, photo, extra);
   if (appended) {
     if (!appended.ok) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
-    return { photo, status };
+    return { photo: projectPhoto(photo), status };
   }
 
   // 极薄假 db / 老 SDK 没有 command.push 时的回退（真实云函数不会走到这里）
   const photos = (cat.photos || []).concat([photo]);
   const data = Object.assign({ photos, updatedAt: Date.now(), photosVersion: photoVersionOf(cat) + 1 }, extra || {});
   await db.collection(CATS).doc(cat._id).update({ data });
-  return { photo, status };
+  return { photo: projectPhoto(photo), status };
 }
 
 async function setCover({ db, user, payload }) {
@@ -125,6 +132,7 @@ async function deletePhoto({ db, cloud, user, payload }) {
 // 与单张删除共用乐观锁：和并发上传/审核交错时不会互相覆盖；删完补封面、清理云存储文件。
 async function deletePhotos({ db, cloud, user, payload }) {
   if (!canDeletePhoto(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+  assertPhotoSelectionLimit(payload, BATCH_DELETE_MAX);
   const ids = normalizePhotoIds(payload, BATCH_DELETE_MAX);
   if (!ids.length) throw new ApiError('VALIDATION', 'err.photo.noSelection');
 

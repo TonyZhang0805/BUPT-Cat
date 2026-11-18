@@ -31,6 +31,14 @@ function loadPage() {
         return Promise.resolve({});
       },
       uploadFile: () => new Promise(() => {}),
+      getTempFileURL: async ({ fileList }) => ({
+        fileList: (fileList || []).map((fileID) => ({
+          fileID,
+          status: 0,
+          tempFileURL: `https://tmp/${fileID.split('/').pop()}`,
+        })),
+      }),
+      callFunction: async () => ({ result: { ok: false, code: 'NOT_FOUND', msgKey: 'err.NOT_FOUND' } }),
     },
     showToast: (opts) => toasts.push((opts && opts.title) || ''),
     showLoading: () => {},
@@ -218,16 +226,19 @@ test('onSubmit：我的提交加载中/加载失败/不可编辑时直接拦截�
   i18n.setLang('zh-Hans');
 
   const loading = makePage(config);
+  loading.data.isEdit = true;
   loading.data.isMySubmission = true;
   loading.data.mySubmissionLoading = true;
   loading.onSubmit();
 
   const failed = makePage(config);
+  failed.data.isEdit = true;
   failed.data.isMySubmission = true;
   failed.data.mySubmissionLoadError = '加载失败';
   failed.onSubmit();
 
   const notEditable = makePage(config);
+  notEditable.data.isEdit = true;
   notEditable.data.isMySubmission = true;
   notEditable.data.canEditSubmission = false;
   notEditable.onSubmit();
@@ -282,6 +293,8 @@ test('startPhotoUpload：进入上传阶段时文案同步变成「正在上传�
 test('retryLoadMySubmission：置回加载态并重新请求', () => {
   const { config } = loadPage();
   const page = makePage(config);
+  page.data.isEdit = true;
+  page.data.isMySubmission = true;
   let calls = 0;
   page.loadMySubmissionForEdit = async () => {
     calls += 1;
@@ -325,3 +338,177 @@ test('onSubmit：我的提交带回 photosVersion；服务端 VALIDATION 失败�
   assert.equal(page.photoUploadResult, null);
   assert.equal(page.data.photoPreview, 'tmp-new', '本地预览保留，重试时可以重新上传');
 });
+
+
+// ---------- 复查修复：刷新/版本/结果不确定 ----------
+
+function okApi(data) {
+  return { result: { ok: true, data } };
+}
+
+function mySubmissionPayload(extra) {
+  return Object.assign(
+    {
+      __type: 'new',
+      type: 'new',
+      status: 'pending',
+      canEdit: true,
+      canDelete: true,
+      photosVersion: 4,
+      cat: {
+        _id: 'c1',
+        name: '团子',
+        campus: 'xitucheng',
+        sex: 'female',
+        photos: [
+          { photoId: 'p1', fileId: 'cloud://env/p1.jpg', status: 'pending', takenMonth: '2025-03' },
+        ],
+      },
+      relations: [],
+    },
+    extra || {}
+  );
+}
+
+test('下拉刷新/重新加载：清掉换图预览，槽位回到服务端快照（不再出现原图+新图非法组合）', async () => {
+  const { config } = loadPage();
+  const page = makePage(config);
+  page.editId = 'c1';
+  page.data.isMySubmission = true;
+  page.data.isEdit = true;
+  page.data.existingPhotos = [P1];
+  page.data.photoPreview = 'tmp-new';
+  page.data.photoTempFile = { tempFilePath: 'tmp-new', size: 1000 };
+  page.data.replacePhotoId = 'p1';
+  page.data.photoTakenMonth = '2025-03';
+  page.photoUploadResult = { fileId: 'cloud://fake/candidate.jpg' };
+  nodeSetCallFunction(async (options) => {
+    assert.equal(options.data.action, 'getMySubmission');
+    return okApi(mySubmissionPayload());
+  });
+
+  await page.loadMySubmissionForEdit();
+
+  assert.deepEqual(page.data.existingPhotos.map((p) => p.photoId), ['p1']);
+  assert.equal(page.data.photoPreview, '');
+  assert.equal(page.data.photoTempFile, null);
+  assert.equal(page.data.replacePhotoId, '', '刷新后必须清掉替换目标，避免提交 replaceOnly');
+  assert.equal(page.photosVersion, 4);
+  assert.equal(page.data.photoSlot.showExisting, true);
+  assert.equal(page.data.mySubmissionLoading, false);
+});
+
+test('加载失败：管理员编辑档案也进入错误态并隐藏表单（防止空表单提交清空档案）', async () => {
+  const { config } = loadPage();
+  const page = makePage(config);
+  page.editId = 'c1';
+  page.data.isMySubmission = false;
+  page.data.isEdit = true;
+  nodeSetCallFunction(async () => ({
+    result: { ok: false, code: 'NOT_FOUND', msgKey: 'err.cat.notFound' },
+  }));
+  await page.loadForEdit();
+  assert.equal(page.data.mySubmissionLoading, false);
+  assert.equal(page.data.mySubmissionLoadError, '猫咪不存在');
+});
+
+test('onSubmit：管理员编辑页加载失败时拦截提交，不发 updateCat', async () => {
+  const { config, toasts } = loadPage();
+  const page = makePage(config);
+  page.editId = 'c1';
+  page.data.isEdit = true;
+  page.data.isMySubmission = false;
+  page.data.mySubmissionLoadError = '猫咪不存在';
+  let called = false;
+  nodeSetCallFunction(async () => {
+    called = true;
+    return okApi({});
+  });
+  await page.onSubmit();
+  assert.equal(called, false);
+  assert.equal(toasts[toasts.length - 1], '猫咪不存在');
+});
+
+test('提交结果不确定（网络错误）后退出页面：不能删除可能已落库的候选文件', async () => {
+  const { config, deletedFiles } = loadPage();
+  const page = makePage(config);
+  page.data.isMySubmission = true;
+  page.data.isEdit = true;
+  page.data.canEditSubmission = true;
+  page.data.existingPhotos = [P1];
+  page.data.photoPreview = 'tmp-new';
+  page.data.photoTempFile = { tempFilePath: 'tmp-new', size: 1000 };
+  page.data.replacePhotoId = 'p1';
+  page.data.photoTakenMonth = '2026-11';
+  page.photoUploadResult = { fileId: 'cloud://fake/maybe-committed.jpg' };
+  page.photosVersion = 7;
+  nodeSetCallFunction(async () => {
+    throw new Error('network down');
+  });
+
+  await page.onSubmit();
+  assert.equal(page.photoUncertain, true);
+  page.onUnload();
+  assert.deepEqual(deletedFiles, [], '结果不确定时不能删候选文件');
+});
+
+test('stale 冲突：自动刷新照片版本/快照，且不误删候选文件', async () => {
+  const { config, deletedFiles } = loadPage();
+  const page = makePage(config);
+  page.editId = 'c1';
+  page.data.isMySubmission = true;
+  page.data.isEdit = true;
+  page.data.canEditSubmission = true;
+  page.data.existingPhotos = [P1];
+  page.data.photoPreview = 'tmp-new';
+  page.data.photoTempFile = { tempFilePath: 'tmp-new', size: 1000 };
+  page.data.photoTakenMonth = '2026-11';
+  page.photoUploadResult = { fileId: 'cloud://fake/maybe-committed.jpg' };
+  page.photosVersion = 3;
+  let refreshed = 0;
+  nodeSetCallFunction(async (options) => {
+    if (options.data.action === 'updateMySubmission') {
+      return { result: { ok: false, code: 'CONFLICT', msgKey: 'err.photo.stale' } };
+    }
+    if (options.data.action === 'getMySubmission') {
+      refreshed += 1;
+      return okApi(mySubmissionPayload({ photosVersion: 5 }));
+    }
+    return okApi({});
+  });
+
+  await page.onSubmit();
+  assert.equal(refreshed, 1, 'stale 后应自动重新拉照片快照');
+  assert.equal(page.photosVersion, 5);
+  assert.equal(page.data.photoPreview, '');
+  assert.deepEqual(deletedFiles, [], '候选文件可能已落库，不能删');
+});
+
+test('relations 弹层切校区：旧请求后到不能覆盖新校区列表', async () => {
+  const { config } = loadPage();
+  const page = makePage(config);
+  page.data.form.campusIndex = 0;
+  page.data.relCampus = 'form';
+  let resolveOld;
+  let calls = 0;
+  nodeSetCallFunction((options) => {
+    calls += 1;
+    if (calls === 1) {
+      return new Promise((resolve) => {
+        resolveOld = resolve;
+      });
+    }
+    return Promise.resolve(okApi({ cats: [{ _id: 'all-1', name: '全部猫', campus: 'shahe' }] }));
+  });
+  const oldTask = page.loadRelationOptions();
+  page.data.relCampus = 'all';
+  page.setData({ relSelectedCatId: '' });
+  await page.loadRelationOptions();
+  resolveOld(okApi({ cats: [{ _id: 'xitu-1', name: '西土城猫', campus: 'xitucheng' }] }));
+  await oldTask;
+  assert.deepEqual(page.data.relOptions.map((opt) => opt._id), ['all-1'], '旧请求不能覆盖新校区列表');
+});
+
+function nodeSetCallFunction(fn) {
+  global.wx.cloud.callFunction = fn;
+}

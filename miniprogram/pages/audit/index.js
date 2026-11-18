@@ -36,12 +36,14 @@ function buildText() {
     filterUser: t('audit.filterUser'),
     allUsers: t('audit.allUsers'),
     emptySearch: t('audit.emptySearch'),
+    retry: t('common.retry'),
   };
 }
 
 Page({
   data: {
     txt: {},
+    loadError: '',
     rawItems: [],
     items: [],
     counts: { newCats: 0, photos: 0, total: 0 },
@@ -156,6 +158,7 @@ Page({
   },
 
   async load() {
+    this.setData({ loadError: '' });
     try {
       const res = await callApi('listPending');
       this.raw = (res && res.items) || [];
@@ -170,7 +173,8 @@ Page({
       this.setData({ userTabs: this.buildUserTabs(this.data.userFilter) });
       this.applyData();
     } catch (e) {
-      wx.showToast({ title: t(keyForError(e)), icon: 'none' });
+      // 加载失败与「确实没有待审」分开显示，避免管理员误以为没有审核任务（复查修复）
+      this.setData({ loadError: t(keyForError(e)) });
     }
   },
 

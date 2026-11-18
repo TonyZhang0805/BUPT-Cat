@@ -1,7 +1,11 @@
 <view class="page">
   <nav-bar id="nav" title-key="review.title" show-back="{{true}}"></nav-bar>
 
-  <view class="empty" wx:if="{{loadError}}">{{loadError}}</view>
+  <view class="empty" wx:if="{{loading}}">{{txt.loading}}</view>
+  <view class="empty" wx:elif="{{loadError}}">
+    {{loadError}}
+    <view class="retry" bindtap="load">{{txt.retry}}</view>
+  </view>
 
   <block wx:else>
     <view class="card">

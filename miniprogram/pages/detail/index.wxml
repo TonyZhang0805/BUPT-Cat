@@ -1,7 +1,10 @@
 <view class="page">
   <nav-bar id="nav" title-key="detail.title" show-back="{{true}}"></nav-bar>
 
-  <view class="error" wx:if="{{loadError}}">{{loadError}}</view>
+  <view class="error" wx:if="{{loadError}}">
+    {{loadError}}
+    <view class="retry" bindtap="loadCat">{{txt.retry}}</view>
+  </view>
 
   <block wx:if="{{cat}}">
     <view class="hero">
