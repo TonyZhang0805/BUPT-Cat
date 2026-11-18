@@ -35,6 +35,8 @@ function buildText() {
     deletedPhoto: t('photo.deleted'),
     editCat: t('detail.editCat'),
     deleteCat: t('detail.deleteCat'),
+    deleteSuccess: t('detail.deleteSuccess'),
+    retry: t('common.retry'),
     deleteConfirm: t('detail.deleteConfirm'),
     expandAll: t('photo.expandAll'),
   };
@@ -190,7 +192,8 @@ Page({
       this.applyPhotoDisplay();
       this.decorate(cat);
     } catch (e) {
-      this.setData({ loadError: t(keyForError(e)) });
+      // 加载失败清掉旧档案，避免「已失效内容 + 错误提示」同时可点（复查修复）
+      this.setData({ loadError: t(keyForError(e)), cat: null });
     }
   },
 
@@ -309,7 +312,7 @@ Page({
         if (!res.confirm) return;
         callApi('deleteCat', { id: that.data.id })
           .then(() => {
-            wx.showToast({ title: that.data.txt.deleteCat, icon: 'success' });
+            wx.showToast({ title: that.data.txt.deleteSuccess, icon: 'success' });
             setTimeout(() => wx.navigateBack(), 600);
           })
           .catch((err) => wx.showToast({ title: t(keyForError(err)), icon: 'none' }));

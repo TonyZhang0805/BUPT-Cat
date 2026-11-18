@@ -48,6 +48,7 @@ function buildText() {
     filterType: t('my.filterType'),
     filterStatus: t('my.filterStatus'),
     emptySearch: t('my.emptySearch'),
+    retry: t('common.retry'),
     submitTime: t('my.submitTime'),
     photoMonth: t('my.photoMonth'),
     delete: t('common.delete'),
@@ -63,6 +64,7 @@ function buildText() {
 Page({
   data: {
     txt: {},
+    loadError: '',
     rawItems: [],
     items: [],
     keyword: '',
@@ -152,11 +154,12 @@ Page({
   },
 
   async load() {
+    this.setData({ loadError: '' });
     try {
       const res = await callApi('listMySubmissions');
       this.setData({ rawItems: (res && res.items) || [] }, () => this.decorate());
     } catch (e) {
-      wx.showToast({ title: t(keyForError(e)), icon: 'none' });
+      this.setData({ loadError: t(keyForError(e)) });
     }
   },
 

@@ -75,6 +75,8 @@ function buildText() {
     batchApproveConfirm: t('review.batchApproveConfirm'),
     batchRejectConfirm: t('review.batchRejectConfirm'),
     batchPartial: t('review.batchPartial'),
+    loading: t('common.loading'),
+    retry: t('common.retry'),
     preview: t('review.preview'),
     reviewing: t('review.reviewing'),
     approveSuccess: t('audit.approveSuccess'),
@@ -86,6 +88,7 @@ Page({
   data: {
     txt: {},
     loadError: '',
+    loading: true,
     type: 'new',
     catName: '',
     campusLabel: '',
@@ -210,9 +213,10 @@ Page({
 
   async load() {
     if (!this.catId) {
-      this.setData({ loadError: t('err.cat.notFound') });
+      this.setData({ loadError: t('err.cat.notFound'), loading: false });
       return;
     }
+    this.setData({ loading: true, loadError: '' });
     try {
       if (this.type === 'photo') {
         await this.loadPhotoReview();
@@ -220,7 +224,10 @@ Page({
         await this.loadCatReview();
       }
     } catch (e) {
-      this.setData({ loadError: keyForError(e) ? t(keyForError(e)) : t('err.network') });
+      this.setData({
+        loading: false,
+        loadError: keyForError(e) ? t(keyForError(e)) : t('err.network'),
+      });
     }
   },
 
@@ -232,7 +239,7 @@ Page({
     this.relations = res.relations || [];
     const fileIds = (cat.photos || []).map((photo) => photo.fileId);
     this.urlMap = await resolveTempUrls(fileIds);
-    this.setData({ loadError: '' });
+    this.setData({ loadError: '', loading: false });
     this.applyData();
   },
 
@@ -251,15 +258,17 @@ Page({
       takenMonth: photo.takenMonth || '',
       selected: preselected,
     }));
-    this.setData({ loadError: '' });
+    this.setData({ loadError: '', loading: false });
     this.applyPhotoData();
   },
 
   onPreview(e) {
     const index = Number(e.currentTarget.dataset.index) || 0;
-    const urls = (this.data.photoUrls || []).map((photo) => photo.url).filter(Boolean);
+    const list = this.data.photoUrls || [];
+    const target = list[index];
+    const urls = list.map((photo) => photo.url).filter(Boolean);
     if (!urls.length) return;
-    wx.previewImage({ urls, current: urls[index] || urls[0] });
+    wx.previewImage({ urls, current: (target && target.url) || urls[0] });
   },
 
   // 点格子选中/取消（大热区）；点「放大」预览大图（catchtap 不触发选中）
@@ -275,9 +284,11 @@ Page({
 
   onPreviewPhoto(e) {
     const index = Number(e.currentTarget.dataset.index);
-    const urls = (this.data.photos || []).map((photo) => photo.url).filter(Boolean);
+    const list = this.data.photos || [];
+    const target = list[index];
+    const urls = list.map((photo) => photo.url).filter(Boolean);
     if (!urls.length) return;
-    const current = urls[index] || urls[0];
+    const current = (target && target.url) || urls[0];
     wx.previewImage({ urls, current });
   },
 

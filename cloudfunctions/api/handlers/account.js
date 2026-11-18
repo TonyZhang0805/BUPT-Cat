@@ -160,20 +160,21 @@ async function deleteAccount({ db, user }) {
 
   let cats = 0;
   let pendingCatIds = [];
+  // 注销时清理「未通过的提交」：pending + rejected（审计：以前只清 pending，
+  // 被驳回的提交会留下来且 submittedBy 被置 null，成为不可达死数据）；
+  // 取 id 也改分页取全量，避免 >100 条时关系残留。
+  const statusCond = db.command && db.command.in ? db.command.in(['pending', 'rejected']) : 'pending';
+  const submitCond = { submittedBy: user._id, status: statusCond };
   try {
-    const pending = await db
-      .collection(CATS)
-      .where({ submittedBy: user._id, status: 'pending' })
-      .limit(MAX_LIMIT)
-      .get();
-    pendingCatIds = ((pending && pending.data) || []).map((cat) => cat && cat._id).filter(Boolean);
+    const rows = await fetchAll(db, CATS, submitCond);
+    pendingCatIds = rows.map((cat) => cat && cat._id).filter(Boolean);
   } catch (e) {
     pendingCatIds = [];
   }
   try {
     const res = await db
       .collection(CATS)
-      .where({ submittedBy: user._id, status: 'pending' })
+      .where(submitCond)
       .update({ data: { deleted: true, updatedAt: now } });
     cats = (res && res.stats && res.stats.updated) || 0;
   } catch (e) {

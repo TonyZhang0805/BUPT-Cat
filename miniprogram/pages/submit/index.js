@@ -155,6 +155,10 @@ Page({
 
   onLoad(query) {
     this.editId = (query && query.id) || '';
+    // 本次是否有提交请求发出 / 是否处于「发出过但结果不确定」状态：
+    // 结果不确定时绝不能删候选云文件（可能已落库被引用），见 owner 2026-11-18 复查修复
+    this.submitAttempted = false;
+    this.photoUncertain = false;
     this.fromMy = !!(query && query.from === 'my');
     // 未登录不进入表单：填完再登录会被 reLaunch 掉，已填内容全丢
     if (!getToken()) {
@@ -184,19 +188,21 @@ Page({
     });
     this.refreshLang();
     if (this.editId) {
-      if (this.fromMy) {
-        this.setData({ mySubmissionLoading: true });
-        this.loadMySubmissionForEdit();
-      } else {
-        this.loadForEdit();
-      }
+      // 编辑模式统一加载门禁（我的提交 / 管理员编辑已通过档案）：
+      // 加载完成前不渲染表单，避免空表单提交覆盖档案字段/清空关系（复查修复）
+      this.setData({ mySubmissionLoading: true, mySubmissionLoadError: '' });
+      if (this.fromMy) this.loadMySubmissionForEdit();
+      else this.loadForEdit();
     }
   },
 
   async loadForEdit() {
+    const seq = (this.editLoadSeq || 0) + 1;
+    this.editLoadSeq = seq;
     try {
       // 已通过档案的编辑仅管理员可用（v2.12 起普通用户不再有待审编辑）
       const res = await callApi('getCat', { id: this.editId });
+      if (seq !== this.editLoadSeq) return;
       const cat = res.cat;
       // 服务端把 relations 作为 getCat 的顶层字段返回（不是 cat.relations）；兼容老形状
       const catRelations = (res && res.relations) || cat.relations || [];
@@ -250,6 +256,8 @@ Page({
         breedLabelText: breedUtil.breedLabel(breed) || t('breed.unknown'),
         relations,
         tagOptions: tagOptions(cat.personalityTags || []),
+        mySubmissionLoading: false,
+        mySubmissionLoadError: '',
       });
       // 编辑档案的校区可能在表单加载后才回填：关系弹层的校区 tab 要跟着重算
       this.setData({ relCampusTabs: this.buildRelCampusTabs() });
@@ -257,14 +265,20 @@ Page({
       const nav = this.selectComponent('#nav');
       if (nav && nav.refreshLang) nav.refreshLang();
     } catch (e) {
-      wx.showToast({ title: t(keyForError(e)), icon: 'none' });
+      if (seq !== this.editLoadSeq) return;
+      const msg = t(keyForError(e));
+      this.setData({ mySubmissionLoading: false, mySubmissionLoadError: msg });
+      wx.showToast({ title: msg, icon: 'none' });
     }
   },
 
   // 从「我的提交」进入：读自己的待审/被驳回新猫，允许修改全部字段、关系与照片。
   async loadMySubmissionForEdit() {
+    const seq = (this.mySubmissionLoadSeq || 0) + 1;
+    this.mySubmissionLoadSeq = seq;
     try {
       const res = await callApi('getMySubmission', { catId: this.editId });
+      if (seq !== this.mySubmissionLoadSeq) return;
       // 照片并发版本（服务端审计 F2）：重新提交时带回；别处改过照片时服务端会拒绝
       this.photosVersion =
         res && typeof res.photosVersion === 'number' ? res.photosVersion : null;
@@ -307,6 +321,10 @@ Page({
       const month =
         (existingPhotos.filter((photo) => photoMonth.isValidMonth(photo.takenMonth))[0] || {}).takenMonth ||
         photoMonth.currentMonth();
+      // 下拉刷新/重新加载以服务端快照为准：丢弃未提交的换图预览与 replacePhotoId。
+      // 否则刷新后仍是「原图 + 新图预览」但 replacePhotoId 已被清空，提交必报 replaceOnly。
+      this.invalidatePhotoUpload(!this.photoUncertain);
+      this.photoUncertain = false;
       this.setData({
         titleKey: 'submit.editMySubmissionTitle',
         form: {
@@ -331,7 +349,11 @@ Page({
         breedLabelText: breedUtil.breedLabel(breed) || t('breed.unknown'),
         relations,
         existingPhotos,
+        photoPreview: '',
+        photoTempFile: null,
         replacePhotoId: '',
+        photoUploadStatus: '',
+        photoUploadStatusText: '',
         mySubmissionLoading: false,
         mySubmissionLoadError: '',
         canEditSubmission: !!(res && res.canEdit),
@@ -346,17 +368,53 @@ Page({
       const nav = this.selectComponent('#nav');
       if (nav && nav.refreshLang) nav.refreshLang();
     } catch (e) {
+      if (seq !== this.mySubmissionLoadSeq) return;
       const msg = t(keyForError(e));
       this.setData({ mySubmissionLoading: false, mySubmissionLoadError: msg });
       wx.showToast({ title: msg, icon: 'none' });
     }
   },
 
-  // 加载失败后的重试入口（下拉刷新也可重试）
+  // 加载失败后的重试入口（下拉刷新也可重试）；兼容我的提交与管理員编辑档案
   retryLoadMySubmission() {
     if (this.data.mySubmissionLoading) return;
     this.setData({ mySubmissionLoading: true, mySubmissionLoadError: '' });
-    this.loadMySubmissionForEdit();
+    if (this.data.isMySubmission) this.loadMySubmissionForEdit();
+    else if (this.editId) this.loadForEdit();
+  },
+
+  // 提交冲突（err.photo.stale）后只刷新照片快照与版本，不丢用户正在编辑的表单字段。
+  // 候选文件不删：结果可能已落库（响应丢失后重试会拿到 stale），删了会造成破图。
+  async refreshPhotosSnapshot() {
+    try {
+      const res = await callApi('getMySubmission', { catId: this.editId });
+      this.photosVersion =
+        res && typeof res.photosVersion === 'number' ? res.photosVersion : null;
+      const photos = (((res || {}).cat || {}).photos || []).filter((photo) => photo && photo.fileId);
+      const urlMap = photos.length ? await resolveTempUrls(photos.map((photo) => photo.fileId)) : {};
+      const existingPhotos = photos.map((photo) => ({
+        photoId: photo.photoId,
+        url: urlMap[photo.fileId] || '',
+        takenMonth: photo.takenMonth || '',
+        monthLabel: photoMonth.isValidMonth(photo.takenMonth)
+          ? photoMonth.monthLabel(photo.takenMonth)
+          : '',
+      }));
+      this.invalidatePhotoUpload(false);
+      this.setData({
+        existingPhotos,
+        photoPreview: '',
+        photoTempFile: null,
+        replacePhotoId: '',
+        photoUploadStatus: '',
+        photoUploadStatusText: '',
+        mySubmissionLoadError: '',
+      });
+      this.refreshPhotoSlot();
+      return true;
+    } catch (e) {
+      return false;
+    }
   },
 
   // 照片槽位显隐：有原图显示原图/更换，删光后重新出现添加入口（owner 2026-11-17）
@@ -539,6 +597,7 @@ Page({
     if (this.data.busy || this.data.mySubmissionLoading) return;
     const photoId = e.currentTarget.dataset.id;
     if (!photoId) return;
+    const targetPhoto = (this.data.existingPhotos || []).filter((photo) => photo.photoId === photoId)[0];
     wx.chooseMedia({
       count: 1,
       mediaType: ['image'],
@@ -546,11 +605,17 @@ Page({
       success: (res) => {
         const file = (res.tempFiles || [])[0];
         if (!file) return;
-        this.setData({
+        const patch = {
           photoTempFile: file,
           photoPreview: file.tempFilePath,
           replacePhotoId: photoId,
-        });
+        };
+        // 历史多照片：换哪张就用哪张的拍摄月份，别继承列表第一张的（复查修复）
+        if (targetPhoto && photoMonth.isValidMonth(targetPhoto.takenMonth)) {
+          patch.photoTakenMonth = targetPhoto.takenMonth;
+          patch.photoTakenMonthLabel = photoMonth.monthLabel(targetPhoto.takenMonth);
+        }
+        this.setData(patch);
         this.refreshPhotoSlot();
         this.startPhotoUpload(file);
       },
@@ -572,8 +637,9 @@ Page({
     if (this.photoUploadResult) {
       const fileId = this.photoUploadResult.fileId;
       this.photoUploadResult = null;
-      // 用户删掉/换掉照片：已传好的文件顺手删掉，避免云存储残留
-      if (deleteFiles !== false && !this.photoSubmitted) {
+      // 用户删掉/换掉照片：已传好的文件顺手删掉，避免云存储残留。
+      // photoUncertain=true 表示上一次提交结果不明（可能已落库），此时不删。
+      if (deleteFiles !== false && !this.photoSubmitted && !this.photoUncertain) {
         wx.cloud.deleteFile({ fileList: [fileId] }).catch(() => {});
       }
     }
@@ -755,10 +821,14 @@ Page({
 
   // 拉可选猫咪（已通过、未删除；跨校区可选）
   async loadRelationOptions(keepCatId) {
+    // 请求序号：快速切校区时旧请求后到不能覆盖新校区的列表（复查修复）
+    const seq = (this.relOptionsSeq || 0) + 1;
+    this.relOptionsSeq = seq;
     this.setData({ relOptionsLoading: true });
     const campus = this.data.relCampus === 'all' ? 'all' : CAMPUSES[this.data.form.campusIndex];
     try {
       const { cats } = await callApi('listCatOptions', { campus });
+      if (seq !== this.relOptionsSeq) return;
       const excluded = {};
       (this.data.relations || []).forEach((rel) => {
         excluded[rel.catId] = true;
@@ -789,6 +859,7 @@ Page({
         }
       }
     } catch (e) {
+      if (seq !== this.relOptionsSeq) return;
       this.setData({ relOptions: [], relOptionsLoading: false });
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
     }
@@ -877,7 +948,7 @@ Page({
       return;
     }
     if (this.data.busy) return;
-    if (this.data.isMySubmission) {
+    if (this.data.isEdit) {
       if (this.data.mySubmissionLoading) {
         wx.showToast({ title: t('common.loading'), icon: 'none' });
         return;
@@ -886,7 +957,7 @@ Page({
         wx.showToast({ title: this.data.mySubmissionLoadError, icon: 'none' });
         return;
       }
-      if (!this.data.canEditSubmission) {
+      if (this.data.isMySubmission && !this.data.canEditSubmission) {
         wx.showToast({ title: t('err.cat.notPendingEdit'), icon: 'none' });
         return;
       }
@@ -932,6 +1003,9 @@ Page({
     if (this.data.isAdmin) payload.location = form.location;
 
     this.setData({ busy: true });
+    // 从这一刻起结果可能不确定（网络超时/响应丢失）：退出/换图时不能自动删候选文件
+    this.submitAttempted = true;
+    this.photoUncertain = false;
     wx.showLoading({ title: t('common.loading'), mask: true });
     try {
       // 照片在选图时已开始后台上传：这里通常只需等剩余部分
@@ -1017,20 +1091,27 @@ Page({
       });
       setTimeout(() => wx.navigateBack(), 600);
     } catch (e) {
-      // 服务端明确校验失败（VALIDATION）说明本次没有落库：删掉刚上传的候选文件，
-      // 避免云存储孤儿；预览/本地临时文件保留，重试时会重新上传（服务端审计 F11）。
-      if (
-        this.data.isMySubmission &&
-        e &&
-        e.code === 'VALIDATION' &&
-        this.photoUploadResult &&
-        !this.photoSubmitted
-      ) {
-        this.invalidatePhotoUpload();
-        this.setPhotoUploadStatus('');
+      const msgKey = e && e.msgKey;
+      const hasCandidate = !!(this.photoUploadResult && !this.photoSubmitted);
+      if (e && e.code === 'VALIDATION') {
+        // 服务端明确校验失败说明本次没有落库：删掉刚上传的候选文件，避免云存储孤儿；
+        // 预览/本地临时文件保留，重试时会重新上传（服务端审计 F11/F73-12）。
+        this.photoUncertain = false;
+        if (this.data.isMySubmission && hasCandidate) {
+          this.invalidatePhotoUpload();
+          this.setPhotoUploadStatus('');
+        }
+      } else if (hasCandidate) {
+        // 网络超时/未知异常/冲突：可能已经落库，绝不能删候选文件（复查修复）
+        this.photoUncertain = true;
       }
       this.setData({ busy: false });
       wx.hideLoading();
+      // 照片版本冲突：自动刷新版本与照片快照，用户再提交即可，不会一直卡在 stale。
+      // 注意不删除候选文件（可能已落库），也不覆盖用户正在编辑的其它字段。
+      if (msgKey === 'err.photo.stale' && this.data.isMySubmission) {
+        await this.refreshPhotosSnapshot();
+      }
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
     }
   },

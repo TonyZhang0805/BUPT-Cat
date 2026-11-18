@@ -85,7 +85,8 @@ test('uploadPhoto：batchId 随照片保存；非法 batchId 拒绝', async () =
     user,
     payload: { catId: 'c1', fileId: FILE('a'), takenMonth: '2025-04', batchId: 'b_1730000000000_ab12' },
   });
-  assert.equal(out.photo.batchId, 'b_1730000000000_ab12');
+  // 返回给客户端的是投影字段（审计：不再透 DB 原始对象），batchId 只在库里
+  assert.equal('batchId' in out.photo, false);
   assert.equal(db.get('cats', 'c1').photos[0].batchId, 'b_1730000000000_ab12');
 
   await assert.rejects(

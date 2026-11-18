@@ -76,7 +76,11 @@ function photoVisible(photo, role, viewerId) {
 // v2 字段默认值：旧数据没有这些字段时也要给客户端稳定类型
 function withCatDefaults(out) {
   if (out.breed === undefined) out.breed = null;
+  // 读侧也统一归一（审计）：旧数据里字符串/数字 true 不能和看板 === true 的口径相反
   out.isMissing = out.isMissing === true;
+  out.isNeutered = out.isNeutered === true;
+  out.isAdopted = out.isAdopted === true;
+  out.isInCatStar = out.isInCatStar === true;
   if (typeof out.favoriteTotal !== 'number') out.favoriteTotal = 0;
   return out;
 }

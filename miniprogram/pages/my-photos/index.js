@@ -184,9 +184,11 @@ Page({
 
   onPreviewPhoto(e) {
     const index = Number(e.currentTarget.dataset.index);
-    const urls = (this.data.photos || []).map((photo) => photo.url).filter(Boolean);
+    const list = this.data.photos || [];
+    const target = list[index];
+    const urls = list.map((photo) => photo.url).filter(Boolean);
     if (!urls.length) return;
-    wx.previewImage({ urls, current: urls[index] || urls[0] });
+    wx.previewImage({ urls, current: (target && target.url) || urls[0] });
   },
 
   onToggleAll() {

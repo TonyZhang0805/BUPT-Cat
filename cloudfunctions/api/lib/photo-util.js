@@ -1,5 +1,7 @@
 'use strict';
 
+const { ApiError } = require('./respond');
+
 // 客户端会把图压到 ~400KB 再传；这里是兜底硬上限（owner 允许放宽到 5MB）
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
@@ -35,6 +37,19 @@ function randomPhotoId() {
   return `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
+// 校验一次提交/删除的照片数量：超过上限直接报错，不能静默截断（审计）。
+function assertPhotoSelectionLimit(payload, max) {
+  const ids = [];
+  const push = (id) => {
+    if (typeof id === 'string' && id && ids.indexOf(id) < 0) ids.push(id);
+  };
+  if (payload && Array.isArray(payload.photoIds)) payload.photoIds.forEach(push);
+  if (payload && payload.photoId) push(payload.photoId);
+  if (ids.length > Math.max(1, Number(max) || 50)) {
+    throw new ApiError('VALIDATION', 'err.photo.tooManySelection');
+  }
+}
+
 // 入参里的照片 id：支持 photoIds 数组（批量）与单个 photoId（旧客户端兼容），去重后截断。
 // max 默认 50（审核/删除提交），批量删除照片可传更大值（照片墙一次全选可能超过 50 张）。
 function normalizePhotoIds(payload, max) {
@@ -55,4 +70,5 @@ module.exports = {
   isValidFileId,
   randomPhotoId,
   normalizePhotoIds,
+  assertPhotoSelectionLimit,
 };

@@ -96,6 +96,38 @@ for (const file of walk(path.join(ROOT, 'miniprogram'), ['.js', '.wxml'])) {
   }
 }
 
+// 4c. 客户端「运行时拼出来」的 key 静态来源：msgKey / showStage / *Key 字段
+//     （v2.13.4 门禁硬化：这些不在 t() 里，旧检查完全看不到）
+const CLIENT_KEY_RES = [
+  { re: /\bmsgKey\s*[:=]\s*['"`]([^'"`]+)['"`]/g, label: 'msgKey' },
+  { re: /\bshowStage\(\s*['"`]([^'"`]+)['"`]/g, label: 'showStage' },
+  { re: /(?:labelKey|titleKey|emptyTextKey|errorKey|navTitleKey)\s*:\s*['"`]([^'"`]+)['"`]/g, label: 'key 字段' },
+];
+for (const file of walk(path.join(ROOT, 'miniprogram'), ['.js'])) {
+  if (file === ZH_PATH || file === EN_PATH) continue;
+  const src = fs.readFileSync(file, 'utf8');
+  CLIENT_KEY_RES.forEach(({ re, label }) => {
+    re.lastIndex = 0;
+    let m;
+    while ((m = re.exec(src))) {
+      const key = m[1];
+      if (key.indexOf('${') >= 0) continue;
+      if (!(key in zh)) fail(`${rel(file)}: ${label} 引用的 key "${key}" 不在 zh-Hans 词典里`);
+    }
+  });
+}
+
+// 4d. WXML 静态 title-key（动态 {{...}} 跳过）
+const TITLE_RE = /title-key\s*=\s*"([^"{]+)"/g;
+for (const file of walk(path.join(ROOT, 'miniprogram'), ['.wxml'])) {
+  const src = fs.readFileSync(file, 'utf8');
+  let m;
+  while ((m = TITLE_RE.exec(src))) {
+    const key = m[1].trim();
+    if (!(key in zh)) fail(`${rel(file)}: title-key="${key}" 不在 zh-Hans 词典里`);
+  }
+}
+
 // ---------- 5. 自检：t() 的插值与兜底行为 ----------
 global.wx = {
   getStorageSync: () => '',

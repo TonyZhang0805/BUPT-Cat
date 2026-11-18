@@ -8,6 +8,7 @@ const CODES = [
   'VALIDATION',
   'CONFLICT',
   'AI_NOT_CONFIGURED',
+  'INTERNAL',
 ];
 
 const DEFAULT_MSG_KEY = {
@@ -18,6 +19,7 @@ const DEFAULT_MSG_KEY = {
   VALIDATION: 'err.VALIDATION',
   CONFLICT: 'err.CONFLICT',
   AI_NOT_CONFIGURED: 'err.AI_NOT_CONFIGURED',
+  INTERNAL: 'err.INTERNAL',
 };
 
 class ApiError extends Error {
