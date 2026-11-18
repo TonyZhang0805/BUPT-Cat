@@ -9,7 +9,10 @@ const {
   validatePassword,
   projectUser,
 } = require('../lib/auth-util');
-const { removeWhere, fetchAll } = require('../lib/db-util');
+const { removeWhere, fetchAll, updateWhere } = require('../lib/db-util');
+const { mutateCat } = require('../lib/cat-store');
+const { deleteCloudFiles } = require('../lib/cloud-files');
+const { nextCover } = require('../lib/cats-util');
 const { removeRelationsForCat } = require('../lib/relations');
 
 const USERS = 'users';
@@ -83,15 +86,15 @@ async function changePassword({ db, user, payload }) {
 // 注销账号：总管理员禁止；其余账号删用户文档 + 清理个人痕迹。
 // 猫档案/评论是社区内容：评论软删（不再展示），待审投稿撤回，
 // 已通过的档案保留但解除提交者关联；点赞记录删除并把 likeTotal 扣回。
-async function deleteAccount({ db, user }) {
+async function deleteAccount({ db, cloud, user }) {
   if (isOwner(user)) throw new ApiError('FORBIDDEN', 'err.account.ownerCannotDelete');
 
   const now = Date.now();
 
   let likeRows = [];
   try {
-    const res = await db.collection(LIKES).where({ userId: user._id }).limit(MAX_LIMIT).get();
-    likeRows = (res && res.data) || [];
+    // 分页取全量：以前 limit(100)，注销 >100 条点赞时只回补前 100 只猫的 likeTotal
+    likeRows = await fetchAll(db, LIKES, { userId: user._id });
   } catch (e) {
     likeRows = [];
   }
@@ -107,14 +110,35 @@ async function deleteAccount({ db, user }) {
   } catch (e) {
     likes = 0;
   }
-  for (const catId of Object.keys(likedPerCat)) {
-    const cat = await findById(db, CATS, catId);
-    if (!cat) continue;
-    const likeTotal = Math.max(0, (cat.likeTotal || 0) - likedPerCat[catId]);
-    try {
-      await db.collection(CATS).doc(catId).update({ data: { likeTotal, updatedAt: now } });
-    } catch (e) {
-      /* 单只猫计数回退失败不影响注销 */
+  // 以「删除后实际剩余明细」为准计算每只猫真正减少了多少赞：
+  // 清理失败/部分失败时不扣计数，并发点赞也不会被绝对值覆盖（只原子扣自己的部分）。
+  let remainingLikePerCat = {};
+  try {
+    const remaining = await fetchAll(db, LIKES, { userId: user._id });
+    remaining.forEach((row) => {
+      if (!row || !row.catId) return;
+      remainingLikePerCat[row.catId] = (remainingLikePerCat[row.catId] || 0) + (row.count || 0);
+    });
+  } catch (e) {
+    // 复核读失败：若 removeWhere 已按预期删完全部快照行，则退化为按快照扣（否则明细/总数会静默偏高）
+    remainingLikePerCat = likes === likeRows.length ? {} : null;
+    if (!remainingLikePerCat) console.error('[api] deleteAccount remaining likes read failed', e);
+  }
+  if (remainingLikePerCat) {
+    const inc = db.command && db.command.inc;
+    for (const catId of Object.keys(likedPerCat)) {
+      const removed = likedPerCat[catId] - (remainingLikePerCat[catId] || 0);
+      if (removed <= 0) continue;
+      const cat = await findById(db, CATS, catId);
+      if (!cat) continue;
+      try {
+        const data = inc
+          ? { likeTotal: inc(-removed), updatedAt: now }
+          : { likeTotal: Math.max(0, (cat.likeTotal || 0) - removed), updatedAt: now };
+        await db.collection(CATS).doc(catId).update({ data });
+      } catch (e) {
+        /* 单只猫计数回退失败不影响注销 */
+      }
     }
   }
 
@@ -136,24 +160,39 @@ async function deleteAccount({ db, user }) {
   } catch (e) {
     favorites = 0;
   }
-  for (const catId of Object.keys(favoritePerCat)) {
-    const cat = await findById(db, CATS, catId);
-    if (!cat) continue;
-    const favoriteTotal = Math.max(0, (cat.favoriteTotal || 0) - favoritePerCat[catId]);
-    try {
-      await db.collection(CATS).doc(catId).update({ data: { favoriteTotal, updatedAt: now } });
-    } catch (e) {
-      /* 单只猫计数回退失败不影响注销 */
+  // 同点赞：以删除后实际剩余行数为准，只原子扣自己真正删掉的部分
+  let remainingFavoritePerCat = {};
+  try {
+    const remaining = await fetchAll(db, FAVORITES, { userId: user._id });
+    remaining.forEach((row) => {
+      if (!row || !row.catId) return;
+      remainingFavoritePerCat[row.catId] = (remainingFavoritePerCat[row.catId] || 0) + 1;
+    });
+  } catch (e) {
+    remainingFavoritePerCat = favorites === favoriteRows.length ? {} : null;
+    if (!remainingFavoritePerCat) console.error('[api] deleteAccount remaining favorites read failed', e);
+  }
+  if (remainingFavoritePerCat) {
+    const inc = db.command && db.command.inc;
+    for (const catId of Object.keys(favoritePerCat)) {
+      const removed = favoritePerCat[catId] - (remainingFavoritePerCat[catId] || 0);
+      if (removed <= 0) continue;
+      const cat = await findById(db, CATS, catId);
+      if (!cat) continue;
+      try {
+        const data = inc
+          ? { favoriteTotal: inc(-removed), updatedAt: now }
+          : { favoriteTotal: Math.max(0, (cat.favoriteTotal || 0) - removed), updatedAt: now };
+        await db.collection(CATS).doc(catId).update({ data });
+      } catch (e) {
+        /* 单只猫计数回退失败不影响注销 */
+      }
     }
   }
 
   let comments = 0;
   try {
-    const res = await db
-      .collection(COMMENTS)
-      .where({ userId: user._id, deleted: false })
-      .update({ data: { deleted: true } });
-    comments = (res && res.stats && res.stats.updated) || 0;
+    comments = await updateWhere(db, COMMENTS, { userId: user._id, deleted: false }, { deleted: true });
   } catch (e) {
     comments = 0;
   }
@@ -187,6 +226,37 @@ async function deleteAccount({ db, user }) {
       /* 关系清理失败不影响注销 */
     }
   }
+  // 撤回本人 pending/rejected 的「照片提交」（挂在别人已通过猫上的照片）：
+  // 否则注销后审核中心出现无主待审照片，rejected 照片也永远没人能删（复查修复）。
+  let photosRemoved = 0;
+  try {
+    const approvedCats = await fetchAll(db, CATS, { status: 'approved', deleted: false });
+    for (const cat of approvedCats) {
+      if (!cat || !cat._id) continue;
+      let removedFiles = [];
+      const out = await mutateCat(db, cat._id, (fresh) => {
+        const photos = fresh.photos || [];
+        const mine = photos.filter(
+          (p) => p && p.uploaderId === user._id && p.status !== 'approved'
+        );
+        if (!mine.length) return null;
+        const ids = new Set(mine.map((p) => p.photoId));
+        const left = photos.filter((p) => !ids.has(p.photoId));
+        removedFiles = mine.map((p) => p.fileId).filter(Boolean);
+        return {
+          data: { photos: left, coverPhotoId: nextCover(left, fresh.coverPhotoId || null) },
+          result: { removed: mine.length },
+        };
+      });
+      if (out.ok && out.changed) {
+        photosRemoved += (out.result && out.result.removed) || 0;
+        await deleteCloudFiles(db, cloud, removedFiles);
+      }
+    }
+  } catch (e) {
+    console.error('[api] deleteAccount pending photos cleanup failed', e);
+  }
+
   try {
     await db.collection(CATS).where({ submittedBy: user._id }).update({ data: { submittedBy: null } });
   } catch (e) {
@@ -194,7 +264,7 @@ async function deleteAccount({ db, user }) {
   }
 
   await db.collection(USERS).doc(user._id).remove();
-  return { deleted: true, cleaned: { likes, comments, cats, favorites } };
+  return { deleted: true, cleaned: { likes, comments, cats, favorites, photos: photosRemoved } };
 }
 
 module.exports = { setCredentials, changePassword, deleteAccount };

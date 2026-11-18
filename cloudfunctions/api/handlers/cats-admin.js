@@ -13,12 +13,14 @@ const {
 } = require('../lib/photo-util');
 const { resolveTakenMonth } = require('../lib/photo-month');
 const { prepareRelations, persistRelations, removeRelationsForCat, relationsForCat } = require('../lib/relations');
-const { removeWhere, fetchAll } = require('../lib/db-util');
+const { removeWhere, fetchAll, updateWhere } = require('../lib/db-util');
 const { nextCover } = require('../lib/cats-util');
 const { findCat, mutateCat, photoVersionOf } = require('../lib/cat-store');
 const { deleteCloudFiles } = require('../lib/cloud-files');
 
 const FAVORITES = 'cat_favorites';
+const LIKES = 'cat_likes';
+const COMMENTS = 'comments';
 
 const CATS = 'cats';
 const MAX_LIMIT = 100;
@@ -187,7 +189,13 @@ async function submitCat({ db, cloud, user, payload }) {
     try {
       await persistRelations(db, { _id: res._id, sex: doc.sex }, relationItems, { now, actorId: user._id });
     } catch (e) {
-      // 关系写失败：回滚刚建的猫，避免用户看到报错但猫已进待审/重试产生重复档案
+      // 关系写失败：先清掉本次可能已写入的关系行，再回滚刚建的猫，
+      // 避免用户看到报错但留下无主 cat_relations（复查修复）
+      try {
+        await removeRelationsForCat(db, res._id);
+      } catch (relationErr) {
+        /* 关系清理失败不阻塞猫回滚 */
+      }
       try {
         await db.collection(CATS).doc(res._id).remove();
       } catch (rollbackErr) {
@@ -284,6 +292,35 @@ async function updateCat({ db, user, payload }) {
   await db.collection(CATS).doc(cat._id).update({
     data: { ...changed, ...tsPatch, updatedAt: now },
   });
+
+  // 并发改名 check-then-act 的写后复查（与 approve 同款）：
+  // 两个管理员并发改成同名时，后写的一方回滚名字并报 nameTaken，保证 approved 同名 ≤1。
+  if (nameChanged) {
+    try {
+      const dupRes = await db
+        .collection(CATS)
+        .where({ campus: finalCampus, name: finalName, status: 'approved', deleted: false })
+        .limit(10)
+        .get();
+      const conflicts = ((dupRes && dupRes.data) || []).filter(
+        (row) => row && row._id !== cat._id
+      );
+      if (conflicts.length) {
+        try {
+          await db.collection(CATS).doc(cat._id).update({
+            data: { name: cat.name, campus: cat.campus, updatedAt: Date.now() },
+          });
+        } catch (rollbackErr) {
+          console.error('[api] updateCat name rollback failed:', rollbackErr);
+        }
+        throw new ApiError('CONFLICT', 'err.cat.nameTaken');
+      }
+    } catch (e) {
+      if (e instanceof ApiError) throw e;
+      /* 复查读失败：保持已写入，避免回滚掉正常改名 */
+      console.error('[api] updateCat duplicate recheck failed:', e);
+    }
+  }
   return { applied: true, pending: false };
 }
 
@@ -291,13 +328,28 @@ async function deleteCat({ db, user, payload }) {
   if (!isAdmin(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
   const cat = await findCat(db, payload.id);
   if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
-  await db.collection(CATS).doc(cat._id).update({ data: { deleted: true, updatedAt: Date.now() } });
-  // 删猫时清理两端关系 + 收藏（PRD §5.1/§5.3）；清理失败不阻塞删猫，读取时目标过滤兜底
+  // 软删同时把冗余计数归零：明细已清，保留旧总数会破坏「总数 = 明细之和」不变式
+  await db.collection(CATS).doc(cat._id).update({
+    data: { deleted: true, likeTotal: 0, favoriteTotal: 0, updatedAt: Date.now() },
+  });
+  // 删猫时清理两端关系、收藏、点赞与评论（PRD §5.1/§5.3）：
+  // 以前漏了 cat_likes，会留下「已删猫的点赞明细」；对账/注销等路径会反复兜底。
   await removeRelationsForCat(db, cat._id);
+  const cleanups = [
+    removeWhere(db, FAVORITES, { catId: cat._id }),
+    removeWhere(db, LIKES, { catId: cat._id }),
+  ];
+  for (const task of cleanups) {
+    try {
+      await task;
+    } catch (e) {
+      /* 集合不存在 / 清理失败不阻塞删猫 */
+    }
+  }
   try {
-    await removeWhere(db, FAVORITES, { catId: cat._id });
+    await updateWhere(db, COMMENTS, { catId: cat._id }, { deleted: true, updatedAt: Date.now() });
   } catch (e) {
-    /* 集合不存在 / 清理失败不阻塞删猫 */
+    /* 评论集合不存在 / 清理失败不阻塞删猫 */
   }
   return { deleted: true };
 }

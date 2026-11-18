@@ -227,6 +227,9 @@ Page({
       wx.navigateTo({ url: '/pages/login/index' });
       return;
     }
+    this.favBusyByCat = this.favBusyByCat || {};
+    if (this.favBusyByCat[catId]) return;
+    this.favBusyByCat[catId] = true;
     this.favSeqByCat = this.favSeqByCat || {};
     const seq = (this.favSeqByCat[catId] || 0) + 1;
     this.favSeqByCat[catId] = seq;
@@ -249,6 +252,8 @@ Page({
       this.load();
     } catch (e) {
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
+    } finally {
+      this.favBusyByCat[catId] = false;
     }
   },
 
@@ -281,6 +286,8 @@ Page({
     this.likeSeqByCat = this.likeSeqByCat || {};
     const seq = (this.likeSeqByCat[catId] || 0) + 1;
     this.likeSeqByCat[catId] = seq;
+    // 与取消收藏一致：点赞期间作废在途列表刷新，避免旧快照覆盖计数
+    this.invalidateLoad();
     try {
       const res = await callApi(action, { catId });
       if (seq !== this.likeSeqByCat[catId]) return;

@@ -61,8 +61,11 @@ async function readAuthorRoles(db, comments) {
 }
 
 async function listComments({ db, user, payload }) {
-  const catId = payload.catId;
+  const catId = payload && payload.catId;
   if (!catId || typeof catId !== 'string') throw new ApiError('VALIDATION', 'err.cat.notFound');
+  // 猫不存在/已删除时不能再读评论（与 addComment 一致），防止删猫后的孤儿评论外泄
+  const cat = await findCat(db, catId);
+  if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
 
   const res = await db
     .collection(COMMENTS)

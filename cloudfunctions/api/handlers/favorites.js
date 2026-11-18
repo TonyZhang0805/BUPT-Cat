@@ -92,7 +92,19 @@ async function favorite({ db, user, payload }) {
   }
 
   if (!inserted) return { favorited: true, favoriteTotal: currentTotal(await findCat(db, cat._id)) };
-  const favoriteTotal = await bumpFavoriteTotal(db, cat._id, 1);
+  let favoriteTotal;
+  try {
+    favoriteTotal = await bumpFavoriteTotal(db, cat._id, 1);
+  } catch (e) {
+    // 明细写成功但计数写失败：回滚明细，避免「有收藏行但 favoriteTotal 永久少 1」
+    try {
+      await removeWhere(db, FAVORITES, { _id: favoriteId(user._id, cat._id) });
+    } catch (err) {
+      /* 回滚失败：记录由 reconcileFavorites 兜底 */
+      console.error('[api] favorite rollback failed', err);
+    }
+    throw e;
+  }
   return { favorited: true, favoriteTotal };
 }
 
@@ -110,7 +122,25 @@ async function unfavorite({ db, user, payload }) {
   if (!removed) {
     return { favorited: false, favoriteTotal: currentTotal(await findCat(db, cat._id)) };
   }
-  const favoriteTotal = await bumpFavoriteTotal(db, cat._id, -1);
+  let favoriteTotal;
+  try {
+    favoriteTotal = await bumpFavoriteTotal(db, cat._id, -1);
+  } catch (e) {
+    // 计数写失败：把收藏行恢复，保持「行存在 ⇔ favoriteTotal 含它」
+    try {
+      await db.collection(FAVORITES).add({
+        data: {
+          _id: favoriteId(user._id, cat._id),
+          userId: user._id,
+          catId: cat._id,
+          createdAt: (existing && existing.createdAt) || Date.now(),
+        },
+      });
+    } catch (err) {
+      console.error('[api] unfavorite rollback failed', err);
+    }
+    throw e;
+  }
   return { favorited: false, favoriteTotal };
 }
 

@@ -50,6 +50,7 @@ function buildText() {
     selectedCount: t('review.selectedCount'),
     preview: t('review.preview'),
     hint: t('my.photoGroupHint'),
+    retry: t('common.retry'),
     confirm: t('common.confirm'),
     cancel: t('common.cancel'),
     loading: t('common.loading'),
