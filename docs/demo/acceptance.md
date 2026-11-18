@@ -1158,6 +1158,29 @@ owner 确认：标签扩到 12 个（含新增「怕人」），每只猫最多�
 - 收尾：`test/` 云存储目录 `totalCount=0`；无「验证F」临时猫残留；待审 0；owner 会话正常（乐乐饲养员/owner）；演示猫照片未受影响。
 - **体验版 1.0.7 已上传**（owner 确认，代码包 390,788 bytes；上传任务 `confirmation_upload_1f0f28d8-...` → success），待 owner 在公众平台「版本管理 → 开发版本」选为体验版。云函数已先行部署（112 files / 219.2 KB）。
 
+## v2.13.7 体验版照片全部加载失败修复（云存储权限，2026-11-18）
+
+**现象**：体验版 1.0.7 由组员手机扫码后，所有猫咪照片（首页封面 / 详情 / 照片墙）和头像都显示灰色占位猫；owner 自己微信（含同一手机上未绑微信的测试账号）能显示照片但偶发慢。组员 vConsole 无红色报错。
+
+**根因**：云开发控制台 → 存储 → 权限设置当时为 **「仅创建者可读写」**。云存储 `cats/` 101 个照片、`avatars/` 4 个头像的 COS `Owner.ID` 全部是 owner 微信（`1533927872`，云存储写入走客户端 `wx.cloud.uploadFile`），所以只有 owner 本人能通过 `wx.cloud.getTempFileURL` 换取 URL；其他微信用户按文件失败（`status !== 0`，不抛 JS 异常），客户端 `utils/cats.js#resolveTempUrls` 对失败项静默回退 `/images/cat-placeholder.png`，于是「所有猫都是灰占位图、控制台无报错」。
+
+**证据**：
+- 权限设置项：owner 在控制台确认为「仅创建者可读写」。
+- 修改前：无签名、无身份信息的 CDN 裸 URL `GET https://636c-cloud1-...tcb.qcloud.la/cats/...jpg` → **HTTP 403**。
+- 存储 `list`：`cats/` 101 个文件、`avatars/` 4 个文件，Owner 全部为 `1533927872`（不存在「组员自己上传的文件」）。
+- 修改后：同一批裸 URL（抽查 6 个 cats/avatars 文件）→ **HTTP 200**、`content-type: image/jpeg`。
+
+**修复**：云开发控制台 → 存储 → 权限设置改为 **「所有用户可读，仅创建者可写」**（与「客户端只读展示、写操作走云函数；用户 `wx.cloud.uploadFile` 上传自有文件」的既有设计一致）。**即时生效，无需重新上传体验版**；组员退出重进或下拉刷新即可看到照片。
+
+**模拟器复验（真实云、owner 身份）**：
+- 冷启动（清 storage 后 `reLaunch`）首页 16 只猫、14 个封面 URL 全部解析成功，截图照片正常（`aclfix-index.jpg`）。
+- 详情页封面 + 关系封面正常（`aclfix-detail.jpg`）；照片墙 `loading:false`、`loadError:''`、3 个月份分组 18 张照片全部有 URL（`aclfix-gallery.jpg`）。
+- `我的` 页头像正常渲染（`aclfix-me.jpg`；事故截图里为灰色空圈）。
+- 客户端 `wx.cloud.getTempFileURL` 返回 `status:0`。
+- 跨账号（组员微信）复验：组员完全退出小程序重新扫码 + 下拉刷新后，照片全部正常加载（owner 2026-11-18 17:2x 确认），事故闭环。
+
+**防回归**：已写入 `AGENTS.md`「环境与坑」与 `docs/demo/env-notes.md`。客户端对 `getTempFileURL` 失败项目前是静默回退，放大了排查难度；后续（演示后）可加失败日志/重试提示，本次为降低演示前风险不改客户端代码。
+
 ## 独立审查与修复（2026-11-17 晚，v2 合入后）
 
 两个只读 reviewer（后端/小程序端）审查 v2 diff，发现并已修复：
