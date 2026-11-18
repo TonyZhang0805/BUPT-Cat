@@ -26,6 +26,48 @@ function photoEditState(input) {
   };
 }
 
+// 删除照片后的槽位状态（owner 2026-11-18 修复）：
+// - 传 removePhotoId：点原照片右上角 ×，删掉这张原照片；
+// - 不传 removePhotoId：点预览区的「移除」，丢弃当前新图。如果这张新图本来是点原照片
+//   换出来的（replacePhotoId 指向原图），原图也必须一起删掉——否则会「删掉新图后
+//   旧图又露出来」，用户看到的是「移除无效」。
+// 返回的字段可直接 setData；slotEmpty 表示槽位回到「从未选照片」的初始状态。
+function photoRemovePatch(input) {
+  const existingPhotos = ((input && input.existingPhotos) || []).filter(
+    (photo) => photo && photo.photoId
+  );
+  const hasPreview = !!(input && input.photoPreview);
+  const replacePhotoId = (input && input.replacePhotoId) || '';
+  const removePhotoId = (input && input.removePhotoId) || '';
+  let nextPhotos = existingPhotos;
+  let dropPreview = false;
+
+  if (removePhotoId) {
+    nextPhotos = existingPhotos.filter((photo) => photo.photoId !== removePhotoId);
+    // 删的正是「正在换图」的原照片：新图预览也一起作废
+    dropPreview = hasPreview && replacePhotoId === removePhotoId;
+  } else if (hasPreview) {
+    dropPreview = true;
+    // 预览的新图是在替换原照片：原照片一并删掉（本次修复的核心）
+    if (replacePhotoId) {
+      nextPhotos = existingPhotos.filter((photo) => photo.photoId !== replacePhotoId);
+    }
+  }
+
+  const photoPreview = dropPreview ? '' : (input && input.photoPreview) || '';
+  return {
+    existingPhotos: nextPhotos,
+    photoPreview,
+    photoTempFile: dropPreview ? null : (input && input.photoTempFile) || null,
+    replacePhotoId: dropPreview ? '' : (input && input.replacePhotoId) || '',
+    // 删掉的原照片张数（用来判断是否需要把拍摄月份重置回本月）
+    droppedExisting: nextPhotos.length < existingPhotos.length,
+    // 是否丢弃了正在预览的新图（页面据此清掉后台上传任务与状态）
+    droppedPreview: dropPreview,
+    slotEmpty: nextPhotos.length === 0 && !photoPreview,
+  };
+}
+
 // 提交参数：保留哪些原照片、是否替换某张、是否带新图
 function photoSubmitParams(input) {
   const existingPhotos = ((input && input.existingPhotos) || []).filter(
@@ -41,4 +83,4 @@ function photoSubmitParams(input) {
   };
 }
 
-module.exports = { MAX_PENDING_PHOTOS, photoEditState, photoSubmitParams };
+module.exports = { MAX_PENDING_PHOTOS, photoEditState, photoRemovePatch, photoSubmitParams };
