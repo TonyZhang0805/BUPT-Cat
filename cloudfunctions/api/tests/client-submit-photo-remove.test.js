@@ -33,8 +33,11 @@ function loadPage() {
       uploadFile: () => new Promise(() => {}),
     },
     showToast: (opts) => toasts.push((opts && opts.title) || ''),
+    showLoading: () => {},
+    hideLoading: () => {},
     stopPullDownRefresh: () => {},
     chooseMedia: () => {},
+    navigateBack: () => {},
   };
   delete require.cache[require.resolve(PAGE_PATH)];
   require(PAGE_PATH);
@@ -288,4 +291,37 @@ test('retryLoadMySubmission：置回加载态并重新请求', () => {
   assert.equal(page.data.mySubmissionLoading, true);
   assert.equal(page.data.mySubmissionLoadError, '');
   assert.equal(calls, 1);
+});
+
+
+test('onSubmit：我的提交带回 photosVersion；服务端 VALIDATION 失败时清理已上传候选文件', async () => {
+  const { config, deletedFiles } = loadPage();
+  const page = makePage(config);
+  page.data.isMySubmission = true;
+  page.data.isEdit = true;
+  page.data.canEditSubmission = true;
+  page.data.existingPhotos = [P1];
+  page.data.photoPreview = 'tmp-new';
+  page.data.photoTempFile = { tempFilePath: 'tmp-new', size: 1000 };
+  page.data.replacePhotoId = 'p1';
+  page.data.photoTakenMonth = '2026-11';
+  page.photosVersion = 7;
+  page.photoUploadResult = { fileId: 'cloud://fake/candidate.jpg' };
+  page.photoUploadToken = 3;
+
+  let captured = null;
+  global.wx.cloud.callFunction = async (options) => {
+    captured = options;
+    return { result: { ok: false, code: 'VALIDATION', msgKey: 'err.photo.invalidParams' } };
+  };
+  const { showToast } = global.wx;
+  global.wx.showToast = showToast;
+
+  await page.onSubmit();
+
+  assert.ok(captured, '应该发起 updateMySubmission');
+  assert.equal(captured.data.payload.photosVersion, 7, '重新提交要带上加载时的照片版本');
+  assert.deepEqual(deletedFiles, ['cloud://fake/candidate.jpg'], '明确被拒的新图文件要清理');
+  assert.equal(page.photoUploadResult, null);
+  assert.equal(page.data.photoPreview, 'tmp-new', '本地预览保留，重试时可以重新上传');
 });

@@ -471,6 +471,9 @@ module.exports = {
   'err.photo.notPending': '该照片当前不可删除',
   'err.photo.approvedCannotDelete': '已通过审核的照片不能删除',
   'err.photo.monthInvalid': '拍摄时间不合法（不能晚于本月）',
+  'err.photo.stale': '照片已被更新，请刷新后重试',
+  'err.photo.invalidParams': '照片参数有误，请刷新后重试',
+  'err.photo.alreadyReviewed': '照片已被审核，无法更换',
   'err.photo.uploadTimeout': '照片上传超时，请检查网络后重试',
   'err.network': '网络异常，请重试',
 
