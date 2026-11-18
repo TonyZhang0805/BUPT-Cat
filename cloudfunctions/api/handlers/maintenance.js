@@ -77,6 +77,10 @@ async function reconcileLikes({ db, user }) {
   const userIds = new Set(users.map((row) => row && row._id).filter(Boolean));
   const cats = await fetchAll(db, CATS, {});
   const catById = new Map(cats.filter((cat) => cat && cat._id).map((cat) => [cat._id, cat]));
+  // 软删文档上的点赞同样不可达，按孤儿处理（否则删猫后的测试点赞会永远残留）
+  const activeCatIds = new Set(
+    cats.filter((cat) => cat && cat._id && cat.deleted !== true).map((cat) => cat._id)
+  );
   const rows = await fetchAll(db, LIKES, {});
 
   const staleUserRows = [];
@@ -88,7 +92,7 @@ async function reconcileLikes({ db, user }) {
       staleUserRows.push(row);
       return;
     }
-    if (!row.catId || !catById.has(row.catId)) {
+    if (!row.catId || !activeCatIds.has(row.catId)) {
       orphanCatRows.push(row);
       return;
     }
