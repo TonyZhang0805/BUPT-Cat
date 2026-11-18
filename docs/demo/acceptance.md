@@ -1156,7 +1156,7 @@ owner 确认：标签扩到 12 个（含新增「怕人」），每只猫最多�
 - `cleanupDeletedCatComments`：30 只历史软删猫、13 条评论软删。
 - 最终 invariant：`cat_likes` 仅剩 **6 行**（全部为 owner 真实点赞：5+7+1+8+3+1=25），所有猫 `likeTotal` = 明细之和；无点赞猫全部为 0；`花花` 详情 `likeTotal=5, myLikeCount=5`（owner 真实点赞保留）。
 - 收尾：`test/` 云存储目录 `totalCount=0`；无「验证F」临时猫残留；待审 0；owner 会话正常（乐乐饲养员/owner）；演示猫照片未受影响。
-- 按要求**未上传新体验版**。
+- **体验版 1.0.7 已上传**（owner 确认，代码包 390,788 bytes；上传任务 `confirmation_upload_1f0f28d8-...` → success），待 owner 在公众平台「版本管理 → 开发版本」选为体验版。云函数已先行部署（112 files / 219.2 KB）。
 
 ## 独立审查与修复（2026-11-17 晚，v2 合入后）
 
