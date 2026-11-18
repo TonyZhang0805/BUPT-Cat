@@ -1177,7 +1177,7 @@ owner 确认：标签扩到 12 个（含新增「怕人」），每只猫最多�
 - 详情页封面 + 关系封面正常（`aclfix-detail.jpg`）；照片墙 `loading:false`、`loadError:''`、3 个月份分组 18 张照片全部有 URL（`aclfix-gallery.jpg`）。
 - `我的` 页头像正常渲染（`aclfix-me.jpg`；事故截图里为灰色空圈）。
 - 客户端 `wx.cloud.getTempFileURL` 返回 `status:0`。
-- 跨账号（组员微信）复验：待组员重新扫码 / 下拉刷新确认（本记录更新时 owner 正在确认）。
+- 跨账号（组员微信）复验：组员完全退出小程序重新扫码 + 下拉刷新后，照片全部正常加载（owner 2026-11-18 17:2x 确认），事故闭环。
 
 **防回归**：已写入 `AGENTS.md`「环境与坑」与 `docs/demo/env-notes.md`。客户端对 `getTempFileURL` 失败项目前是静默回退，放大了排查难度；后续（演示后）可加失败日志/重试提示，本次为降低演示前风险不改客户端代码。
 
