@@ -56,6 +56,8 @@ const ACTIONS = {
   ensureCollections: { auth: true, run: maintenance.ensureCollections },
   backfillPhotoMonths: { auth: true, run: maintenance.backfillPhotoMonths },
   reconcileLikes: { auth: true, run: maintenance.reconcileLikes },
+  reconcileFavorites: { auth: true, run: maintenance.reconcileFavorites },
+  cleanupDeletedCatComments: { auth: true, run: maintenance.cleanupDeletedCatComments },
 
   listComments: { auth: 'optional', run: comments.listComments },
   addComment: { auth: true, run: comments.addComment },

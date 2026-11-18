@@ -262,6 +262,7 @@ Page({
       // 编辑档案的校区可能在表单加载后才回填：关系弹层的校区 tab 要跟着重算
       this.setData({ relCampusTabs: this.buildRelCampusTabs() });
       this.decorateRelations(relations);
+      this.formSnapshot = this.makeFormSnapshot();
       const nav = this.selectComponent('#nav');
       if (nav && nav.refreshLang) nav.refreshLang();
     } catch (e) {
@@ -365,6 +366,7 @@ Page({
       this.refreshPhotoSlot();
       this.initialRelationSig = this.relationSignature(relations);
       this.decorateRelations(relations);
+      this.formSnapshot = this.makeFormSnapshot();
       const nav = this.selectComponent('#nav');
       if (nav && nav.refreshLang) nav.refreshLang();
     } catch (e) {
@@ -1115,13 +1117,48 @@ Page({
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
     }
   },
+  // 下拉刷新前的未保存修改快照：改动过就先确认，避免误触把长表单重填
+  makeFormSnapshot() {
+    return JSON.stringify({
+      form: this.data.form,
+      relations: (this.data.relations || [])
+        .map((rel) => `${rel.catId}:${rel.type}`)
+        .sort(),
+      photo: {
+        existing: (this.data.existingPhotos || []).map((photo) => photo.photoId).sort(),
+        preview: this.data.photoPreview || '',
+        replace: this.data.replacePhotoId || '',
+      },
+    });
+  },
+
+  hasUnsavedChanges() {
+    if (!this.editId || !this.formSnapshot) return false;
+    return this.makeFormSnapshot() !== this.formSnapshot;
+  },
+
+  confirmDiscardUnsaved() {
+    return new Promise((resolve) => {
+      wx.showModal({
+        title: t('submit.unsavedRefreshTitle'),
+        content: t('submit.unsavedRefreshContent'),
+        confirmText: t('common.confirm'),
+        cancelText: t('common.cancel'),
+        success: (res) => resolve(!!(res && res.confirm)),
+        fail: () => resolve(false),
+      });
+    });
+  },
+
   // 下拉刷新：编辑模式下重新拉一次档案（新建模式无数据可刷，直接收起）
   async onPullDownRefresh() {
     try {
+      if (!this.editId) return;
+      if (this.hasUnsavedChanges() && !(await this.confirmDiscardUnsaved())) return;
       // 我的提交编辑走 getMySubmission；getCat 对普通用户只返回已通过档案，
       // 这里若用 loadForEdit 会误报 err.cat.notFound 且刷新无效（owner 2026-11-18 修复）
       if (this.data.isMySubmission) await this.loadMySubmissionForEdit();
-      else if (this.editId) await this.loadForEdit();
+      else await this.loadForEdit();
     } finally {
       wx.stopPullDownRefresh();
     }

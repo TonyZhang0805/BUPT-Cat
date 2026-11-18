@@ -394,6 +394,7 @@ test('submitCat：关系写失败时回滚刚建的猫，不留半成品（M2）
     /relation write failed/
   );
   assert.equal(db.all('cats').filter((row) => row.name === '关系写失败测试').length, 0, '半成品猫已回滚');
+  assert.equal(db.all('cat_relations').length, 0, '本次已写的关系行也要清掉');
 });
 
 test('reject：驳回待审新猫时清理提交时预存的关系', async () => {

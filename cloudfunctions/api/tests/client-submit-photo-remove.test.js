@@ -46,6 +46,9 @@ function loadPage() {
     stopPullDownRefresh: () => {},
     chooseMedia: () => {},
     navigateBack: () => {},
+    showModal: (opts) => {
+      if (opts && opts.success) opts.success({ confirm: false });
+    },
   };
   delete require.cache[require.resolve(PAGE_PATH)];
   require(PAGE_PATH);
@@ -512,3 +515,31 @@ test('relations 弹层切校区：旧请求后到不能覆盖新校区列表', a
 function nodeSetCallFunction(fn) {
   global.wx.cloud.callFunction = fn;
 }
+
+
+test('下拉刷新：编辑页有未保存修改时先确认；取消则不重新加载', async () => {
+  const { config } = loadPage();
+  const page = makePage(config);
+  page.editId = 'c1';
+  page.data.isMySubmission = true;
+  page.formSnapshot = page.makeFormSnapshot();
+  page.data.form = { ...page.data.form, name: '用户刚改的新名字' };
+  let loadCalls = 0;
+  page.loadMySubmissionForEdit = async () => {
+    loadCalls += 1;
+  };
+  let modalCalls = 0;
+  global.wx.showModal = (opts) => {
+    modalCalls += 1;
+    if (opts && opts.success) opts.success({ confirm: false });
+  };
+  await page.onPullDownRefresh();
+  assert.equal(modalCalls, 1, '有未保存修改应弹确认');
+  assert.equal(loadCalls, 0, '取消后不能丢修改');
+
+  global.wx.showModal = (opts) => {
+    if (opts && opts.success) opts.success({ confirm: true });
+  };
+  await page.onPullDownRefresh();
+  assert.equal(loadCalls, 1, '确认后才重新加载');
+});

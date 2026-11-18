@@ -1115,6 +1115,41 @@ owner 确认：标签扩到 12 个（含新增「怕人」），每只猫最多�
 | updateCat 局部写 | owner 创建临时已通过档案 → 只改 name → intro 保持原值；`deleteCat` 后 `getCat` → `NOT_FOUND` |
 | 清理 | `listCats` 无「验证F74」残留、待审 0、云存储 `test/` 为空；演示猫「橘座」照片文件 info 200 完好；owner 会话已恢复（乐乐饲养员/owner） |
 
+## 点赞数据治理与第二轮复查验收（v2.13.5 / v2.13.6，2026-11-18）
+
+### 点赞清理（线上真实云）
+
+**根因**：种子猫预置虚假 `likeTotal`（12/7/21…）且无 `cat_likes` 明细；历史测试点赞指向已删除用户/猫，导致所有真实用户取消赞后仍有赞。
+
+| 步骤 | 结果 |
+|---|---|
+| 清理前 | 猫 `likeTotal` 合计 **127**（种子伪造 + 真实 rows）；`cat_likes` 16 行，owner 真实点赞 25 次 |
+| 部署 `reconcileLikes` 后执行 | `catsAdjusted:11`、`beforeTotal:127` → `afterTotal:25`；`removedStaleUserLikes:0`、`removedOrphanCatLikes:0`（无缺失用户行，主要清种子伪造） |
+| 第二次执行（幂等） | `catsAdjusted:0`、`beforeTotal=afterTotal=25` |
+| 清理后 | 橘座/西特乐/大白/团子等 → 0；花花 5、小八嘎 7、奶油 8、token 3、站站 1、年糕 1（均为 owner 真实点赞，按要求保留）；`cat likeTotal = cat_likes.count 之和` |
+| 端到端 | 临时已通过猫 like×2 → total 2 → unlike×2 → total 0；删除临时猫后 `getCat` NOT_FOUND，无残留 |
+| 种子数据 | `lib/seed-data.js` 种子猫 `likeTotal` 全部改为 0，避免下次 seed 重新写入虚假总数 |
+
+### 第二轮只读 agent 复查（3 个）修复
+
+| 编号 | 问题 | 修复 |
+|---|---|---|
+| F75-1 | `reconcileLikes` 快照窗口内新用户/新猫的真实点赞被误删；绝对值写回覆盖窗口内 like/unlike | 删除前二次确认用户/猫仍缺失；读失败保留并计入；likeTotal 改原子 `inc` 增量；新增 >100/并发/幂等/未知读回归 |
+| F75-2 | `deleteAccount` 绝对值回补覆盖并发点赞；清理失败仍扣计数；>100 点赞漏回补；不撤回本人 pending/rejected 照片 | 改为按实际剩余明细原子 `inc` 回补；失败不扣；分页取全量；撤回他人猫上本人未通过照片并清文件/回退封面 |
+| F75-3 | like/unlike、favorite/unfavorite 两笔写非原子，第二笔失败永久 skew | 第二笔失败回滚明细；新增 `reconcileFavorites`、`cleanupDeletedCatComments` |
+| F75-4 | `deleteCat` 清了明细但 `likeTotal/favoriteTotal` 不归零；评论批量软删可能超单次 update 上限 | 软删同时归零；批量评论改 `updateWhere` 循环 |
+| F75-5 | `updateCat` 并发改名 TOCTOU 产生两条同名 approved | 写后复查/回滚，approved 同校区同名 ≤1 |
+| F75-6 | `submitCat` 关系半失败回滚猫后遗留孤儿关系行 | 回滚前 `removeRelationsForCat` |
+| F75-7 | `listComments` 不校验猫存在/未删；`fetchAll` 无固定排序 | 增加猫校验；`fetchAll` 固定 `orderBy('_id','asc')` |
+| F75-8 | 首页静默登录非 UNAUTHORIZED 失败也会走微信 login → 静默换号/丢身份 | 只有 UNAUTHORIZED 才清 token 登录；新增 `client-index-login` 回归 |
+| F75-9 | 首页加载失败空白无重试；首页/收藏/详情刷新与点赞/收藏并发时旧快照覆盖新计数 | 首页 loading/error+重试+空态重算；在途刷新作废/重拉；收藏按钮连点守卫 |
+| F75-10 | 详情评论系统昵称切语言不刷新；审核详情上传者昵称未 `displayNickname`、全角冒号硬编码 | 保留 rawNickname 动态翻译；上传者昵称 `displayNickname` + `audit.uploaderLine` i18n |
+| F75-11 | 详情/审核预览个别 URL 失败时点 A 看 B；my-photos 错误无重试；编辑页下拉刷新静默丢未保存修改 | 定位失败不回退；补重试；有未保存修改先弹确认 |
+
+**自动化**：云函数单测 **574/574**（新增 12 条）；i18n **554/554**；标签/品种一致；全部 JS `node --check` 通过。真实云清理只操作临时猫/临时照片并已清理（`test/` 云存储目录为空）；演示猫照片未受影响；owner 会话已恢复。
+
+**待办**：本轮云函数改动需重新部署后再执行一次 `reconcileLikes`/`cleanupDeletedCatComments` 清掉最后一条 count=0 临时行；按要求**未上传新体验版**。
+
 ## 独立审查与修复（2026-11-17 晚，v2 合入后）
 
 两个只读 reviewer（后端/小程序端）审查 v2 diff，发现并已修复：

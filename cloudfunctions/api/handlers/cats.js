@@ -223,7 +223,22 @@ async function like({ db, user, payload }) {
   }
 
   const count = await bumpLikeCount(db, user._id, cat._id, 1);
-  const likeTotal = await bumpLikeTotal(db, cat._id, 1);
+  let likeTotal;
+  try {
+    likeTotal = await bumpLikeTotal(db, cat._id, 1);
+  } catch (e) {
+    // 明细 +1 成功但总数写失败：回滚明细，避免 count 与 likeTotal 永久差 1
+    const dec = db.command && db.command.inc ? db.command.inc(-1) : -1;
+    try {
+      await db
+        .collection(LIKES)
+        .where({ _id: `${user._id}_${cat._id}`, count })
+        .update({ data: { count: dec } });
+    } catch (err) {
+      console.error('[api] like rollback failed', err);
+    }
+    throw e;
+  }
   return { count, likeTotal };
 }
 
@@ -254,7 +269,21 @@ async function unlike({ db, user, payload }) {
       .update({ data: { count: dec } });
     const updated = (res && res.stats && res.stats.updated) || 0;
     if (updated === 1) {
-      return { count: previous - 1, likeTotal: await bumpLikeTotal(db, cat._id, -1) };
+      try {
+        return { count: previous - 1, likeTotal: await bumpLikeTotal(db, cat._id, -1) };
+      } catch (e) {
+        // 总数写失败：把 count 加回去，保持明细与总数一致
+        const inc = db.command && db.command.inc ? db.command.inc(1) : 1;
+        try {
+          await db
+            .collection(LIKES)
+            .where({ _id: likeId, count: previous - 1 })
+            .update({ data: { count: inc } });
+        } catch (err) {
+          console.error('[api] unlike rollback failed', err);
+        }
+        throw e;
+      }
     }
     // 条件不命中 = 并发改了 count，重读后重试
   }

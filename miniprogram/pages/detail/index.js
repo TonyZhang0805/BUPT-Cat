@@ -111,6 +111,14 @@ Page({
       this.applyPhotoDisplay();
     }
     if (this.rawRelations) this.setData({ relations: this.buildRelationCards() });
+    if (this.data.comments && this.data.comments.length) {
+      this.setData({
+        comments: this.data.comments.map((c) => ({
+          ...c,
+          nickname: displayNickname(c.rawNickname !== undefined ? c.rawNickname : c.nickname),
+        })),
+      });
+    }
   },
 
   async loadAll() {
@@ -163,6 +171,9 @@ Page({
       this.setData({ loadError: t('cat.notFound') });
       return;
     }
+    const seq = (this.catLoadSeq || 0) + 1;
+    this.catLoadSeq = seq;
+    this.catLoading = true;
     try {
       const res = await callApi('getCat', { id: this.data.id });
       const cat = res.cat;
@@ -172,6 +183,7 @@ Page({
       const coverFileId = coverPhoto ? coverPhoto.fileId : null;
       const allFileIds = (cat.photos || []).map((p) => p.fileId).concat(relations.map((r) => r && r.coverFileId));
       const urlMap = await resolveTempUrls(allFileIds.concat([coverFileId]));
+      if (seq !== this.catLoadSeq) return;
       // 关系原始数据留一份：切语言时只重建 typeLabel，不用重新请求
       this.rawRelations = relations;
       this.relationUrlMap = urlMap;
@@ -192,8 +204,11 @@ Page({
       this.applyPhotoDisplay();
       this.decorate(cat);
     } catch (e) {
+      if (seq !== this.catLoadSeq) return;
       // 加载失败清掉旧档案，避免「已失效内容 + 错误提示」同时可点（复查修复）
       this.setData({ loadError: t(keyForError(e)), cat: null });
+    } finally {
+      if (seq === this.catLoadSeq) this.catLoading = false;
     }
   },
 
@@ -220,14 +235,22 @@ Page({
 
   async loadComments() {
     if (!this.data.id) return;
+    const seq = (this.commentsLoadSeq || 0) + 1;
+    this.commentsLoadSeq = seq;
     this.setData({ commentsLoading: true });
     try {
       const { comments } = await callApi('listComments', { catId: this.data.id });
+      if (seq !== this.commentsLoadSeq) return;
       this.setData({
-        comments: (comments || []).map((c) => ({ ...c, nickname: displayNickname(c.nickname) })),
+        comments: (comments || []).map((c) => ({
+          ...c,
+          rawNickname: c.nickname,
+          nickname: displayNickname(c.nickname),
+        })),
         commentsLoading: false,
       });
     } catch (e) {
+      if (seq !== this.commentsLoadSeq) return;
       this.setData({ commentsLoading: false });
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
     }
@@ -258,6 +281,8 @@ Page({
         'cat.likeTotal': res.likeTotal,
         'cat.myLikeCount': res.count,
       });
+      // 详情刷新与点赞并发：旧快照晚到会覆盖刚应用的计数 → 重拉一次
+      if (this.catLoading) this.loadCat();
     } catch (e) {
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
     }
@@ -267,12 +292,14 @@ Page({
   onFavoriteTap() {
     const cat = this.data.cat;
     if (!cat) return;
+    if (this.favBusy) return; // 请求中忽略连点，避免两次都按旧状态发同向请求
     this.changeFavorite(cat.myFavorited ? 'unfavorite' : 'favorite');
   },
 
   async changeFavorite(action) {
     const cat = this.data.cat;
     if (!cat) return;
+    this.favBusy = true;
     if (!getToken()) {
       wx.showToast({ title: t('fav.loginRequired'), icon: 'none' });
       wx.navigateTo({ url: '/pages/login/index' });
@@ -287,8 +314,11 @@ Page({
         'cat.favoriteTotal': res.favoriteTotal,
         'cat.myFavorited': !!res.favorited,
       });
+      if (this.catLoading) this.loadCat();
     } catch (e) {
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
+    } finally {
+      this.favBusy = false;
     }
   },
 
@@ -326,9 +356,14 @@ Page({
 
   // 整屏预览：缩略图与封面共用（用户反馈「照片格子点不动」）
   previewAt(currentUrl) {
-    const urls = (this.data.photoUrls || []).map((p) => p.url).filter(Boolean);
-    if (!urls.length) return false;
-    wx.previewImage({ urls, current: urls.indexOf(currentUrl) >= 0 ? currentUrl : urls[0] });
+    // 只预览真正解析成功的云图；占位图不放进预览列表，定位失败也不回退到第一张
+    const urls = (this.data.photoUrls || [])
+      .map((p) => p.url)
+      .filter((url) => url && url !== PLACEHOLDER);
+    if (!urls.length || !currentUrl || currentUrl === PLACEHOLDER) return false;
+    const current = urls.indexOf(currentUrl) >= 0 ? currentUrl : null;
+    if (!current) return false;
+    wx.previewImage({ urls, current });
     return true;
   },
 
@@ -433,11 +468,17 @@ Page({
     this.commentSending = true;
     try {
       const { comment } = await callApi('addComment', { catId: this.data.id, content });
-      const newComment = { ...comment, nickname: displayNickname(comment.nickname) };
+      const newComment = {
+        ...comment,
+        rawNickname: comment.nickname,
+        nickname: displayNickname(comment.nickname),
+      };
       this.setData({
         comments: [newComment].concat(this.data.comments),
         commentDraft: '',
       });
+      // 发送期间若正好有评论列表刷新，旧快照会把刚发的评论覆盖掉 → 重拉
+      if (this.data.commentsLoading) this.loadComments();
     } catch (e) {
       const msg = e.code === 'MUTED' ? t('comment.muted') : t(keyForError(e));
       wx.showToast({ title: msg, icon: 'none' });

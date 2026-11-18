@@ -46,7 +46,11 @@
     ></cat-card>
   </view>
 
-  <view class="empty" wx:if="{{!loading && !cats.length}}">{{emptyText}}</view>
+  <view class="empty" wx:if="{{loadError}}">
+    {{loadError}}
+    <view class="retry" bindtap="loadCats">{{txt.retry}}</view>
+  </view>
+  <view class="empty" wx:elif="{{!loading && !cats.length}}">{{emptyText}}</view>
   <view class="loading" wx:if="{{loading}}">{{txt.loading}}</view>
 
   <view class="fab" bindtap="goAddCat">＋ {{txt.addCat}}</view>
