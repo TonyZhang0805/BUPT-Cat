@@ -7,6 +7,7 @@ const CODE_KEY = {
   VALIDATION: 'err.VALIDATION',
   CONFLICT: 'err.CONFLICT',
   AI_NOT_CONFIGURED: 'err.AI_NOT_CONFIGURED',
+  INTERNAL: 'err.INTERNAL',
   NETWORK: 'err.network',
 };
 

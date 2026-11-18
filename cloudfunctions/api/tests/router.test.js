@@ -33,7 +33,7 @@ test('handler 抛 ApiError 时转成 fail 返回体（不抛到外层）', async
   assert.deepEqual(out, { ok: false, code: 'FORBIDDEN', msgKey: 'err.forbidden' });
 });
 
-test('handler 抛普通异常时返回 VALIDATION 兜底（不泄露 message）', async () => {
+test('handler 抛普通异常时返回 INTERNAL 兜底（不泄露 message）', async () => {
   const route = createRouter({
     boom: async () => {
       throw new Error('内部细节不应外泄');
@@ -41,7 +41,8 @@ test('handler 抛普通异常时返回 VALIDATION 兜底（不泄露 message）'
   });
   const out = await route({ action: 'boom' });
   assert.equal(out.ok, false);
-  assert.equal(out.code, 'VALIDATION');
+  assert.equal(out.code, 'INTERNAL');
+  assert.equal(out.msgKey, 'err.INTERNAL');
   assert.equal(out.message, undefined);
 });
 

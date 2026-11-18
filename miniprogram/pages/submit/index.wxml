@@ -2,11 +2,11 @@
   <nav-bar id="nav" title-key="{{titleKey}}" show-back="{{true}}"></nav-bar>
 
   <!-- 我的提交编辑：加载完成前不展示表单，避免用户先选图/改字段后被加载结果覆盖；
-       加载失败时只显示重试入口，避免用空表单提交把原照片/关系清掉（owner 2026-11-18 修复） -->
-  <view class="card" wx:if="{{isMySubmission && mySubmissionLoading}}">
+       加载失败时只显示重试入口，避免用空表单提交把原照片/关系清掉（我的提交与管理员编辑档案共用）（owner 2026-11-18 修复） -->
+  <view class="card" wx:if="{{isEdit && mySubmissionLoading}}">
     <view class="hint center" id="my-submission-loading">{{txt.loading}}</view>
   </view>
-  <view class="card" wx:if="{{isMySubmission && mySubmissionLoadError}}">
+  <view class="card" wx:if="{{isEdit && mySubmissionLoadError}}">
     <view class="hint center">{{mySubmissionLoadError}}</view>
     <view class="retry-btn" id="btn-retry-my-submission" bindtap="retryLoadMySubmission">{{txt.retry}}</view>
   </view>

@@ -1,8 +1,8 @@
 # BUPT 校园猫 v2 PRD / 开发计划 / 测试验收
 
-- 版本：v2.13.3
-- 日期：2026-11-18（v2.13.3 服务端审计修复：云文件删除前引用校验（F1）、照片并发版本 CAS（F2）、历史多照片收敛（F3）、replaceMyPendingPhoto 旧文件清理/投影/错误码（F4/F6/F7）、撤回幂等与并发编辑文件清理（F5/F13）、列表 >100 分页（F9）、keepPhotoIds 类型校验（F10）、失败上传清理（F11）、封面只指已通过照片（F12）；v2.13.2「我的提交」照片移除修复：换图预览中点「移除」现在会连被替换的原照片一起删掉，槽位回到「+ 选择照片」初始入口，不再出现「删掉新图后旧图又露出来」；同轮修复编辑页加载竞态/加载失败可提交/下拉刷新用错接口/退出不清理未提交上传/上传文案不更新/切语言月份标签不刷新等客户端逻辑问题（见 §3.13）；v2.13.1 并发取消赞修复：`unlike` 改为条件自减（CAS），只有真正减成功才扣 `likeTotal`，修复同一用户快速连点两次「取消赞」时个人计数归零但总数永久虚高的 bug；v2.13 性格标签扩展：5 → 12，新增「粘人 / 高冷 / 怕人 / 活泼 / 慵懒 / 好奇 / 会凶」，保留原 5 个 key，每只猫最多选 4 个；同一版本修复代码审计发现的并发删除、封面回退、状态位类型、改名查重、切语言勾选丢失等问题（见 §3.12）；v2.12 移除「待审编辑」审核流程：普通用户不再能对已通过猫提交待审修改，审核中心/我的提交只剩「添加新猫 / 添加照片」两类，`updateCat` 改为仅管理员；v2.11 未登录入口收紧：「我的」未登录改标题「登录」且隐藏底部 tabBar，登录页未登录隐藏返回箭头与 tabBar，登录后恢复；v2.10 详情页「查看全部」按钮常显 + 照片墙管理员批量删除（选择模式/全选/确认删除，普通用户仍不可删）；v2.9 并发写照片数据修复：上传改原子追加 + 照片写路径乐观锁，修复「一次上传 9 张只落库 8 张」；v2.8 我的提交照片状态只保留「待审核/已审核」两态：还有未审核照片 → 待审核，全部审完 → 已审核，审核完成的批量上传仍保留在列表；v2.7 我的提交照片分组：同一次上传合成一条提交，点开看每张「已通过/已驳回/待审」状态，未通过可多选删除、有已通过不能整组删；v2.6 审核修复：待审照片仅上传者可见、一次提交多张照片批量审核、审核/我的提交筛选 chips 高亮与切换修复、审核详情上传者昵称取真实上传者；v2.5 性能优化：重新提交/上传照片逐级压缩 + 选图后台上传 + 批量并发上传 + 全链路超时兜底 + 启动预热；v2.4 增补：待审提交照片单槽位「删光可重选」、提交者可删除待审/被驳回提交；v2.3 增补：我的提交查看/编辑/重新提交、审核中心扁平搜索筛选、集合初始化改为部署前自动完成）
-- 状态：v2.0–v2.13.3 已完成并合入
+- 版本：v2.13.4
+- 日期：2026-11-18（v2.13.4 全项目复查修复：并发审核同名 TOCTOU、管理员编辑并发丢字段、注销 rejected 提交级联、照片删除幂等/数量上限、读侧状态位归一、INTERNAL 错误码、i18n 动态 key 门禁；客户端我的提交刷新/超时重试/照片版本冲突处理、管理员编辑加载门禁、关系弹层竞态、审核/列表/详情错误重试、删除文案与预览下标；v2.13.3 服务端审计修复：云文件删除前引用校验（F1）、照片并发版本 CAS（F2）、历史多照片收敛（F3）、replaceMyPendingPhoto 旧文件清理/投影/错误码（F4/F6/F7）、撤回幂等与并发编辑文件清理（F5/F13）、列表 >100 分页（F9）、keepPhotoIds 类型校验（F10）、失败上传清理（F11）、封面只指已通过照片（F12）；v2.13.2「我的提交」照片移除修复：换图预览中点「移除」现在会连被替换的原照片一起删掉，槽位回到「+ 选择照片」初始入口，不再出现「删掉新图后旧图又露出来」；同轮修复编辑页加载竞态/加载失败可提交/下拉刷新用错接口/退出不清理未提交上传/上传文案不更新/切语言月份标签不刷新等客户端逻辑问题（见 §3.13）；v2.13.1 并发取消赞修复：`unlike` 改为条件自减（CAS），只有真正减成功才扣 `likeTotal`，修复同一用户快速连点两次「取消赞」时个人计数归零但总数永久虚高的 bug；v2.13 性格标签扩展：5 → 12，新增「粘人 / 高冷 / 怕人 / 活泼 / 慵懒 / 好奇 / 会凶」，保留原 5 个 key，每只猫最多选 4 个；同一版本修复代码审计发现的并发删除、封面回退、状态位类型、改名查重、切语言勾选丢失等问题（见 §3.12）；v2.12 移除「待审编辑」审核流程：普通用户不再能对已通过猫提交待审修改，审核中心/我的提交只剩「添加新猫 / 添加照片」两类，`updateCat` 改为仅管理员；v2.11 未登录入口收紧：「我的」未登录改标题「登录」且隐藏底部 tabBar，登录页未登录隐藏返回箭头与 tabBar，登录后恢复；v2.10 详情页「查看全部」按钮常显 + 照片墙管理员批量删除（选择模式/全选/确认删除，普通用户仍不可删）；v2.9 并发写照片数据修复：上传改原子追加 + 照片写路径乐观锁，修复「一次上传 9 张只落库 8 张」；v2.8 我的提交照片状态只保留「待审核/已审核」两态：还有未审核照片 → 待审核，全部审完 → 已审核，审核完成的批量上传仍保留在列表；v2.7 我的提交照片分组：同一次上传合成一条提交，点开看每张「已通过/已驳回/待审」状态，未通过可多选删除、有已通过不能整组删；v2.6 审核修复：待审照片仅上传者可见、一次提交多张照片批量审核、审核/我的提交筛选 chips 高亮与切换修复、审核详情上传者昵称取真实上传者；v2.5 性能优化：重新提交/上传照片逐级压缩 + 选图后台上传 + 批量并发上传 + 全链路超时兜底 + 启动预热；v2.4 增补：待审提交照片单槽位「删光可重选」、提交者可删除待审/被驳回提交；v2.3 增补：我的提交查看/编辑/重新提交、审核中心扁平搜索筛选、集合初始化改为部署前自动完成）
+- 状态：v2.0–v2.13.4 已完成并合入
 - 范围：品种、猫际关系、失踪标签、筛选器、用户搜索/筛选、数据看板、收藏（含纪念墙/搜索/筛选/排序）、照片墙与拍摄月份、我的提交与审核中心、AI 取数接口（只预留，不做 AI 问答）
 - 基线：设计文档 v1.7；现有 203 条单测、i18n 308 key
 
@@ -168,7 +168,7 @@
   - **上传改原子追加**：`uploadPhoto` 追加照片改用云数据库原子操作 `db.command.push`（并原子自增 `photosVersion` 版本号），不再读-改-写整个数组；并发上传多少张就落库多少张，角色无关（普通用户/管理员/创建者同一条链路）。
   - **其它写照片路径乐观锁**：审核（`reviewPhotos`/`approvePhoto`/`rejectPhoto`）、删除照片、删除我的照片提交、替换待审照片、编辑我的提交、审核通过/驳回提交都会整段改 `photos`，统一改为按 `photosVersion` 带版本条件写回，冲突自动重读重算重试（最多 6 次），重试仍冲突返回 `err.common.busy`。这样「审核写回时把刚上传的照片抹掉」「删除与上传交错后照片复活/丢失」也一并修复。
   - **客户端重试不拆单**：上传页部分失败后点重试沿用同一个 `batchId`，重传的几张仍归入同一次提交（否则审核中心一次提交会裂成两条）。
-  - **兼容**：老数据没有 `photosVersion` 时按「字段不存在」做首次版本条件；`photosVersion` 只在服务端使用，不下发客户端。
+  - **兼容**：老数据没有 `photosVersion` 时按「字段不存在」做首次版本条件；`photosVersion` 服务端用于乐观锁（公共 `projectCat` 投影不下发）；v2.13.3 起 `getMySubmission` 会下发该字段，客户端重新提交时回传做 CAS。
 - **照片墙批量删除（v2.10，owner 2026-11-18）**：
   - **详情页「查看全部」常显**：猫咪详情页照片区仍然最多显示 3 行，但**不管有没有超过 3 行**，照片下方都有「查看全部 N 张」（超过 3 行时文案为「展开全部 N 张」）按钮，点击进入原来的按月分组照片墙页；只有 1 张照片也会显示，点进去就是同一个照片墙。
   - **管理员/创建者在照片墙批量删除**：照片墙右上角有「选择」按钮（仅 admin/owner 可见，普通用户没有），点一下进入选择模式；照片可逐张点选/取消，也可以「全选/取消全选」（作用于当前月份筛选后的照片）；底部出现「删除所选」按钮，**没选照片时按钮置灰不可点**，选了之后变红可点；点击后弹出确认框（提示将删除 N 张、不可恢复），确认后调用 `deletePhotos` 一次删除多张。
@@ -257,6 +257,36 @@
 
 **兼容**：照片参数为新增可选字段；旧体验版 1.0.6 不传 `photosVersion`、不认新错误码时仍可正常提交（错误文案回退通用 CONFLICT/VALIDATION）。
 
+### 3.15 全项目复查修复（F74，v2.13.4）
+
+在 v2.13.3 服务端审计修复后，派 3 个只读 agent 分别复查云函数后端、小程序页面、客户端工具层/契约，修复以下已确认问题（均补回归测试）：
+
+**云函数**
+
+- **并发审核同名（中）**：`approve` 写成功后复查同校区同名已通过档案并回滚本次通过，消除两个管理员并发通过两条同名 pending 的 TOCTOU；最多 1 条同名通过。
+- **管理员并发编辑（低）**：`updateCat` 只写本次 patch 字段（原实现整段写回，两个管理员并发改不同字段会丢一个）；并限制只可编辑已通过档案（PRD v2.12 契约）。
+- **注销级联（低）**：`deleteAccount` 清理 pending + rejected 提交及关系，catId 分页取全量（原只清 pending 且最多 100 条）。
+- **照片删除幂等（低）**：`deleteMySubmission` 照片分支对「已不存在/已删除」返回幂等成功 `count:0`。
+- **错误码语义（中）**：`router` 对普通异常返回新增 `INTERNAL err.INTERNAL`，不再伪装 `VALIDATION`；`updateMySubmission` 关系写失败时抛 INTERNAL 且先清理已被替换的旧文件，避免客户端误删已落库的新文件。
+- **照片数量（低）**：单猫照片上限 100（`err.photo.tooMany`）；批量删除/审核一次超过 50/100 张明确 `err.photo.tooManySelection`，不再静默截断。
+- **投影/归一（低）**：`uploadPhoto`/`replaceMyPendingPhoto` 返回 `projectPhoto` 白名单；`projectCat` 读侧统一归一 `isNeutered/isAdopted/isInCatStar/isMissing` 布尔。
+- **列表昵称（低）**：`fetchUsersByIds` 分页取全量，审核中心 >100 个提交人不再丢昵称。
+
+**小程序**
+
+- **我的提交刷新竞态（中）**：`loadMySubmissionForEdit` 成功时重置换图预览/候选上传，修复下拉刷新后「原图 + 新图预览 + 无 replacePhotoId」导致提交必报 `err.photo.replaceOnly`；加载加请求序号，旧请求失败不再覆盖新成功结果。
+- **结果不确定不删文件（中）**：提交请求发出后网络超时/未知失败置 `photoUncertain`，退出页面/换图不再自动删除可能已落库的候选云文件（仅 `VALIDATION` 明确失败才清理）。
+- **照片版本冲突（中）**：`err.photo.stale` 时自动刷新 `photosVersion` 与照片快照（不丢表单字段、不删候选文件），用户可直接重试。
+- **管理员编辑门禁（中）**：编辑档案页复用加载门禁，加载中/失败隐藏表单并可重试，失败时禁止提交，避免空表单清空简介/标签/状态位与全部关系。
+- **关系弹层竞态（低）**：`loadRelationOptions` 加请求序号，快速切校区时旧响应不覆盖新列表。
+- **错误态/重试（低）**：审核详情、审核中心、我的提交、用户管理、详情页补 loading/error + 重试，不再把加载失败混成空态；详情失败时清掉旧档案内容。
+- **文案/交互（低）**：删猫成功 toast 改为「已删除档案」；审核/照片墙/我的提交预览按 URL 值定位当前图，不再因个别临时链接失败而点 A 看 B；历史多照片替换时按被替换照片自己的拍摄月份预填。
+
+**门禁**
+
+- `check-i18n` 增加 `msgKey` / `showStage` / `labelKey|titleKey|emptyTextKey|errorKey|navTitleKey` / WXML `title-key` 字面量扫描；新增运行时动态 key 冒烟测试（关系/性别/状态/筛选/品种/标签/错误码）。
+- 新增 `ACTIONS` 契约测试（action 唯一、关键 auth 级别、handler 导出存在、客户端 `callApi` 字面量 ⊆ ACTIONS）；新增 client cats/errors/breeds utils 边界测试。
+
 ## 4. 数据模型
 
 ### 4.1 cats 新增
@@ -265,7 +295,7 @@
 breed: null | 'lihua' | ... | 'mixed',
 // photos[] 子文档新增（PRD §3.9）
 // photo.takenMonth: 'YYYY-MM'，拍摄月份；老数据缺失时读取侧按当前月兜底
-// photosVersion: number（v2.9）照片数组并发版本号，仅服务端用于乐观锁；客户端投影不下发
+// photosVersion: number（v2.9）照片数组并发版本号；服务端乐观锁用，v2.13.3 起 getMySubmission 下发供客户端回传 CAS（公共投影不下发）
 isMissing: false,
 favoriteTotal: 0,
 adoptedAt: null | timestamp,
@@ -309,9 +339,9 @@ catStarAt: null | timestamp,
 | `ensureCollections` | true(owner) | `{}` | `{created:[],existed:[]}` |
 | `backfillPhotoMonths` | true(owner) | `{}` | `{month:'YYYY-MM', updatedCats, updatedPhotos}`（幂等迁移） |
 | `getMySubmission` | true | `{catId, photoId?}` | 本人新猫/照片的完整提交详情（含 `canEdit`） |
-| `updateMySubmission` | true | `{catId, fields, relations?, keepPhotoIds?, photoFileId?, photoSize?, photoTakenMonth?}` | 更新同一条待审新猫并重新进入 pending |
+| `updateMySubmission` | true | `{catId, fields, relations?, keepPhotoIds?, replacePhotoId?, photoFileId?, photoSize?, photoTakenMonth?, photosVersion?}` | 更新同一条待审新猫并重新进入 pending；`photosVersion` 不匹配返回 `CONFLICT err.photo.stale` |
 | `replaceMyPendingPhoto` | true | `{catId, photoId, fileId, size?, takenMonth?}` | 同 photoId 原地替换待审照片 |
-| `deleteMySubmission` | true | `{catId, photoId?}` | 删除（撤回）本人待审/被驳回提交；按类型整条删 / 撤回编辑 / 删单张待审照片，返回 `{deleted, type}` |
+| `deleteMySubmission` | true | `{catId, photoIds?}` | 删除（撤回）本人待审/被驳回提交；整条删 / 删待审或已驳回照片（可批量），已删除/不存在时幂等成功，返回 `{deleted, type, count?}` |
 
 改动：`listCats` / `getCat` 补 `breed/isMissing/favoriteTotal/myFavorited`，`getCat` 补 `relations`；`submitCat` / `updateCat` 支持品种、失踪、关系与时间戳；`approve` / `reject` / `deleteCat` / `seed` / `reset` 处理新集合清理。v2.2：`uploadPhoto` 增加 `takenMonth`，`submitCat` 增加 `photoTakenMonth`，`projectPhoto` 暴露 `takenMonth`，新增 `backfillPhotoMonths`。v2.3：`listPending` 增加扁平 `items`（类型/提交者/缩略图/拍摄月）；`listMySubmissions` 增加 `items`（新猫/编辑/照片）；新增 `getMySubmission` / `updateMySubmission` / `replaceMyPendingPhoto`；`flattenPendingPhotos` 带 `uploaderId`。v2.4：`updateMySubmission` 照片改为「单槽位」规则（删光后可重新添加一张，保留原图又追加仍拒绝）；新增 `deleteMySubmission`；`listMySubmissions` / `getMySubmission` 下发 `canDelete`。v2.7：`photoVisible` 进一步隐藏 rejected（仅「我的提交 → 照片提交」可见）；照片审核「驳回」改为置 `status=rejected` 保留照片；`listMySubmissions` 照片提交改为按 `batchId` 分组（含每张状态计数 / `deletableIds` / `canDelete`）；新增 `getMyPhotoSubmission`；`deleteMySubmission` 支持 `photoIds` 批量删待审/已驳回照片（已通过拒绝、文件清理、封面回退）；`getMySubmission` 照片 `canDelete` 含 rejected。v2.8：`listMySubmissions` 照片提交状态改为 `pending`（还有未审核）/ `reviewed`（全部审完）两态，批量上传的组审核完成后仍返回；历史单张组仍只在待审/已驳回时返回。v2.6：`photoVisible` 改为 pending 仅上传者本人可见（管理员公开页面也不可见），`projectCat` 新增 `audit` 读取模式；`getCat` 支持 `audit: true`（仅管理员）并解析 `photo.uploaderName`；`uploadPhoto` 接收并保存 `batchId`；`listPending` 照片条目按 `batchId`（历史数据按猫+上传者）分组（`groupId/photoIds/photoCount`），`counts.photos` 按条目计数；新增 `getPhotoReview` 与 `reviewPhotos`（批量通过/驳回、未选中保留；v2.7 起驳回改为保留 rejected 状态）；旧 `approvePhoto`/`rejectPhoto` 复用同一实现保持兼容。
 
@@ -419,7 +449,7 @@ PR-A 冻结契约 → PR-B 与 PR-C 并行 → 联调 → PR-D → 部署/验收
 
 ### 9.1 自动化
 
-- `cd cloudfunctions/api && node --test tests/*.test.js`：v2.0 后 350 条，v2.1 后 362 条，v2.2 后 378 条，v2.3 后 389 条，v2.4 后 406 条，v2.5 后 425 条，v2.6 后 447 条，v2.7 后 456 条，v2.8 后 **457 条**、v2.9 后 **462 条**、v2.10 后 **474 条**、v2.11 后 **478 条**、v2.12 后 **477 条**、v2.13 后 **496 条**、v2.13.1 后 **499 条**、v2.13.2 后 **517 条**、v2.13.3 后 **535 条**全过（v2.2 新增 16 条照片相关；v2.3 新增 11 条：我的提交 items/详情/编辑重提/照片替换 + 客户端提交筛选 + 原有照片禁止新增的回归；v2.4 新增 17 条：删图后重选/槽位上限/删除提交三类归属与状态校验/客户端照片槽位纯函数；v2.5 新增 19 条：压缩逐级/不回调超时兜底、上传超时、云函数调用超时、并发执行；v2.6 新增 22 条：待审照片可见性（普通/管理员/上传者/audit 入口/用户表读失败兜底）、batchId 校验与分组、getPhotoReview/reviewPhotos 权限/部分审核/全审完/封面回退/文件清理、筛选 chips 高亮回归、批量多选纯逻辑、批次号格式；v2.7 新增 9 条：我的提交照片分组/状态计数/canDelete、getMyPhotoSubmission 权限与状态、批量删待审+已驳回、混入已通过整批拒绝、待审新猫照片不可单删、已驳回照片公开页不可见；v2.8 新增 1 条：照片提交两态与「已审核」筛选只命中 reviewed，不误命中已通过/已驳回；v2.9 新增 5 条：普通用户/管理员 9 张并发上传全落库、审核/删除/替换与并发上传交错不丢照片（内存假 db 加读写延迟稳定复现竞态）；v2.10 新增 12 条：`deletePhotos` 批量删多张/封面回退/文件清理/普通用户 FORBIDDEN/空选择/猫不存在/部分 id 不存在幂等/与并发上传交错，以及客户端选择纯逻辑勾选/全选/取消全选/已选判断；v2.11 新增 4 条：我的页标题 key、tabBar 显隐、登录页返回箭头、Node 环境 sync 不抛错；v2.12 移除 3 条过期用例（applyPendingEdit/待审编辑驳回/新提编辑清理由），新增 2 条：历史 pendingEdit 不再进审核中心/我的提交、reject 不再处理历史 pendingEdit；v2.13 新增 6 条：标签注册表 12 个 key/顺序/上限 4、原有 5 key 兼容、新标签可翻译、上限超限 `err.cat.tagsTooMany`；另新增 13 条审计修复回归：布尔归一、关系失败不半写、提交人字段、照片删除幂等、删除 vs 通过并发、approve 同名复查、单张删除封面回退/文件清理、图片体积未测得不误判、搜索不区分大小写、审核中心 unknown 筛选、UNAUTHORIZED 跳转开关、tabBar Node 守卫）。
+- `cd cloudfunctions/api && node --test tests/*.test.js`：v2.0 后 350 条，v2.1 后 362 条，v2.2 后 378 条，v2.3 后 389 条，v2.4 后 406 条，v2.5 后 425 条，v2.6 后 447 条，v2.7 后 456 条，v2.8 后 **457 条**、v2.9 后 **462 条**、v2.10 后 **474 条**、v2.11 后 **478 条**、v2.12 后 **477 条**、v2.13 后 **496 条**、v2.13.1 后 **499 条**、v2.13.2 后 **517 条**、v2.13.3 后 **535 条**、v2.13.4 后 **559 条**全过（v2.2 新增 16 条照片相关；v2.3 新增 11 条：我的提交 items/详情/编辑重提/照片替换 + 客户端提交筛选 + 原有照片禁止新增的回归；v2.4 新增 17 条：删图后重选/槽位上限/删除提交三类归属与状态校验/客户端照片槽位纯函数；v2.5 新增 19 条：压缩逐级/不回调超时兜底、上传超时、云函数调用超时、并发执行；v2.6 新增 22 条：待审照片可见性（普通/管理员/上传者/audit 入口/用户表读失败兜底）、batchId 校验与分组、getPhotoReview/reviewPhotos 权限/部分审核/全审完/封面回退/文件清理、筛选 chips 高亮回归、批量多选纯逻辑、批次号格式；v2.7 新增 9 条：我的提交照片分组/状态计数/canDelete、getMyPhotoSubmission 权限与状态、批量删待审+已驳回、混入已通过整批拒绝、待审新猫照片不可单删、已驳回照片公开页不可见；v2.8 新增 1 条：照片提交两态与「已审核」筛选只命中 reviewed，不误命中已通过/已驳回；v2.9 新增 5 条：普通用户/管理员 9 张并发上传全落库、审核/删除/替换与并发上传交错不丢照片（内存假 db 加读写延迟稳定复现竞态）；v2.10 新增 12 条：`deletePhotos` 批量删多张/封面回退/文件清理/普通用户 FORBIDDEN/空选择/猫不存在/部分 id 不存在幂等/与并发上传交错，以及客户端选择纯逻辑勾选/全选/取消全选/已选判断；v2.11 新增 4 条：我的页标题 key、tabBar 显隐、登录页返回箭头、Node 环境 sync 不抛错；v2.12 移除 3 条过期用例（applyPendingEdit/待审编辑驳回/新提编辑清理由），新增 2 条：历史 pendingEdit 不再进审核中心/我的提交、reject 不再处理历史 pendingEdit；v2.13 新增 6 条：标签注册表 12 个 key/顺序/上限 4、原有 5 key 兼容、新标签可翻译、上限超限 `err.cat.tagsTooMany`；另新增 13 条审计修复回归：布尔归一、关系失败不半写、提交人字段、照片删除幂等、删除 vs 通过并发、approve 同名复查、单张删除封面回退/文件清理、图片体积未测得不误判、搜索不区分大小写、审核中心 unknown 筛选、UNAUTHORIZED 跳转开关、tabBar Node 守卫）。
 - 新增单测：关系（pair/inverse/双向/校验/显示）、收藏（幂等/计数/列表/权限）、看板（口径/两套分母/月界/品种）、AI 快照、品种白名单/互斥/时间戳、投影、种子/reset、ensureCollections、客户端筛选/用户筛选纯函数。
 - `node scripts/check-i18n.js`：0 错误，zh/en 各 **543** key（v2.9 新增 `err.common.busy`；v2.10 新增照片墙选择/批量删除/查看全部文案与 `err.photo.noSelection`；v2.12 移除待审编辑相关 7 个 key；v2.13 新增 7 个 `tag.*`、`err.cat.tagsTooMany`、`photo.processing`、`photoUpload.uploadFor`，并删除孤儿 `err.cat.notApproved`）。
 - `node scripts/check-breeds.js`：云端/客户端品种 key 完全一致，且每个 key 双语存在。
@@ -495,6 +525,7 @@ PR-A 冻结契约 → PR-B 与 PR-C 并行 → 联调 → PR-D → 部署/验收
 - 体验版上传需 owner 在开发者工具确认。
 - 假设：关系目标含失踪/喵星、可跨校区；一对猫一条关系；收藏需登录；筛选客户端执行；收藏页排序支持 `likes`/`newest`（默认 likes）；未知品种不展示不统计；普通用户新建可填品种/关系/失踪。
 - v2.1 变更：首页筛选 4 → 6 组；收藏页新增纪念墙 tab、搜索、筛选、排序；`listFavorites` 增加 `sort` 入参；共享样式 `styles/list-toolbar.wxss`、筛选装配 `utils/filter-panel.js`、列表查询 `utils/cat-list.js`。
+- v2.13.4 变更：全项目复查修复——服务端 approve 并发同名回滚、updateCat 局部字段写/仅已通过档案、注销 rejected 级联、照片删除幂等与数量上限、INTERNAL 错误码、读侧布尔归一、uploadPhoto 投影、>100 提交人昵称；客户端我的提交刷新重置预览/加载序号/超时结果不确定不删文件/stale 自动刷新、管理员编辑加载门禁、关系弹层竞态、审核/列表/详情错误重试、删猫文案、预览下标、多照片月份；门禁 hardening（check-i18n 动态来源 + 运行时冒烟 + ACTIONS 契约 + client utils 测试）。单测 559/559，i18n 551/551。
 - v2.13.3 变更：服务端审计修复——`lib/cloud-files.js` 删除前扫描 `cats.photos` 引用（fail-closed，修复可删除他人照片文件的高危路径）；`getMySubmission`/`updateMySubmission` 增加 `photosVersion` CAS 与 `keepPhotoIds` 白名单校验（旧客户端可省略）；历史 >1 张待审照片重新提交时收敛；待审照片不再设封面；`replaceMyPendingPhoto` 补旧文件清理、投影返回、已审核 CONFLICT；`deleteMySubmission` 两阶段删除 + 幂等；`listPending`/`countPending`/`listMySubmissions` 分页取全量；客户端失败上传清理。新增 17 条服务端回归 + 1 条客户端用例（535/535），i18n 546/546。
 - v2.13.2 变更：「我的提交」照片移除修复——`utils/photo-edit.js` 新增 `photoRemovePatch`：换图预览中点「移除」= 丢弃新图并删除被替换的原照片，槽位清空后回到「+ 选择照片」入口（修复「删掉新图后旧图又露出来」），槽位清空时拍摄月份重置本月；同轮修复编辑页加载竞态（加载完成前可先选图 → 提交必报 `err.photo.replaceOnly`）、加载失败仍可提交（空 keepPhotoIds/relations 会清原照片与关系）、下拉刷新误调 `getCat`、`onUnload` 不清理未提交上传、上传阶段文案不更新、`onRemovePhoto` 缺 busy 守卫、切语言原照片月份标签不刷新、`canEdit=false` 仍可提交；新增页面 handler 接线测试 13 条 + 纯函数测试 5 条（517/517）。纯客户端改动，云函数无需重新部署。
 - v2.13.1 变更：并发取消赞修复——`handlers/cats.js` 的 `unlike` 从「读-改-写」改为「条件自减 + 冲突重读」：以读到的 `count` 作为 `where` 条件更新 `count-1`，只有 `updated===1` 才扣 `likeTotal`；同一用户两个请求同时取消最后一个赞时只有一个命中，另一个重读后直接返回，不再出现「个人计数归零但 likeTotal 永久 +1」。不回补历史已偏高的计数。新增 3 条并发/冲突回归用例（499/499）。

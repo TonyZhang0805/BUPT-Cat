@@ -44,7 +44,11 @@
 
   <view class="total" wx:if="{{totalLabel}}">{{totalLabel}}</view>
 
-  <view class="empty" wx:if="{{!items.length}}">{{emptyText}}</view>
+  <view class="empty" wx:if="{{loadError}}">
+    {{loadError}}
+    <view class="retry" bindtap="load">{{txt.retry}}</view>
+  </view>
+  <view class="empty" wx:elif="{{!items.length}}">{{emptyText}}</view>
 
   <view
     wx:for="{{items}}"

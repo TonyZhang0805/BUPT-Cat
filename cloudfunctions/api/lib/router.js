@@ -17,7 +17,8 @@ function createRouter(handlers) {
     } catch (e) {
       if (e instanceof ApiError) return e.toResult();
       console.error(`[api] action=${action} failed:`, e);
-      return fail('VALIDATION', 'err.validation');
+      // 普通异常不代表「入参有问题」：用 INTERNAL，避免客户端把已落库的失败误当校验失败
+      return fail('INTERNAL', 'err.INTERNAL');
     }
   };
 }

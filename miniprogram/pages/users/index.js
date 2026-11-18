@@ -30,6 +30,7 @@ function buildText() {
     ownerOnly: t('config.ownerOnly'),
     photoReview: t('config.photoReview'),
     ai: t('config.ai'),
+    retry: t('common.retry'),
     saveSuccess: t('users.saveSuccess'),
     reason: t('common.reason'),
     none: t('common.none'),
@@ -121,12 +122,13 @@ Page({
   },
 
   async load() {
+    this.setData({ loadError: '' });
     try {
       const res = await callApi('listUsers');
       this.setData({ rawUsers: res.users || [], config: res.config || null });
       this.decorate();
     } catch (e) {
-      wx.showToast({ title: t(keyForError(e)), icon: 'none' });
+      this.setData({ loadError: t(keyForError(e)) });
     }
   },
 

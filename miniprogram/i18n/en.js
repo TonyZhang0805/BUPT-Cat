@@ -440,6 +440,7 @@ module.exports = {
   'detail.deleteConfirm': 'Delete this cat profile? (soft delete, comments and likes are kept)',
   'detail.editCat': 'Edit profile',
   'detail.deleteCat': 'Delete profile',
+  'detail.deleteSuccess': 'Cat deleted',
   'users.adminHint': 'Admins can review, delete comments and mute regular users',
   'users.ownerHint': 'Owner only: role changes, transfer, feature switches',
   'users.configTitle': 'Feature switches',
@@ -462,6 +463,7 @@ module.exports = {
   'err.validation': 'Bad request',
   'err.cat.notFound': 'Cat not found',
   'err.cat.notPendingEdit': 'This submission cannot be edited now',
+  'err.cat.notEditable': 'This cat cannot be edited now',
   'err.cat.notDeletable': 'This submission cannot be deleted now',
   'err.comment.notFound': 'Comment not found',
   'err.user.notFound': 'User not found',
@@ -474,8 +476,11 @@ module.exports = {
   'err.photo.stale': 'Photos were updated elsewhere. Please refresh and retry.',
   'err.photo.invalidParams': 'Invalid photo parameters. Please refresh and retry.',
   'err.photo.alreadyReviewed': 'This photo has already been reviewed and cannot be replaced.',
+  'err.photo.tooManySelection': 'Too many photos selected. Please do it in batches.',
+  'err.photo.tooMany': 'This cat has reached the photo limit.',
   'err.photo.uploadTimeout': 'Photo upload timed out. Check your network and retry.',
   'err.network': 'Network error, please try again',
+  'err.INTERNAL': 'Something went wrong. Please try again later.',
 
   // ===== v2 additions (F26–F41): breed / relations / missing / filter / stats / favourites / user search =====
   // Tab bar

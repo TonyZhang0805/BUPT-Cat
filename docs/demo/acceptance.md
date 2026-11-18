@@ -1063,6 +1063,44 @@ owner 确认：标签扩到 12 个（含新增「怕人」），每只猫最多�
 
 **剩余未修/后续**：`F1` 审计建议的「上传路径带用户命名空间」未做（当前引用校验已阻断攻击，命名空间属纵深防御）；云存储孤儿清理任务仍未建（F11 只覆盖 VALIDATION 失败路径）；`listUsers`/`listComments` 100 条上限等既有上限问题见前文。
 
+## v2.13.4 全项目复查修复验收（2026-11-18）
+
+派 3 个只读 agent 复查云函数后端、小程序页面、客户端工具层/契约（未修改文件），对确认问题逐项修复；复查使用 `/tmp` 探针 + fake-db 驱动真实 handler 复现。
+
+### 服务端
+
+| 编号 | 复查问题 | 修复 | 验证 |
+|---|---|---|---|
+| F74-1 | `approve` 并发同名 TOCTOU：8/8 复现两条同名 approved | 写后复查同名并回滚本次通过，回滚失败也报冲突 | 5 轮并发最终 approved ≤1 |
+| F74-2 | `updateCat` 整段写回，两个管理员并发改不同字段丢一个 | 只写本次 patch 字段；且只允许编辑已通过档案 | 并发改名字/简介两处都保留；pending → `err.cat.notEditable` |
+| F74-3 | 注销账号只清 pending，rejected 提交与关系残留；仅取前 100 条 | `status in (pending,rejected)` + 分页取全量 + 清关系 | pending/rejected 软删、关系清空、approved 保留解绑 |
+| F74-4 | `updateMySubmission` 关系写失败抛原始异常→客户端误标 VALIDATION 并删已落库文件 | 旧文件清理提前；关系失败抛 `INTERNAL`；客户端只对 VALIDATION 清候选 | 关系库故障时返回 INTERNAL、照片已落库、旧文件已清 |
+| F74-5 | 照片提交删除重试不幂等；照片选择超限静默截断 | 已删/不存在返回 `count:0`；删除/审核超限报 `err.photo.tooManySelection`；单猫照片上限 100 | 重复删成功；101 张选择被拒 |
+| F74-6 | `<uploadPhoto>` 返回 DB 原始对象；读侧布尔不归一 | `projectPhoto` 投影；`projectCat` 归一四个状态位 | 返回不含 batchId/uploaderId；字符串 true 归一 false |
+| F74-7 | 审核中心 >100 个提交人丢昵称 | `fetchUsersByIds` 分页取全量 | 列表昵称不再截断 |
+
+### 小程序
+
+| 编号 | 复查问题 | 修复 | 验证 |
+|---|---|---|---|
+| F74-8 | 我的提交换图后下拉刷新：预览还在但 replacePhotoId 被清空 → 提交必报 replaceOnly | 刷新成功时重置预览/候选上传；加载加请求序号 | 页面测试：刷新后 `photoPreview=''`、无替换目标、快照正确 |
+| F74-9 | 提交超时后退出/换图会删可能已落库的候选云文件 | `photoUncertain` 守卫：只有 VALIDATION 明确失败才删 | 网络失败后 onUnload `deletedFiles=[]` |
+| F74-10 | `err.photo.stale` 只 toast，重试永远冲突 | 自动刷新 photosVersion/照片快照（保留表单、不删候选） | 页面测试：stale 后自动 getMySubmission、版本更新 |
+| F74-11 | 管理员编辑档案无加载门禁，加载失败空表单可提交清空字段/关系 | 复用 loading/error + 隐藏表单 + 提交拦截 | 加载失败提交被拦，不发 updateCat |
+| F74-12 | 关系弹层切校区旧请求覆盖新列表 | 请求序号守卫 | 旧响应后到不覆盖 `all` 列表 |
+| F74-13 | 审核详情/审核中心/我的提交/用户管理/详情加载失败混成空态、无重试 | 补 loading/error + 重试；详情失败清旧数据 | 代码核对 + WXML handler 检查 |
+| F74-14 | 删猫成功 toast 显示「删除档案」；预览下标错位；历史多照片月份继承错 | 新增 `detail.deleteSuccess`；预览按 URL 值定位；替换按目标照片月份预填 | i18n 551/551；页面测试 |
+
+### 门禁
+
+- `check-i18n` 新增 `msgKey`/`showStage`/`*Key` 字段/WXML `title-key` 扫描；新增运行时动态 i18n 冒烟、`ACTIONS` 契约测试、client cats/errors/breeds 单测。
+
+**自动化**：云函数单测 **559/559**（v2.13.4 新增 24 条）；i18n **551/551**；品种/标签一致；全部 JS `node --check` 通过。模拟器未写真实云数据。
+
+**部署/体验版**：本轮云函数改动需要在开发者工具人工确认后重新部署；前端改动需重新上传体验版才可见（均未执行，等 owner 确认）。
+
+**剩余已知限制（记录）**：`fetchAll` 默认 50 页（5000 条）静默上限，数据量超限后列表/统计可能少算；`countPending` 每次 onShow 全量分页读（demo 17 只猫不触发，后续可加冗余计数）；云存储孤儿清理任务仍未建；`listCats/listFavorites/listUsers/listComments` 100 条上限沿用 PRD §10。
+
 ## 独立审查与修复（2026-11-17 晚，v2 合入后）
 
 两个只读 reviewer（后端/小程序端）审查 v2 diff，发现并已修复：

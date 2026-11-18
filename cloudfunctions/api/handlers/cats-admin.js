@@ -4,7 +4,13 @@ const { ApiError } = require('../lib/respond');
 const { isAdmin } = require('../lib/auth');
 const { projectCat, projectPhoto } = require('../lib/project');
 const { validateCatFields, canApprove, initialTimestamps, changedTimestamps } = require('../lib/cat-edit');
-const { isValidFileId, MAX_PHOTO_BYTES, randomPhotoId, normalizePhotoIds } = require('../lib/photo-util');
+const {
+  isValidFileId,
+  MAX_PHOTO_BYTES,
+  randomPhotoId,
+  normalizePhotoIds,
+  assertPhotoSelectionLimit,
+} = require('../lib/photo-util');
 const { resolveTakenMonth } = require('../lib/photo-month');
 const { prepareRelations, persistRelations, removeRelationsForCat, relationsForCat } = require('../lib/relations');
 const { removeWhere, fetchAll } = require('../lib/db-util');
@@ -32,14 +38,11 @@ async function fetchUsersByIds(db, ids) {
   const map = new Map();
   if (!uniq.length) return map;
   try {
-    const cmd = db.command || {};
-    const res = await db
-      .collection('users')
-      .where({ _id: cmd.in ? cmd.in(uniq) : uniq })
-      .limit(MAX_LIMIT)
-      .get();
-    ((res && res.data) || []).forEach((u) => {
-      if (u && u._id) map.set(u._id, u);
+    // 分页取全量（审计）：以前 limit(100)，审核列表 >100 个提交人时昵称会丢；
+    // 只在 admin 列表使用，读全量 users 可接受。
+    const rows = await fetchAll(db, 'users', {});
+    rows.forEach((u) => {
+      if (u && u._id && uniq.indexOf(u._id) >= 0) map.set(u._id, u);
     });
   } catch (e) {
     /* users 读失败按未知昵称处理 */
@@ -205,6 +208,8 @@ async function updateCat({ db, user, payload }) {
   if (!isAdmin(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
   const cat = await findCat(db, payload.id);
   if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+  // PRD v2.12：管理员只可直接修改「已通过档案」；未通过提交应走审核流程（审计）
+  if (cat.status !== 'approved') throw new ApiError('CONFLICT', 'err.cat.notEditable');
 
   // 局部编辑：与现有字段合并后再校验（否则只改简介会因缺 name 被拒）
   const patch = payload.fields || payload;
@@ -267,8 +272,17 @@ async function updateCat({ db, user, payload }) {
       sexChanged,
     });
   }
+  // 只写本次 patch 里的字段（审计：以前把合并后的全部字段写回，两个管理员并发改不同字段会静默覆盖）。
+  const WRITABLE_KEYS = [
+    'name', 'campus', 'birthYear', 'birthMonth', 'intro', 'personalityTags', 'breed',
+    'sex', 'location', 'isNeutered', 'isAdopted', 'isInCatStar', 'isMissing',
+  ];
+  const changed = {};
+  WRITABLE_KEYS.forEach((key) => {
+    if (hasOwn(patch, key) && checked.value[key] !== undefined) changed[key] = checked.value[key];
+  });
   await db.collection(CATS).doc(cat._id).update({
-    data: { ...checked.value, ...tsPatch, updatedAt: now },
+    data: { ...changed, ...tsPatch, updatedAt: now },
   });
   return { applied: true, pending: false };
 }
@@ -452,19 +466,66 @@ async function approve({ db, user, payload }) {
   const out = await mutateCat(db, cat._id, (fresh) => {
     if (fresh.status === 'pending') {
       // 提交时带的照片随档案一起过审：否则通过后档案会「没有照片」
-      const photos = (fresh.photos || []).map((p) =>
-        p && p.status === 'pending' ? { ...p, status: 'approved' } : p
-      );
+      const approvedPhotoIds = [];
+      const photos = (fresh.photos || []).map((p) => {
+        if (p && p.status === 'pending') {
+          approvedPhotoIds.push(p.photoId);
+          return { ...p, status: 'approved' };
+        }
+        return p;
+      });
       const coverPhotoId = nextCover(photos, fresh.coverPhotoId || null);
       return {
         data: { status: 'approved', rejectReason: null, photos, coverPhotoId },
-        result: { approved: true },
+        result: { approved: true, approvedPhotoIds },
       };
     }
     throw new ApiError('CONFLICT', 'err.audit.nothingPending');
   });
   if (!out.ok) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
-  return out.result;
+
+  // 并发通过同名待审的 TOCTOU（审计）：两个请求都可能在对方写库前完成查重。
+  // 写成功后复查同校区同名已通过档案，发现重复就把本猫回滚为待审并报 nameTaken，
+  // 保证不会出现两条同名已通过档案（极端交错下双方都回滚，最多重试一次审核）。
+  try {
+    const dupRes = await db
+      .collection(CATS)
+      .where({
+        campus: out.cat.campus || 'xitucheng',
+        name: out.cat.name,
+        status: 'approved',
+        deleted: false,
+      })
+      .limit(10)
+      .get();
+    const conflicts = ((dupRes && dupRes.data) || []).filter(
+      (row) => row && row._id !== out.cat._id
+    );
+    if (conflicts.length) {
+      const approvedPhotoIds = (out.result && out.result.approvedPhotoIds) || [];
+      try {
+        await mutateCat(db, out.cat._id, (fresh) => {
+          if (fresh.status !== 'approved') return null;
+          const undo = new Set(approvedPhotoIds);
+          const photos = (fresh.photos || []).map((p) =>
+            p && undo.has(p.photoId) ? { ...p, status: 'pending' } : p
+          );
+          return {
+            data: { status: 'pending', rejectReason: null, photos, coverPhotoId: null },
+            result: {},
+          };
+        });
+      } catch (e) {
+        /* 回滚失败也不返回成功：至少让本次调用报冲突，避免第二条同名通过 */
+      }
+      throw new ApiError('CONFLICT', 'err.cat.nameTaken');
+    }
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    /* 复查读失败：已通过写入保持（无法回滚更糟），记录日志 */
+    console.error('[api] approve duplicate recheck failed:', e);
+  }
+  return { approved: true };
 }
 
 async function reject({ db, user, payload }) {
@@ -533,6 +594,7 @@ async function applyPhotoReview({ db, catId, photoIds, action }) {
 // 只返回这次提交里仍是待审的照片，供管理员勾选/放大/批量通过或驳回。
 async function getPhotoReview({ db, user, payload }) {
   if (!canApprove(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+  assertPhotoSelectionLimit(payload, 50);
   const cat = await findCat(db, payload && payload.catId);
   if (!cat || cat.deleted) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
   if (cat.status !== 'approved') throw new ApiError('CONFLICT', 'err.audit.photoInPendingCat');
@@ -561,10 +623,12 @@ async function getPhotoReview({ db, user, payload }) {
   };
 }
 
-// 批量审核照片：approve 通过的置 approved（无封面时补封面）；reject 驳回的从档案移除。
+// 批量审核照片：approve 通过的置 approved（无封面时补封面）；reject 驳回的保留照片并置 rejected
+// （上传者可在「我的提交 → 照片提交」里看到并删除，公开页与审核中心不再展示）。
 // 未选中的照片保持待审（下次还能再审），全部审完这条审核条目自然从列表消失。
 async function reviewPhotos({ db, cloud, user, payload }) {
   if (!canApprove(user)) throw new ApiError('FORBIDDEN', 'err.FORBIDDEN');
+  assertPhotoSelectionLimit(payload, 50);
   const action = payload && payload.action;
   if (action !== 'approve' && action !== 'reject') {
     throw new ApiError('VALIDATION', 'err.audit.actionInvalid');
@@ -989,19 +1053,27 @@ async function updateMySubmission({ db, cloud, user, payload }) {
   });
   if (!out.ok) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
 
-  if (relationItems) {
-    const now = Date.now();
-    await persistRelations(db, { _id: out.cat._id, sex: finalChecked.sex }, relationItems, {
-      now,
-      actorId: user._id,
-    });
-  }
-  // 换掉/删掉的照片文件不再被引用，尽力清理（新图不删）
+  // 换掉/删掉的照片文件不再被引用，先清理（新图不删）。放在关系写入前：
+  // 即使关系写失败，猫字段/照片已经落库，旧文件也不该再保留（审计：半写路径）。
   await deleteCloudFiles(
     db,
     cloud,
     removedFiles.filter((fileId) => fileId && fileId !== payload.photoFileId)
   );
+  if (relationItems) {
+    const now = Date.now();
+    try {
+      await persistRelations(db, { _id: out.cat._id, sex: finalChecked.sex }, relationItems, {
+        now,
+        actorId: user._id,
+      });
+    } catch (e) {
+      // 猫字段/照片已落库，关系没写完：不能用 VALIDATION（客户端会误以为没有落库并删候选文件），
+      // 也不能假装成功；返回 INTERNAL，用户刷新后可继续编辑关系（审计：半写 + 错误码语义）。
+      console.error('[api] updateMySubmission persistRelations failed:', e);
+      throw new ApiError('INTERNAL', 'err.INTERNAL');
+    }
+  }
   return { submitted: true };
 }
 
@@ -1011,6 +1083,8 @@ async function updateMySubmission({ db, cloud, user, payload }) {
 // - 待审照片：只删掉这张待审照片，档案与其它照片保持不变。
 // 已通过的提交不允许删除（档案只能由管理员删除）。
 async function deleteMySubmission({ db, cloud, user, payload }) {
+  // 超过一次处理上限时明确报错，不能静默只删前 N 张（审计）
+  assertPhotoSelectionLimit(payload, 50);
   const photoIds = normalizePhotoIds(payload);
 
   // 照片提交（一次上传的一张/多张）：删待审或已驳回的照片，已通过的照片不能删；
@@ -1031,7 +1105,12 @@ async function deleteMySubmission({ db, cloud, user, payload }) {
         if (photo.status === 'approved') throw new ApiError('CONFLICT', 'err.photo.approvedCannotDelete');
         if (picked.indexOf(photo) < 0) picked.push(photo);
       });
-      if (!picked.length) throw new ApiError('NOT_FOUND', 'err.photo.notFound');
+      // 全部 id 都已被删掉：幂等成功（重试/多端同时删除），不再报「照片不存在」（审计）
+      if (!picked.length) {
+        return {
+          result: { deleted: true, type: 'photo', count: 0, photoIds: [] },
+        };
+      }
       const removeIds = picked.map((photo) => photo.photoId);
       const left = photos.filter((photo) => !photo || removeIds.indexOf(photo.photoId) < 0);
       targets = picked.map((photo) => ({ photoId: photo.photoId, fileId: photo.fileId }));
@@ -1040,7 +1119,8 @@ async function deleteMySubmission({ db, cloud, user, payload }) {
         result: { deleted: true, type: 'photo', count: picked.length },
       };
     });
-    if (!out.ok) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
+    // 猫已不存在（重试/已删）：幂等返回 count 0，不抛 NOT_FOUND
+    if (!out.ok) return { deleted: true, type: 'photo', count: 0, photoIds: [] };
     await deleteCloudFiles(db, cloud, targets.map((photo) => photo.fileId));
     return out.result;
   }
