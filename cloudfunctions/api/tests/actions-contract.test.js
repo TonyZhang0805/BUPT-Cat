@@ -46,7 +46,7 @@ test('ACTIONS：action 唯一、数量合理，关键 action 的 auth 级别正�
     'listMySubmissions', 'getMySubmission', 'getMyPhotoSubmission', 'updateMySubmission',
     'deleteMySubmission', 'replaceMyPendingPhoto', 'uploadPhoto', 'setCover', 'deletePhoto',
     'deletePhotos', 'listUsers', 'setRole', 'transferOwner', 'updateConfig', 'updateContact',
-    'ensureCollections', 'backfillPhotoMonths', 'seed', 'reset', 'deleteAccount',
+    'ensureCollections', 'backfillPhotoMonths', 'seed', 'reset', 'deleteAccount', 'reconcileLikes',
   ];
   mustAuth.forEach((name) => assert.equal(actions.get(name), 'true', `${name} 必须 auth:true`));
   ['listCats', 'getCat', 'listCatOptions', 'listComments'].forEach((name) =>
