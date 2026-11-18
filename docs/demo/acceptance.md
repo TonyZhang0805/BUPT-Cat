@@ -1101,6 +1101,20 @@ owner 确认：标签扩到 12 个（含新增「怕人」），每只猫最多�
 
 **剩余已知限制（记录）**：`fetchAll` 默认 50 页（5000 条）静默上限，数据量超限后列表/统计可能少算；`countPending` 每次 onShow 全量分页读（demo 17 只猫不触发，后续可加冗余计数）；云存储孤儿清理任务仍未建；`listCats/listFavorites/listUsers/listComments` 100 条上限沿用 PRD §10。
 
+### F74 真实云验证（2026-11-18，云函数部署后）
+
+**部署**：`api` 云函数 110 files / 208.6 KB，`status: success` / `detail: execution_success`（owner 在开发者工具确认）。
+
+| 验证项 | 结果 |
+|---|---|
+| 基础 API | `ping` ok；`getConfig` → `{ownerClaimed:true, photoReviewRequired:true, aiEnabled:false}`；`countPending` → `{newCats:0,photos:0,total:0}`；详情页（橘座）渲染正常，console 无 error/warn |
+| F2 照片版本 CAS | zqy01 创建临时待审提交（临时测试图）→ `getMySubmission` 返回 `photosVersion=0`；带 `photosVersion:999` 更新 → `CONFLICT err.photo.stale`；带 `0` 更新成功；再读 `photosVersion=1`、名字已更新 |
+| F1 云文件引用校验 | 两只临时待审提交引用同一临时测试文件 → 删 B 后云存储 `test/f74-*.png` 仍在（A 仍引用）；删 A 后 `test/` `totalCount=0`（最后一个引用消失才删） |
+| F5 删除幂等 | 同一临时提交连续两次 `deleteMySubmission` 均返回 `{deleted:true}`；删除后 `getMySubmission` → `NOT_FOUND` |
+| 客户端真实加载 | zqy01 打开 `/pages/submit/index?id=<temp>&from=my`：`loading=false`、`loadError=''`、`existingPhotos=1`、`photosVersion=1`、`slot.showExisting=true` |
+| updateCat 局部写 | owner 创建临时已通过档案 → 只改 name → intro 保持原值；`deleteCat` 后 `getCat` → `NOT_FOUND` |
+| 清理 | `listCats` 无「验证F74」残留、待审 0、云存储 `test/` 为空；演示猫「橘座」照片文件 info 200 完好；owner 会话已恢复（乐乐饲养员/owner） |
+
 ## 独立审查与修复（2026-11-17 晚，v2 合入后）
 
 两个只读 reviewer（后端/小程序端）审查 v2 diff，发现并已修复：
