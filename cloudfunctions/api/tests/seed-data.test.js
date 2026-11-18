@@ -24,10 +24,9 @@ test('2 只在喵星（isInCatStar）', () => {
   assert.equal(cats.filter((c) => c.isInCatStar).length, 2);
 });
 
-test('likeTotal 有并列，且都 ≥ 0', () => {
+test('种子猫 likeTotal 一律为 0（不能预置不存在的用户点赞，v2.13.5）', () => {
   const totals = cats.map((c) => c.likeTotal);
-  assert.equal(new Set(totals).size < totals.length, true, '应存在并列赞数');
-  assert.equal(totals.every((n) => Number.isInteger(n) && n >= 0), true);
+  assert.equal(totals.every((n) => n === 0), true, '种子猫不能带虚假点赞总数');
 });
 
 test('种子猫不预置照片：photos 为空、coverPhotoId 为 null（详情页显示「暂无照片」）', () => {

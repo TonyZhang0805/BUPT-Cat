@@ -11,7 +11,7 @@ const CAMPUSES = ['xitucheng', 'shahe'];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// 10 只：9 只有 sex、1 只沙河 sex=null；2 只喵星；likeTotal 含并列（12/12、3/3）
+// 10 只：9 只有 sex、1 只沙河 sex=null；2 只喵星；likeTotal 一律 0（点赞必须来自真实 cat_likes 记录）
 // v2：补 breed / isMissing / 四个时间戳 / favoriteTotal（PRD §4.4 期望值：
 // 总数 10、现存 7、领养 1、失踪 1、喵星 2、绝育全部 6/现存 4、性别 5/4/1）。
 const CAT_SEEDS = [
@@ -30,7 +30,7 @@ const CAT_SEEDS = [
     isInCatStar: false,
     isMissing: false,
     location: '西土城 · 学生食堂东门口',
-    likeTotal: 12,
+    likeTotal: 0,
   },
   {
     id: 2,
@@ -47,7 +47,7 @@ const CAT_SEEDS = [
     isInCatStar: false,
     isMissing: false,
     location: '西土城 · 三号楼下草丛',
-    likeTotal: 7,
+    likeTotal: 0,
   },
   {
     id: 3,
@@ -64,7 +64,7 @@ const CAT_SEEDS = [
     isInCatStar: false,
     isMissing: false,
     location: '西土城 · 图书馆后台阶',
-    likeTotal: 12,
+    likeTotal: 0,
   },
   {
     id: 4,
@@ -81,7 +81,7 @@ const CAT_SEEDS = [
     isInCatStar: false,
     isMissing: false,
     location: '西土城 · 操场看台',
-    likeTotal: 5,
+    likeTotal: 0,
   },
   {
     id: 5,
@@ -98,7 +98,7 @@ const CAT_SEEDS = [
     isInCatStar: false,
     isMissing: false,
     location: '西土城 · 教学楼连廊',
-    likeTotal: 3,
+    likeTotal: 0,
   },
   {
     id: 6,
@@ -115,7 +115,7 @@ const CAT_SEEDS = [
     isInCatStar: false,
     isMissing: false,
     location: '沙河 · 一食堂门口',
-    likeTotal: 9,
+    likeTotal: 0,
   },
   {
     id: 7,
@@ -132,7 +132,7 @@ const CAT_SEEDS = [
     isInCatStar: false,
     isMissing: true, // v2：失踪演示数据（看板「现存」排除它）
     location: '沙河 · 图书馆自行车棚',
-    likeTotal: 3,
+    likeTotal: 0,
   },
   {
     id: 8,
@@ -149,7 +149,7 @@ const CAT_SEEDS = [
     isInCatStar: false,
     isMissing: false,
     location: '沙河 · 实验楼后花园',
-    likeTotal: 4,
+    likeTotal: 0,
   },
   {
     id: 9,
@@ -166,7 +166,7 @@ const CAT_SEEDS = [
     isInCatStar: true,
     isMissing: false,
     location: '沙河 · 老宿舍楼下',
-    likeTotal: 21,
+    likeTotal: 0,
   },
   {
     id: 10,
@@ -183,7 +183,7 @@ const CAT_SEEDS = [
     isInCatStar: true,
     isMissing: false,
     location: '沙河 · 大礼堂侧门',
-    likeTotal: 14,
+    likeTotal: 0,
   },
 ];
 
