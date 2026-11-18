@@ -1148,7 +1148,15 @@ owner 确认：标签扩到 12 个（含新增「怕人」），每只猫最多�
 
 **自动化**：云函数单测 **574/574**（新增 12 条）；i18n **554/554**；标签/品种一致；全部 JS `node --check` 通过。真实云清理只操作临时猫/临时照片并已清理（`test/` 云存储目录为空）；演示猫照片未受影响；owner 会话已恢复。
 
-**待办**：本轮云函数改动需重新部署后再执行一次 `reconcileLikes`/`cleanupDeletedCatComments` 清掉最后一条 count=0 临时行；按要求**未上传新体验版**。
+### 最终线上清理（2026-11-18，v2.13.6 部署后）
+
+- 部署：`api` 112 files / 219.2 KB，`execution_success`（owner 确认）。
+- `reconcileLikes` 第一轮：`removedOrphanCatLikes:4`（删猫/软删猫残留行）、`removedZeroCountLikes:7`（like→unlike 后的无效行）、`catsAdjusted:0`、`beforeTotal=afterTotal=25`；第二轮：`likesScanned:6`、删除 0、调整 0（幂等）。
+- `reconcileFavorites`：12 行、`removedStaleUserFavorites:0`、`removedOrphanCatFavorites:0`、`beforeTotal=afterTotal=12`；第二轮无变化。
+- `cleanupDeletedCatComments`：30 只历史软删猫、13 条评论软删。
+- 最终 invariant：`cat_likes` 仅剩 **6 行**（全部为 owner 真实点赞：5+7+1+8+3+1=25），所有猫 `likeTotal` = 明细之和；无点赞猫全部为 0；`花花` 详情 `likeTotal=5, myLikeCount=5`（owner 真实点赞保留）。
+- 收尾：`test/` 云存储目录 `totalCount=0`；无「验证F」临时猫残留；待审 0；owner 会话正常（乐乐饲养员/owner）；演示猫照片未受影响。
+- 按要求**未上传新体验版**。
 
 ## 独立审查与修复（2026-11-17 晚，v2 合入后）
 
