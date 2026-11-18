@@ -235,7 +235,7 @@ module.exports = {
   'submit.photoTitle': 'Cat photo (optional)',
   'submit.photoHintOne': 'Add one photo to make review easier',
   'submit.photoEditHint': 'Tap a photo to replace it (same review entry); tap × to remove it. You can pick a new one after removing it',
-  'submit.photoReplacing': 'This photo will replace the current one after saving',
+  'submit.photoReplacing': 'This photo will replace the current one after saving; tapping Remove deletes the original photo too',
   'submit.photoPick': 'Choose photo',
   'submit.photoChange': 'Replace photo',
   'submit.photoRemove': 'Remove',

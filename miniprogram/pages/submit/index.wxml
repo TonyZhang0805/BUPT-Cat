@@ -1,7 +1,17 @@
 <view class="page">
   <nav-bar id="nav" title-key="{{titleKey}}" show-back="{{true}}"></nav-bar>
 
-  <view class="card">
+  <!-- 我的提交编辑：加载完成前不展示表单，避免用户先选图/改字段后被加载结果覆盖；
+       加载失败时只显示重试入口，避免用空表单提交把原照片/关系清掉（owner 2026-11-18 修复） -->
+  <view class="card" wx:if="{{isMySubmission && mySubmissionLoading}}">
+    <view class="hint center" id="my-submission-loading">{{txt.loading}}</view>
+  </view>
+  <view class="card" wx:if="{{isMySubmission && mySubmissionLoadError}}">
+    <view class="hint center">{{mySubmissionLoadError}}</view>
+    <view class="retry-btn" id="btn-retry-my-submission" bindtap="retryLoadMySubmission">{{txt.retry}}</view>
+  </view>
+
+  <view class="card" wx:if="{{!mySubmissionLoading && !mySubmissionLoadError}}">
     <view class="field">
       <text class="label">{{txt.name}} *</text>
       <input id="submit-name" class="input" value="{{form.name}}" data-field="name" bindinput="onInput" maxlength="20" />
@@ -184,7 +194,7 @@
       <view class="rel-add" id="btn-add-relation" bindtap="onOpenRelationSheet">＋ {{txt.addRelation}}</view>
     </view>
 
-    <button id="btn-submit-cat" class="btn-primary" bindtap="onSubmit" disabled="{{busy}}">{{isMySubmission ? txt.resubmit : txt.submit}}</button>
+    <button id="btn-submit-cat" class="btn-primary" bindtap="onSubmit" disabled="{{busy || (isMySubmission && !canEditSubmission)}}">{{isMySubmission ? txt.resubmit : txt.submit}}</button>
     <view class="hint center">{{txt.hint}}</view>
   </view>
 

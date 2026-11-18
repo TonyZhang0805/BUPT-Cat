@@ -269,6 +269,16 @@
   color: var(--color-text-muted, #6f7773);
 }
 
+.retry-btn {
+  margin: 16rpx auto 0;
+  padding: 12rpx 40rpx;
+  width: fit-content;
+  border: 1rpx solid #2f6b4f;
+  border-radius: 28rpx;
+  color: #2f6b4f;
+  font-size: 26rpx;
+}
+
 .field-hint {
   margin: -8rpx 0 20rpx;
   font-size: 22rpx;
