@@ -289,3 +289,25 @@ test('projectCat：字符串/数字状态位按布尔归一，与看板 === true
   assert.equal(out.isInCatStar, false);
   assert.equal(out.isMissing, false, '非布尔值统一按 false（与看板 === true 一致）');
 });
+
+// ---------- 复查二轮：updateCat 并发同名写后复查 ----------
+
+test('updateCat 并发改成同名：最终同名 approved ≤1', async () => {
+  for (let i = 0; i < 5; i += 1) {
+    const db = createFakeDb(
+      {
+        cats: [
+          cat('c1', { status: 'approved', name: '猫A' }),
+          cat('c2', { status: 'approved', name: '猫B' }),
+        ],
+      },
+      { latency: { get: 2, update: 2 } }
+    );
+    await Promise.allSettled([
+      updateCat({ db, user: admin, payload: { id: 'c1', fields: { name: '同名猫' } } }),
+      updateCat({ db, user: admin, payload: { id: 'c2', fields: { name: '同名猫' } } }),
+    ]);
+    const sameName = db.all('cats').filter((row) => row.status === 'approved' && row.name === '同名猫');
+    assert.ok(sameName.length <= 1, `出现 ${sameName.length} 条同名 approved`);
+  }
+});

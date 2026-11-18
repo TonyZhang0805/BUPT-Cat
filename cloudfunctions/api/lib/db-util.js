@@ -12,6 +12,21 @@ async function removeWhere(db, collection, where) {
   return total;
 }
 
+// 批量 update 循环：云数据库单次 update 也可能有条数上限（与 remove 一样），
+// 软删评论/批量标记时循环到没有匹配为止，避免漏掉后面的记录。
+// 注意：只适用于「更新后不再匹配 where」的批量更新（如 deleted:false → true）；
+// 若更新不改变匹配条件，循环会重复命中同一批文档。
+async function updateWhere(db, collection, where, data) {
+  let total = 0;
+  for (let i = 0; i < 20; i += 1) {
+    const res = await db.collection(collection).where(where).update({ data });
+    const updated = (res && res.stats && res.stats.updated) || 0;
+    total += updated;
+    if (!updated) return total;
+  }
+  return total;
+}
+
 // 集合不存在错误：云开发 errCode=-502005；测试/不同版本也可能是 message 命中
 function isAlreadyExistsError(e) {
   if (!e) return false;
@@ -59,6 +74,8 @@ async function fetchAll(db, collection, where, options) {
     if (page > 0 && !supportsSkip) break;
     // 每页重新构造 query，不依赖 SDK 链式对象是否可变
     let req = page === 0 ? first : db.collection(collection).where(where || {});
+    // 固定按 _id 排序，避免 skip 分页期间并发写入导致重复/漏行（复查修复）
+    if (typeof req.orderBy === 'function') req = req.orderBy('_id', 'asc');
     if (supportsSkip) req = req.skip(page * pageSize);
     const res = await req.limit(pageSize).get();
     const rows = (res && res.data) || [];
@@ -68,4 +85,4 @@ async function fetchAll(db, collection, where, options) {
   return out;
 }
 
-module.exports = { removeWhere, ensureCollection, isAlreadyExistsError, fetchAll };
+module.exports = { removeWhere, updateWhere, ensureCollection, isAlreadyExistsError, fetchAll };

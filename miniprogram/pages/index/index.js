@@ -21,6 +21,7 @@ function buildText() {
     tabs: TABS.map((tab) => t(TAB_KEYS[tab])),
     sorts: { newest: t('list.sort.newest'), likes: t('list.sort.likes') },
     addCat: t('btn.addCat'),
+    retry: t('common.retry'),
     filter: t('filter.title'),
     reset: t('filter.reset'),
     done: t('filter.done'),
@@ -40,6 +41,7 @@ Page({
     urlMap: {},
     cats: [],
     loading: false,
+    loadError: '',
     emptyText: '',
     // 筛选（F30）：组内 OR、组间 AND，与搜索/校区 tab/排序叠加
     filters: filterUtil.emptyFilters(),
@@ -78,8 +80,10 @@ Page({
         app.globalData.user = user;
         return;
       } catch (e) {
-        // token 失效：清掉旧 token 再走微信静默登录；网络错误则保留现状
-        if (e && e.code === 'UNAUTHORIZED') clearToken();
+        // 只有 token 失效才清 token 并走微信静默登录；网络/服务异常直接返回。
+        // 否则网络抖动一次会把密码账号静默换成微信新建的空账号（身份丢失）。
+        if (!e || e.code !== 'UNAUTHORIZED') return;
+        clearToken();
       }
     }
     try {
@@ -114,20 +118,25 @@ Page({
     this.loadSeq = seq;
     const tab = this.data.activeTab;
     const sort = this.data.sort;
-    this.setData({ loading: true });
+    this.catsLoading = true;
+    this.setData({ loading: true, loadError: '' });
     try {
       const { cats } = await callApi('listCats', { tab, sort });
       if (seq !== this.loadSeq) return;
       const fileIds = cats.map((cat) => resolveCoverFileId(cat));
       const urlMap = await resolveTempUrls(fileIds);
       if (seq !== this.loadSeq) return;
-      this.setData({ rawCats: cats || [], urlMap, loading: false });
+      this.setData({ rawCats: cats || [], urlMap, loading: false, loadError: '' });
       this.allCats = decorateCards(cats || [], urlMap);
       this.applyFilter();
     } catch (e) {
       if (seq !== this.loadSeq) return; // 过期请求的失败不要再 toast
-      this.setData({ loading: false });
-      wx.showToast({ title: t('err.network'), icon: 'none' });
+      this.setData({ loading: false, loadError: t(keyForError(e)) });
+      // 失败也要按当前 tab/搜索/筛选重算空态文案，避免沿用别的 tab 的旧空态
+      this.applyFilter();
+      wx.showToast({ title: t(keyForError(e)), icon: 'none' });
+    } finally {
+      if (seq === this.loadSeq) this.catsLoading = false;
     }
   },
 
@@ -222,6 +231,8 @@ Page({
       const res = await callApi(action, { catId });
       if (seq !== this.likeSeqByCat[catId]) return;
       this.applyLikeResult(catId, res.count, res.likeTotal);
+      // 列表刷新与点赞并发：旧快照返回时会覆盖刚应用的计数 → 作废后重拉
+      if (this.catsLoading) this.loadCats();
     } catch (e) {
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
     }
@@ -251,6 +262,10 @@ Page({
       wx.navigateTo({ url: '/pages/login/index' });
       return;
     }
+    // 收藏是 toggle：请求中忽略连点，否则两次都按旧状态发同向请求，第二次等于没点
+    this.favBusyByCat = this.favBusyByCat || {};
+    if (this.favBusyByCat[catId]) return;
+    this.favBusyByCat[catId] = true;
     this.favSeqByCat = this.favSeqByCat || {};
     const seq = (this.favSeqByCat[catId] || 0) + 1;
     this.favSeqByCat[catId] = seq;
@@ -258,8 +273,11 @@ Page({
       const res = await callApi(action, { catId });
       if (seq !== this.favSeqByCat[catId]) return;
       this.applyFavoriteResult(catId, action === 'favorite', res && res.favoriteTotal);
+      if (this.catsLoading) this.loadCats();
     } catch (e) {
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
+    } finally {
+      this.favBusyByCat[catId] = false;
     }
   },
 

@@ -3,10 +3,11 @@ const assert = require('node:assert');
 const { listComments, deleteComment } = require('../handlers/comments');
 
 // 内存假 db：comments + users 两个集合，够 listComments / deleteComment 用
-function makeDb({ comments = [], users = [] } = {}) {
+function makeDb({ comments = [], users = [], cats = [] } = {}) {
   const state = {
     comments: comments.map((c) => ({ ...c })),
     users: users.map((u) => ({ ...u })),
+    cats: cats.map((c) => ({ ...c })),
     writes: [],
   };
   function matches(doc, where) {
@@ -67,6 +68,7 @@ function comment(id, userId, nickname) {
 function seed() {
   return makeDb({
     users: [owner, adminA, adminB, userA],
+    cats: [{ _id: 'c1', name: '测试猫', status: 'approved', deleted: false }],
     comments: [
       comment('m1', 'u1', '普通用户'),
       comment('m2', 'a2', '管理员B'),

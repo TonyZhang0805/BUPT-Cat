@@ -1,7 +1,7 @@
 const { t } = require('../../utils/i18n');
 const { callApi } = require('../../utils/api');
 const { keyForError } = require('../../utils/errors');
-const { resolveTempUrls } = require('../../utils/cats');
+const { resolveTempUrls, displayNickname } = require('../../utils/cats');
 const { tagLabel } = require('../../utils/tags');
 const { breedLabel } = require('../../utils/breeds');
 const { relationLabel } = require('../../utils/relations');
@@ -201,10 +201,12 @@ Page({
         prevSelected[photo.photoId] !== undefined ? prevSelected[photo.photoId] : !!photo.selected,
     }));
     const sync = photoReview.syncSelection(photos);
+    const uploaderName = displayNickname(this.uploader) || '';
     this.setData({
       catName: this.catName || '',
       campusLabel,
-      uploader: this.uploader || '',
+      uploader: uploaderName,
+      uploaderLine: uploaderName ? t('audit.uploaderLine', { name: uploaderName }) : '',
       photos,
       selectedCount: sync.selectedCount,
       allSelected: sync.allSelected,
@@ -267,8 +269,9 @@ Page({
     const list = this.data.photoUrls || [];
     const target = list[index];
     const urls = list.map((photo) => photo.url).filter(Boolean);
-    if (!urls.length) return;
-    wx.previewImage({ urls, current: (target && target.url) || urls[0] });
+    if (!urls.length || !target || !target.url) return;
+    if (urls.indexOf(target.url) < 0) return; // 定位失败不回退第一张，避免点 A 看 B
+    wx.previewImage({ urls, current: target.url });
   },
 
   // 点格子选中/取消（大热区）；点「放大」预览大图（catchtap 不触发选中）
@@ -287,9 +290,9 @@ Page({
     const list = this.data.photos || [];
     const target = list[index];
     const urls = list.map((photo) => photo.url).filter(Boolean);
-    if (!urls.length) return;
-    const current = (target && target.url) || urls[0];
-    wx.previewImage({ urls, current });
+    if (!urls.length || !target || !target.url) return;
+    if (urls.indexOf(target.url) < 0) return;
+    wx.previewImage({ urls, current: target.url });
   },
 
   onToggleAll() {

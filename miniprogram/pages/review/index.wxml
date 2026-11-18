@@ -16,7 +16,7 @@
       </view>
 
       <block wx:if="{{type === 'photo'}}">
-        <view class="meta-row" wx:if="{{uploader}}">{{txt.photoUploader}}：{{uploader}}</view>
+        <view class="meta-row" wx:if="{{uploader}}">{{uploaderLine}}</view>
         <view class="batch-toolbar">
           <view class="select-all" id="btn-review-select-all" bindtap="onToggleAll">
             {{allSelected ? txt.deselectAll : txt.selectAll}}
