@@ -53,6 +53,7 @@ wechatide -c DeepSeek cloud_fn_deploy --appid wxb673807e038d01e3 --env cloud1-d1
 - **文案必须 i18n**：所有用户可见文案用 `t('key')`，并同时写进 `miniprogram/i18n/zh-Hans.js`（源语言）与 `miniprogram/i18n/en.js`；`check-i18n.js` 会查两边 key 对齐、占位符一致、代码引用存在。不要硬编码中文。
 - **服务端投影**：返回给客户端的猫/用户数据必须走 `lib/project.js` 白名单；不要在 handler 里直接返回数据库原始文档（`location`、`rejectReason`、`photos[].uploaderId` 等有可见性规则）。
 - **性格标签四处同步**：加/删/改标签必须同时动 `miniprogram/utils/tags.js` 的 `TAG_DEFS` 与 `MAX_TAGS`、`cloudfunctions/api/lib/seed-data.js` 的 `TAG_KEYS`、`cloudfunctions/api/lib/cat-edit.js` 的 `MAX_TAGS`、两份 i18n 的 `tag.<key>`；改完跑 `node scripts/check-tags.js`。原 5 个 key（gentle/nervous/friendly/shy/foodie）不得改名或删除，否则老猫显示原始 key、重新提交被判非法。
+- **云文件删除必须走 `lib/cloud-files.js` 的 `deleteCloudFiles(db, cloud, fileIds)`**：删除前会扫描 `cats.photos[].fileId`，仍被引用的文件一律跳过（fail-closed）；不要直接调 `cloud.deleteFile`，否则会重新打开「可删他人照片文件」的漏洞。
 - **照片数组并发安全**：所有改 `cats.photos` 的写路径必须用 `lib/cat-store.js`（`appendPhoto` 原子 push 或 `mutateCat` 乐观锁 + `photosVersion`）；禁止「读整段 photos → 改 → 整段写回」，这曾导致「一次上传 9 张只落库 8 张」。
 - **错误形态**：云函数抛 `new ApiError(code, msgKey)`，msgKey 必须在 i18n 里存在；不要把原始异常 message 返回给客户端。
 - **CommonJS**：`require` / `module.exports`，前后端一致；不要引入 ESM、TypeScript 或新的构建链。

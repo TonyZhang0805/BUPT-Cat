@@ -1035,6 +1035,34 @@ owner 确认：标签扩到 12 个（含新增「怕人」），每只猫最多�
 4. **中**：`listMySubmissions` / `listPending` 仍扫前 100 只已通过猫，数据量上来后照片提交会从「我的提交」消失（demo 数据 17 只不触发）。
 5. **低**：`replaceMyPendingPhoto` 换图后不删旧云文件（该入口自 v2.7 起不可达）；整条撤回重试不幂等；`replaceMyPendingPhoto` 直接返回 DB 原始照片对象；`keepPhotoIds` 非数组时静默按「保留全部」处理。
 
+## v2.13.3 服务端审计修复验收（2026-11-18）
+
+针对 v2.13.2 服务端只读审计的 13 条发现逐项修复，全部补回归测试（`server-hardening.test.js` 17 条 + 客户端 1 条）。
+
+| 编号 | 审计问题 | 修复 | 验证 |
+|---|---|---|---|
+| F73-1（F1，高） | 删除云文件前不校验归属/引用：任意用户可把公开 `fileId` 登记进自己提交，撤回/替换时删掉他人照片文件 | `lib/cloud-files.js` 删除前扫描 `cats.photos[].fileId`，仍被引用则跳过；扫描失败 fail-closed；软删猫引用不阻止清理 | 攻击场景：受害者猫仍引用文件 → `deletedFiles=[]`、受害记录不变；无引用/软删引用正常清理；db 故障不删 |
+| F73-2（F2，中） | `keepPhotoIds` 无并发校验，多端/陈旧请求静默删另一端刚换的照片 | `getMySubmission` 下发 `photosVersion`；`updateMySubmission` CAS 比对 + `keepPhotoIds ⊆ 现有照片` 校验，冲突返回 `err.photo.stale`；旧客户端不传版本仍兼容 | 版本不符/未知 id → CONFLICT 且不写库；匹配/不传 → 成功 |
+| F73-3（F10，低） | `keepPhotoIds` 非数组被静默当「保留全部」 | 类型校验 → `VALIDATION err.photo.invalidParams` | 字符串入参被拒 |
+| F73-4（F3，中） | 历史 2 张待审照片可原样保留/替换后仍 2 张 | 重新提交时按「替换目标 → 原封面 → 第一张」收敛到 1 张并清理多余文件 | 2 张 → 1 张，`deletedFiles=[多余文件]` |
+| F73-5（F12，低） | 待审照片被写成封面，`projectCat` 出现悬空 cover | 封面只指向已通过照片；审核通过时补封面 | 待审提交 cover=null；approve 后 cover=照片 |
+| F73-6（F4，中） | `replaceMyPendingPhoto` 成功后不删旧云文件 | 成功后按引用校验清理旧文件 | `deletedFiles=[旧文件]` |
+| F73-7（F6，低） | `replaceMyPendingPhoto` 返回 DB 原始照片对象 | 返回 `projectPhoto` 白名单字段 | 返回对象不含 `uploaderId` |
+| F73-8（F7，低） | 照片已审核时替换误报 FORBIDDEN | 改为 `CONFLICT err.photo.alreadyReviewed` | 错误码/文案断言 |
+| F73-9（F5，低） | 撤回提交重试报 NOT_FOUND，幂等分支不可达 | 不存在/已删返回幂等成功 | 连续两次删除均 `{deleted:true}` |
+| F73-10（F13，低） | 撤回与并发编辑交错时按旧文档清文件，新文件成孤儿 | 两阶段删除：乐观锁置 `deleted:true` 并基于最新文档取文件 → 物理删除 + 清理 | 并发删除/approve 用例；重复删除幂等 |
+| F73-11（F9，中） | 列表只扫前 100 只已通过猫，照片提交会消失 | `listPending`/`countPending`/`listMySubmissions` 改 `fetchAll` 分页取全量 | 105 只猫场景下待审照片仍出现在审核中心/我的提交 |
+| F73-12（F11，低） | 提交失败时已上传的新图既不落库也不清理 | 客户端在服务端明确 `VALIDATION` 拒后删除候选云文件（预览保留，重试重传） | 页面 handler 测试：payload 失败后 `deleteFile` 被调用 |
+| F73-13（缺失测试） | 文件清理/历史 2 张/陈旧 keep/删除幂等/替换清理/>100 列表无测试 | 新增 `server-hardening.test.js` 17 条 + 客户端 1 条 | 全部通过 |
+
+**自动化**：云函数单测 **535/535**（v2.13.3 新增 18 条）；i18n **546/546**（新增 `err.photo.stale/invalidParams/alreadyReviewed`）；品种/标签一致；全部 JS `node --check` 通过。
+
+**兼容性**：新增照片参数均为可选，旧体验版 1.0.6 不传 `photosVersion` 仍可提交；新错误码在旧客户端回退为通用 CONFLICT/VALIDATION 文案。
+
+**部署/体验版**：云函数改动需要重新部署 `api`（在开发者工具人工确认）；本次未部署、未上传体验版。部署后旧体验版仍可正常使用。
+
+**剩余未修/后续**：`F1` 审计建议的「上传路径带用户命名空间」未做（当前引用校验已阻断攻击，命名空间属纵深防御）；云存储孤儿清理任务仍未建（F11 只覆盖 VALIDATION 失败路径）；`listUsers`/`listComments` 100 条上限等既有上限问题见前文。
+
 ## 独立审查与修复（2026-11-17 晚，v2 合入后）
 
 两个只读 reviewer（后端/小程序端）审查 v2 diff，发现并已修复：

@@ -102,7 +102,7 @@ test('deleteMySubmission：被驳回的新猫也可以删除', async () => {
   assert.equal(db.all('cats').length, 0);
 });
 
-test('deleteMySubmission：已通过的新猫不能由提交者删除；他人提交不能删；不存在报 NOT_FOUND', async () => {
+test('deleteMySubmission：已通过的新猫不能由提交者删除；他人提交不能删；不存在幂等成功', async () => {
   const db = createFakeDb({
     cats: [
       cat('c-approved', { status: 'approved' }),
@@ -117,9 +117,10 @@ test('deleteMySubmission：已通过的新猫不能由提交者删除；他人�
     () => deleteMySubmission({ db, user, payload: { catId: 'c-other' } }),
     (e) => e.code === 'FORBIDDEN'
   );
-  await assert.rejects(
-    () => deleteMySubmission({ db, user, payload: { catId: 'missing' } }),
-    (e) => e.code === 'NOT_FOUND'
+  // 重试/已删除：幂等成功，不再报 NOT_FOUND（审计 F5）
+  assert.deepEqual(
+    await deleteMySubmission({ db, user, payload: { catId: 'missing' } }),
+    { deleted: true, type: 'new' }
   );
   assert.equal(db.get('cats', 'c-approved').status, 'approved');
 });
@@ -243,7 +244,7 @@ test('deleteMySubmission：已驳回照片可删；支持 photoIds 批量删除�
   });
   assert.deepEqual(out, { deleted: true, type: 'photo', count: 3 });
   assert.equal(db.get('cats', 'c1').photos.length, 0);
-  assert.deepEqual(deleted, [FILE_OLD, FILE_NEW, FILE_OLD], '被删照片文件尽力清理');
+  assert.deepEqual(deleted, [FILE_OLD, FILE_NEW], '被删照片文件尽力清理（同一 fileId 只删一次）');
 });
 
 test('deleteMySubmission：photoIds 里混入已通过照片 → 整批拒绝，不能部分删除', async () => {

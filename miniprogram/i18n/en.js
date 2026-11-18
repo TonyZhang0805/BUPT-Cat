@@ -471,6 +471,9 @@ module.exports = {
   'err.photo.notPending': 'This photo cannot be deleted now',
   'err.photo.approvedCannotDelete': 'Approved photos cannot be deleted',
   'err.photo.monthInvalid': 'Invalid photo month (cannot be later than this month)',
+  'err.photo.stale': 'Photos were updated elsewhere. Please refresh and retry.',
+  'err.photo.invalidParams': 'Invalid photo parameters. Please refresh and retry.',
+  'err.photo.alreadyReviewed': 'This photo has already been reviewed and cannot be replaced.',
   'err.photo.uploadTimeout': 'Photo upload timed out. Check your network and retry.',
   'err.network': 'Network error, please try again',
 

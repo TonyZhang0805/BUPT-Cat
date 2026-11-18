@@ -117,7 +117,7 @@ async function deletePhoto({ db, cloud, user, payload }) {
   });
   if (!out.ok) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
   // 单张删除同样清理云存储文件（此前只有批量删除会清，文件会永久残留）
-  await deleteCloudFiles(cloud, [removedFileId]);
+  await deleteCloudFiles(db, cloud, [removedFileId]);
   return out.result;
 }
 
@@ -144,7 +144,7 @@ async function deletePhotos({ db, cloud, user, payload }) {
     };
   });
   if (!out.ok) throw new ApiError('NOT_FOUND', 'err.cat.notFound');
-  await deleteCloudFiles(cloud, removedFiles);
+  await deleteCloudFiles(db, cloud, removedFiles);
   return out.result;
 }
 

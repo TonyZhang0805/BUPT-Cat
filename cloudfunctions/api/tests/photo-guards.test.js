@@ -15,6 +15,18 @@ function makeDb({ cats = [], config = null, configReadError = null } = {}) {
     catOf,
     collection(name) {
       return {
+        // 极简 where/limit/get：deleteCloudFiles 做「文件是否仍被引用」扫描时需要
+        where(cond) {
+          return {
+            limit() {
+              return this;
+            },
+            async get() {
+              if (name !== 'cats') throw new Error(`unexpected collection: ${name}`);
+              return { data: state.cats };
+            },
+          };
+        },
         doc(id) {
           return {
             async get() {
