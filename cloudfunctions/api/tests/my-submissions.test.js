@@ -171,7 +171,8 @@ test('updateMySubmission：复用同一条待审记录；字段/照片变化，s
   assert.equal(saved.photos[0].fileId, FILE_NEW);
   assert.equal(saved.photos[0].status, 'pending');
   assert.equal(saved.photos[0].takenMonth, '2025-03');
-  assert.equal(saved.coverPhotoId, saved.photos[0].photoId);
+  // 待审照片不能当封面（审计 F12，与 submitCat 一致）；审核通过时再补封面
+  assert.equal(saved.coverPhotoId, null);
   assert.equal(db.all('cats').length, 1, '不能新建第二条审核');
 });
 
@@ -329,7 +330,7 @@ test('updateMySubmission：先删掉原照片再选图 = 重新添加，不会�
   assert.equal(saved.photos[0].fileId, FILE_NEW);
   assert.equal(saved.photos[0].takenMonth, '2025-03');
   assert.equal(saved.photos[0].status, 'pending');
-  assert.equal(saved.coverPhotoId, saved.photos[0].photoId);
+  assert.equal(saved.coverPhotoId, null, '待审照片不设封面（审计 F12）');
   assert.equal(db.all('cats').length, 1);
 });
 

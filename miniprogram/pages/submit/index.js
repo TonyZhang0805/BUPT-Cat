@@ -265,6 +265,9 @@ Page({
   async loadMySubmissionForEdit() {
     try {
       const res = await callApi('getMySubmission', { catId: this.editId });
+      // 照片并发版本（服务端审计 F2）：重新提交时带回；别处改过照片时服务端会拒绝
+      this.photosVersion =
+        res && typeof res.photosVersion === 'number' ? res.photosVersion : null;
       const cat = (res && res.cat) || {};
       const catRelations = (res && res.relations) || [];
       const yearIndex = Math.max(0, YEARS.indexOf(cat.birthYear));
@@ -972,6 +975,9 @@ Page({
           photoSize,
           photoTakenMonth: this.data.photoTakenMonth,
         };
+        if (typeof this.photosVersion === 'number') {
+          updatePayload.photosVersion = this.photosVersion;
+        }
         // 关系没改动就不传：服务端可跳过一次关系读取/比对（提速）
         const relationSig = this.relationSignature(this.data.relations);
         if (relationSig !== this.initialRelationSig) {
@@ -1011,6 +1017,18 @@ Page({
       });
       setTimeout(() => wx.navigateBack(), 600);
     } catch (e) {
+      // 服务端明确校验失败（VALIDATION）说明本次没有落库：删掉刚上传的候选文件，
+      // 避免云存储孤儿；预览/本地临时文件保留，重试时会重新上传（服务端审计 F11）。
+      if (
+        this.data.isMySubmission &&
+        e &&
+        e.code === 'VALIDATION' &&
+        this.photoUploadResult &&
+        !this.photoSubmitted
+      ) {
+        this.invalidatePhotoUpload();
+        this.setPhotoUploadStatus('');
+      }
       this.setData({ busy: false });
       wx.hideLoading();
       wx.showToast({ title: t(keyForError(e)), icon: 'none' });
