@@ -130,7 +130,7 @@ test('register：成功创建 role=user 账号并返回可用的 token', async (
 
 // ---------- loginByPassword ----------
 
-test('loginByPassword：密码错误 / 用户名不存在 → VALIDATION err.auth.wrongCredentials，且不写库', async () => {
+test('loginByPassword：密码错误→记失败次数；用户名不存在→不写库', async () => {
   const db = makeDb({ users: [passwordUser()] });
   await assert.rejects(
     () => loginByPassword({ db, payload: { username: 'tony_test01', password: 'wrong-pass' } }),
@@ -140,7 +140,24 @@ test('loginByPassword：密码错误 / 用户名不存在 → VALIDATION err.aut
     () => loginByPassword({ db, payload: { username: 'nobody_01', password: 'secret123' } }),
     (e) => e.code === 'VALIDATION' && e.msgKey === 'err.auth.wrongCredentials'
   );
-  assert.equal(db.state.writes.length, 0);
+  assert.equal(db.state.writes.length, 1, '只应对已存在账号写入一次失败计数');
+});
+
+test('loginByPassword：连续 5 次失败后锁定 5 分钟', async () => {
+  const db = makeDb({ users: [passwordUser({ sessionToken: null })] });
+  for (let i = 0; i < 5; i += 1) {
+    await assert.rejects(
+      () => loginByPassword({ db, payload: { username: 'tony_test01', password: 'wrong-pass' } }),
+      (e) => e.code === 'VALIDATION'
+    );
+  }
+  await assert.rejects(
+    () => loginByPassword({ db, payload: { username: 'tony_test01', password: 'secret123' } }),
+    (e) => e.code === 'RATE_LIMIT' && e.msgKey === 'err.auth.tooManyAttempts'
+  );
+  const saved = db.state.users[0];
+  assert.ok(saved.loginLockUntil > Date.now());
+  assert.strictEqual(saved.loginFailCount, 5);
 });
 
 test('loginByPassword：密码正确 → 返回已有 token；没有 token 时生成并落库', async () => {

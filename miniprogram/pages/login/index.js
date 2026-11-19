@@ -72,6 +72,7 @@ Page({
     try {
       const { token, user } = await callApi('login');
       setToken(token);
+      try { wx.setStorageSync('lastAuthMethod', 'wechat'); } catch (e) { /* ignore */ }
       try { wx.removeStorageSync('skipAutoLogin'); } catch (e) { /* ignore */ }
       getApp().globalData.user = user;
       // 登录成功后回到首页，首页 onShow 会恢复底部 tabBar
@@ -99,6 +100,7 @@ Page({
         password: this.data.password,
       });
       setToken(token);
+      try { wx.setStorageSync('lastAuthMethod', 'password'); } catch (e) { /* ignore */ }
       try { wx.removeStorageSync('skipAutoLogin'); } catch (e) { /* ignore */ }
       getApp().globalData.user = user;
       // 登录成功后回到首页，首页 onShow 会恢复底部 tabBar

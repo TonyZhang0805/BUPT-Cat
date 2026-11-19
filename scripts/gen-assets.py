@@ -158,6 +158,34 @@ def draw_stats_icon(color, size=48):
     return img
 
 
+def draw_ai_icon(color, size=48):
+    """AI tab 图标：圆角对话气泡 + 右上角小星点（不依赖字体）。"""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # 气泡主体
+    left = size * 0.10
+    top = size * 0.16
+    right = size * 0.82
+    bottom = size * 0.72
+    radius = size * 0.20
+    d.rounded_rectangle([left, top, right, bottom], radius=radius, fill=color)
+    # 气泡尾巴（左下三角）
+    d.polygon(
+        [
+            (size * 0.24, bottom - size * 0.02),
+            (size * 0.20, size * 0.90),
+            (size * 0.42, bottom - size * 0.02),
+        ],
+        fill=color,
+    )
+    # 右上角星点（挖空成负形）
+    cx = size * 0.80
+    cy = size * 0.20
+    r = size * 0.11
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(0, 0, 0, 0))
+    return img
+
+
 def draw_unknown_sex(size=96):
     """性别未知：灰色问号（圆弧 + 短线 + 圆点，不依赖字体）。"""
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
@@ -196,6 +224,8 @@ def main():
     os.makedirs(icons, exist_ok=True)
     draw_stats_icon(ICON_GRAY).save(os.path.join(icons, "stats.png"))
     draw_stats_icon(ICON_GREEN).save(os.path.join(icons, "stats-active.png"))
+    draw_ai_icon(ICON_GRAY).save(os.path.join(icons, "ai.png"))
+    draw_ai_icon(ICON_GREEN).save(os.path.join(icons, "ai-active.png"))
 
     for name in (
         "sex-male.png",
@@ -209,6 +239,8 @@ def main():
         "sex-unknown.png",
         "icons/stats.png",
         "icons/stats-active.png",
+        "icons/ai.png",
+        "icons/ai-active.png",
     ):
         path = os.path.join(OUT, name)
         print(f"{name}: {os.path.getsize(path)} bytes")

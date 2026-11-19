@@ -29,7 +29,6 @@ function buildText() {
     configTitle: t('users.configTitle'),
     ownerOnly: t('config.ownerOnly'),
     photoReview: t('config.photoReview'),
-    ai: t('config.ai'),
     retry: t('common.retry'),
     saveSuccess: t('users.saveSuccess'),
     reason: t('common.reason'),

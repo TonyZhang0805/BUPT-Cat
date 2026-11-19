@@ -1,4 +1,15 @@
+/* 固定在顶部：页面滚动时返回键/标题始终可见；spacer 占位避免内容上移 */
+.nav-spacer {
+  flex: none;
+  width: 100%;
+}
+
 .nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
   background: var(--color-bg, #f4f5f3);
 }
 

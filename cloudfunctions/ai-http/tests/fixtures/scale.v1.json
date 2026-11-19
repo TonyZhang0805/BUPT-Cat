@@ -1,0 +1,1303 @@
+{
+  "dataVersion": "scale.v1",
+  "generatedAt": 1795023146766,
+  "stats": {
+    "scope": "all",
+    "total": 40,
+    "existing": 30,
+    "adopted": 6,
+    "missing": 4,
+    "catStar": 6,
+    "neuter": {
+      "all": {
+        "n": 21,
+        "d": 40,
+        "rate": 53
+      },
+      "existing": {
+        "n": 15,
+        "d": 30,
+        "rate": 50
+      }
+    },
+    "adoption": {
+      "n": 6,
+      "d": 40,
+      "rate": 15
+    },
+    "gender": {
+      "male": {
+        "n": 15,
+        "pct": 38
+      },
+      "female": {
+        "n": 14,
+        "pct": 35
+      },
+      "unknown": {
+        "n": 11,
+        "pct": 28
+      }
+    },
+    "month": {
+      "startAt": 1793462400000,
+      "new": 10,
+      "adopted": 1,
+      "neutered": 4,
+      "missing": 1,
+      "catStar": 0
+    },
+    "breeds": [
+      {
+        "breed": "black",
+        "count": 3
+      },
+      {
+        "breed": "orange",
+        "count": 3
+      },
+      {
+        "breed": "american_tabby",
+        "count": 2
+      },
+      {
+        "breed": "british_silver",
+        "count": 2
+      },
+      {
+        "breed": "calico",
+        "count": 2
+      },
+      {
+        "breed": "white",
+        "count": 2
+      },
+      {
+        "breed": "american_cheese",
+        "count": 1
+      },
+      {
+        "breed": "bengal",
+        "count": 1
+      },
+      {
+        "breed": "bombay",
+        "count": 1
+      },
+      {
+        "breed": "british_blue",
+        "count": 1
+      },
+      {
+        "breed": "british_blue_white",
+        "count": 1
+      },
+      {
+        "breed": "british_gold",
+        "count": 1
+      },
+      {
+        "breed": "caili",
+        "count": 1
+      },
+      {
+        "breed": "chinchilla",
+        "count": 1
+      },
+      {
+        "breed": "exotic",
+        "count": 1
+      },
+      {
+        "breed": "jianzhou",
+        "count": 1
+      },
+      {
+        "breed": "lihua",
+        "count": 1
+      },
+      {
+        "breed": "lion",
+        "count": 1
+      },
+      {
+        "breed": "liwhite",
+        "count": 1
+      },
+      {
+        "breed": "maine_coon",
+        "count": 1
+      },
+      {
+        "breed": "mixed",
+        "count": 1
+      },
+      {
+        "breed": "orange_white",
+        "count": 1
+      },
+      {
+        "breed": "persian",
+        "count": 1
+      },
+      {
+        "breed": "ragdoll",
+        "count": 1
+      },
+      {
+        "breed": "russian_blue",
+        "count": 1
+      },
+      {
+        "breed": "scottish_fold",
+        "count": 1
+      },
+      {
+        "breed": "siamese",
+        "count": 1
+      },
+      {
+        "breed": "sparrow",
+        "count": 1
+      },
+      {
+        "breed": "tortie_white",
+        "count": 1
+      },
+      {
+        "breed": "tortoiseshell",
+        "count": 1
+      },
+      {
+        "breed": "tuxedo",
+        "count": 1
+      }
+    ]
+  },
+  "campusCounts": {
+    "xitucheng": 20,
+    "shahe": 20
+  },
+  "approvedTotal": 40,
+  "scaleCats": [
+    {
+      "id": "scale-cat-01",
+      "name": "云朵",
+      "campus": "xitucheng",
+      "sex": "male",
+      "breed": "lihua",
+      "birthYear": 2015,
+      "birthMonth": 1,
+      "isNeutered": true,
+      "isAdopted": false,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 0,
+      "photoStats": {
+        "count": 0,
+        "takenMonths": {},
+        "uploadedMonths": {},
+        "latestUploadMonth": null,
+        "latestTakenMonth": null
+      }
+    },
+    {
+      "id": "scale-cat-02",
+      "name": "奶泡",
+      "campus": "shahe",
+      "sex": "female",
+      "breed": "liwhite",
+      "birthYear": 2016,
+      "birthMonth": 2,
+      "isNeutered": false,
+      "isAdopted": false,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 1,
+      "photoStats": {
+        "count": 1,
+        "takenMonths": {
+          "2026-01": 1
+        },
+        "uploadedMonths": {
+          "2026-08": 1
+        },
+        "latestUploadMonth": "2026-08",
+        "latestTakenMonth": "2026-01"
+      }
+    },
+    {
+      "id": "scale-cat-03",
+      "name": "布丁",
+      "campus": "xitucheng",
+      "sex": null,
+      "breed": "orange",
+      "birthYear": 2017,
+      "birthMonth": 3,
+      "isNeutered": true,
+      "isAdopted": true,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 2,
+      "photoStats": {
+        "count": 2,
+        "takenMonths": {
+          "2026-01": 1,
+          "2026-02": 1
+        },
+        "uploadedMonths": {
+          "2026-08": 2
+        },
+        "latestUploadMonth": "2026-08",
+        "latestTakenMonth": "2026-02"
+      }
+    },
+    {
+      "id": "scale-cat-04",
+      "name": "小鹿",
+      "campus": "shahe",
+      "sex": "male",
+      "breed": "orange_white",
+      "birthYear": 2018,
+      "birthMonth": 4,
+      "isNeutered": false,
+      "isAdopted": false,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 3,
+      "photoStats": {
+        "count": 0,
+        "takenMonths": {},
+        "uploadedMonths": {},
+        "latestUploadMonth": null,
+        "latestTakenMonth": null
+      }
+    },
+    {
+      "id": "scale-cat-05",
+      "name": "团团",
+      "campus": "xitucheng",
+      "sex": "female",
+      "breed": "calico",
+      "birthYear": 2019,
+      "birthMonth": 5,
+      "isNeutered": true,
+      "isAdopted": false,
+      "isMissing": true,
+      "isInCatStar": false,
+      "likeTotal": 0,
+      "photoStats": {
+        "count": 1,
+        "takenMonths": {
+          "2026-01": 1
+        },
+        "uploadedMonths": {
+          "2026-08": 1
+        },
+        "latestUploadMonth": "2026-08",
+        "latestTakenMonth": "2026-01"
+      }
+    },
+    {
+      "id": "scale-cat-06",
+      "name": "圆圆",
+      "campus": "shahe",
+      "sex": null,
+      "breed": "caili",
+      "birthYear": 2020,
+      "birthMonth": 6,
+      "isNeutered": false,
+      "isAdopted": false,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 1,
+      "photoStats": {
+        "count": 2,
+        "takenMonths": {
+          "2026-01": 1,
+          "2026-02": 1
+        },
+        "uploadedMonths": {
+          "2026-08": 2
+        },
+        "latestUploadMonth": "2026-08",
+        "latestTakenMonth": "2026-02"
+      }
+    },
+    {
+      "id": "scale-cat-07",
+      "name": "芝麻",
+      "campus": "xitucheng",
+      "sex": "male",
+      "breed": "tortoiseshell",
+      "birthYear": 2021,
+      "birthMonth": 7,
+      "isNeutered": true,
+      "isAdopted": false,
+      "isMissing": false,
+      "isInCatStar": true,
+      "likeTotal": 2,
+      "photoStats": {
+        "count": 0,
+        "takenMonths": {},
+        "uploadedMonths": {},
+        "latestUploadMonth": null,
+        "latestTakenMonth": null
+      }
+    },
+    {
+      "id": "scale-cat-08",
+      "name": "花生",
+      "campus": "shahe",
+      "sex": "female",
+      "breed": "tortie_white",
+      "birthYear": 2022,
+      "birthMonth": 8,
+      "isNeutered": false,
+      "isAdopted": true,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 3,
+      "photoStats": {
+        "count": 1,
+        "takenMonths": {
+          "2026-01": 1
+        },
+        "uploadedMonths": {
+          "2026-08": 1
+        },
+        "latestUploadMonth": "2026-08",
+        "latestTakenMonth": "2026-01"
+      }
+    },
+    {
+      "id": "scale-cat-09",
+      "name": "豆沙",
+      "campus": "xitucheng",
+      "sex": null,
+      "breed": "tuxedo",
+      "birthYear": 2023,
+      "birthMonth": 9,
+      "isNeutered": true,
+      "isAdopted": false,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 0,
+      "photoStats": {
+        "count": 2,
+        "takenMonths": {
+          "2026-01": 1,
+          "2026-02": 1
+        },
+        "uploadedMonths": {
+          "2026-08": 2
+        },
+        "latestUploadMonth": "2026-08",
+        "latestTakenMonth": "2026-02"
+      }
+    },
+    {
+      "id": "scale-cat-10",
+      "name": "麻薯",
+      "campus": "shahe",
+      "sex": "male",
+      "breed": "black",
+      "birthYear": 2024,
+      "birthMonth": 10,
+      "isNeutered": false,
+      "isAdopted": false,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 1,
+      "photoStats": {
+        "count": 0,
+        "takenMonths": {},
+        "uploadedMonths": {},
+        "latestUploadMonth": null,
+        "latestTakenMonth": null
+      }
+    },
+    {
+      "id": "scale-cat-11",
+      "name": "年糕",
+      "campus": "xitucheng",
+      "sex": "female",
+      "breed": "white",
+      "birthYear": 2015,
+      "birthMonth": 11,
+      "isNeutered": true,
+      "isAdopted": false,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 2,
+      "photoStats": {
+        "count": 1,
+        "takenMonths": {
+          "2026-01": 1
+        },
+        "uploadedMonths": {
+          "2026-08": 1
+        },
+        "latestUploadMonth": "2026-08",
+        "latestTakenMonth": "2026-01"
+      }
+    },
+    {
+      "id": "scale-cat-12",
+      "name": "饺子",
+      "campus": "shahe",
+      "sex": null,
+      "breed": "lion",
+      "birthYear": 2016,
+      "birthMonth": 12,
+      "isNeutered": false,
+      "isAdopted": false,
+      "isMissing": true,
+      "isInCatStar": false,
+      "likeTotal": 3,
+      "photoStats": {
+        "count": 2,
+        "takenMonths": {
+          "2026-01": 1,
+          "2026-02": 1
+        },
+        "uploadedMonths": {
+          "2026-08": 2
+        },
+        "latestUploadMonth": "2026-08",
+        "latestTakenMonth": "2026-02"
+      }
+    },
+    {
+      "id": "scale-cat-13",
+      "name": "汤包",
+      "campus": "xitucheng",
+      "sex": "male",
+      "breed": "jianzhou",
+      "birthYear": 2017,
+      "birthMonth": 1,
+      "isNeutered": true,
+      "isAdopted": true,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 0,
+      "photoStats": {
+        "count": 0,
+        "takenMonths": {},
+        "uploadedMonths": {},
+        "latestUploadMonth": null,
+        "latestTakenMonth": null
+      }
+    },
+    {
+      "id": "scale-cat-14",
+      "name": "小笼",
+      "campus": "shahe",
+      "sex": "female",
+      "breed": "sparrow",
+      "birthYear": 2018,
+      "birthMonth": 2,
+      "isNeutered": false,
+      "isAdopted": false,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 1,
+      "photoStats": {
+        "count": 1,
+        "takenMonths": {
+          "2026-01": 1
+        },
+        "uploadedMonths": {
+          "2026-08": 1
+        },
+        "latestUploadMonth": "2026-08",
+        "latestTakenMonth": "2026-01"
+      }
+    },
+    {
+      "id": "scale-cat-15",
+      "name": "烧麦",
+      "campus": "xitucheng",
+      "sex": null,
+      "breed": "british_blue",
+      "birthYear": 2019,
+      "birthMonth": 3,
+      "isNeutered": true,
+      "isAdopted": false,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 2,
+      "photoStats": {
+        "count": 2,
+        "takenMonths": {
+          "2026-01": 1,
+          "2026-02": 1
+        },
+        "uploadedMonths": {
+          "2026-08": 2
+        },
+        "latestUploadMonth": "2026-08",
+        "latestTakenMonth": "2026-02"
+      }
+    },
+    {
+      "id": "scale-cat-16",
+      "name": "春卷",
+      "campus": "shahe",
+      "sex": "male",
+      "breed": "british_blue_white",
+      "birthYear": 2020,
+      "birthMonth": 4,
+      "isNeutered": false,
+      "isAdopted": false,
+      "isMissing": false,
+      "isInCatStar": true,
+      "likeTotal": 3,
+      "photoStats": {
+        "count": 0,
+        "takenMonths": {},
+        "uploadedMonths": {},
+        "latestUploadMonth": null,
+        "latestTakenMonth": null
+      }
+    },
+    {
+      "id": "scale-cat-17",
+      "name": "粽子",
+      "campus": "xitucheng",
+      "sex": "female",
+      "breed": "british_silver",
+      "birthYear": 2021,
+      "birthMonth": 5,
+      "isNeutered": true,
+      "isAdopted": false,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 0,
+      "photoStats": {
+        "count": 1,
+        "takenMonths": {
+          "2026-01": 1
+        },
+        "uploadedMonths": {
+          "2026-08": 1
+        },
+        "latestUploadMonth": "2026-08",
+        "latestTakenMonth": "2026-01"
+      }
+    },
+    {
+      "id": "scale-cat-18",
+      "name": "月饼",
+      "campus": "shahe",
+      "sex": null,
+      "breed": "british_gold",
+      "birthYear": 2022,
+      "birthMonth": 6,
+      "isNeutered": false,
+      "isAdopted": false,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 1,
+      "photoStats": {
+        "count": 2,
+        "takenMonths": {
+          "2026-01": 1,
+          "2026-02": 1
+        },
+        "uploadedMonths": {
+          "2026-08": 2
+        },
+        "latestUploadMonth": "2026-08",
+        "latestTakenMonth": "2026-02"
+      }
+    },
+    {
+      "id": "scale-cat-19",
+      "name": "青团",
+      "campus": "xitucheng",
+      "sex": "male",
+      "breed": "american_tabby",
+      "birthYear": 2023,
+      "birthMonth": 7,
+      "isNeutered": true,
+      "isAdopted": false,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 2,
+      "photoStats": {
+        "count": 0,
+        "takenMonths": {},
+        "uploadedMonths": {},
+        "latestUploadMonth": null,
+        "latestTakenMonth": null
+      }
+    },
+    {
+      "id": "scale-cat-20",
+      "name": "糖糕",
+      "campus": "shahe",
+      "sex": "female",
+      "breed": "american_cheese",
+      "birthYear": 2024,
+      "birthMonth": 8,
+      "isNeutered": false,
+      "isAdopted": true,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 3,
+      "photoStats": {
+        "count": 1,
+        "takenMonths": {
+          "2026-01": 1
+        },
+        "uploadedMonths": {
+          "2026-08": 1
+        },
+        "latestUploadMonth": "2026-08",
+        "latestTakenMonth": "2026-01"
+      }
+    },
+    {
+      "id": "scale-cat-21",
+      "name": "米糕",
+      "campus": "xitucheng",
+      "sex": null,
+      "breed": "ragdoll",
+      "birthYear": 2015,
+      "birthMonth": 9,
+      "isNeutered": true,
+      "isAdopted": false,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 0,
+      "photoStats": {
+        "count": 2,
+        "takenMonths": {
+          "2026-01": 1,
+          "2026-02": 1
+        },
+        "uploadedMonths": {
+          "2026-08": 2
+        },
+        "latestUploadMonth": "2026-08",
+        "latestTakenMonth": "2026-02"
+      }
+    },
+    {
+      "id": "scale-cat-22",
+      "name": "酥饼",
+      "campus": "shahe",
+      "sex": "male",
+      "breed": "siamese",
+      "birthYear": 2016,
+      "birthMonth": 10,
+      "isNeutered": false,
+      "isAdopted": false,
+      "isMissing": true,
+      "isInCatStar": false,
+      "likeTotal": 1,
+      "photoStats": {
+        "count": 0,
+        "takenMonths": {},
+        "uploadedMonths": {},
+        "latestUploadMonth": null,
+        "latestTakenMonth": null
+      }
+    },
+    {
+      "id": "scale-cat-23",
+      "name": "桃酥",
+      "campus": "xitucheng",
+      "sex": "female",
+      "breed": "exotic",
+      "birthYear": 2017,
+      "birthMonth": 11,
+      "isNeutered": true,
+      "isAdopted": false,
+      "isMissing": false,
+      "isInCatStar": true,
+      "likeTotal": 2,
+      "photoStats": {
+        "count": 1,
+        "takenMonths": {
+          "2026-01": 1
+        },
+        "uploadedMonths": {
+          "2026-08": 1
+        },
+        "latestUploadMonth": "2026-08",
+        "latestTakenMonth": "2026-01"
+      }
+    },
+    {
+      "id": "scale-cat-24",
+      "name": "蛋挞",
+      "campus": "shahe",
+      "sex": null,
+      "breed": "persian",
+      "birthYear": 2018,
+      "birthMonth": 12,
+      "isNeutered": false,
+      "isAdopted": false,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 3,
+      "photoStats": {
+        "count": 2,
+        "takenMonths": {
+          "2026-01": 1,
+          "2026-02": 1
+        },
+        "uploadedMonths": {
+          "2026-08": 2
+        },
+        "latestUploadMonth": "2026-08",
+        "latestTakenMonth": "2026-02"
+      }
+    },
+    {
+      "id": "scale-cat-25",
+      "name": "泡芙",
+      "campus": "xitucheng",
+      "sex": "male",
+      "breed": "chinchilla",
+      "birthYear": 2019,
+      "birthMonth": 1,
+      "isNeutered": true,
+      "isAdopted": true,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 0,
+      "photoStats": {
+        "count": 0,
+        "takenMonths": {},
+        "uploadedMonths": {},
+        "latestUploadMonth": null,
+        "latestTakenMonth": null
+      }
+    },
+    {
+      "id": "scale-cat-26",
+      "name": "可颂",
+      "campus": "shahe",
+      "sex": "female",
+      "breed": "maine_coon",
+      "birthYear": 2020,
+      "birthMonth": 2,
+      "isNeutered": false,
+      "isAdopted": false,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 1,
+      "photoStats": {
+        "count": 1,
+        "takenMonths": {
+          "2026-01": 1
+        },
+        "uploadedMonths": {
+          "2026-08": 1
+        },
+        "latestUploadMonth": "2026-08",
+        "latestTakenMonth": "2026-01"
+      }
+    },
+    {
+      "id": "scale-cat-27",
+      "name": "贝果",
+      "campus": "xitucheng",
+      "sex": null,
+      "breed": "scottish_fold",
+      "birthYear": 2021,
+      "birthMonth": 3,
+      "isNeutered": true,
+      "isAdopted": false,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 2,
+      "photoStats": {
+        "count": 2,
+        "takenMonths": {
+          "2026-01": 1,
+          "2026-02": 1
+        },
+        "uploadedMonths": {
+          "2026-08": 2
+        },
+        "latestUploadMonth": "2026-08",
+        "latestTakenMonth": "2026-02"
+      }
+    },
+    {
+      "id": "scale-cat-28",
+      "name": "司康",
+      "campus": "shahe",
+      "sex": "male",
+      "breed": "russian_blue",
+      "birthYear": 2022,
+      "birthMonth": 4,
+      "isNeutered": false,
+      "isAdopted": false,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 3,
+      "photoStats": {
+        "count": 0,
+        "takenMonths": {},
+        "uploadedMonths": {},
+        "latestUploadMonth": null,
+        "latestTakenMonth": null
+      }
+    },
+    {
+      "id": "scale-cat-29",
+      "name": "松饼",
+      "campus": "xitucheng",
+      "sex": "female",
+      "breed": "bombay",
+      "birthYear": 2023,
+      "birthMonth": 5,
+      "isNeutered": true,
+      "isAdopted": false,
+      "isMissing": false,
+      "isInCatStar": true,
+      "likeTotal": 0,
+      "photoStats": {
+        "count": 1,
+        "takenMonths": {
+          "2026-01": 1
+        },
+        "uploadedMonths": {
+          "2026-08": 1
+        },
+        "latestUploadMonth": "2026-08",
+        "latestTakenMonth": "2026-01"
+      }
+    },
+    {
+      "id": "scale-cat-30",
+      "name": "华夫",
+      "campus": "shahe",
+      "sex": null,
+      "breed": "bengal",
+      "birthYear": 2024,
+      "birthMonth": 6,
+      "isNeutered": false,
+      "isAdopted": false,
+      "isMissing": false,
+      "isInCatStar": false,
+      "likeTotal": 1,
+      "photoStats": {
+        "count": 2,
+        "takenMonths": {
+          "2026-01": 1,
+          "2026-02": 1
+        },
+        "uploadedMonths": {
+          "2026-08": 2
+        },
+        "latestUploadMonth": "2026-08",
+        "latestTakenMonth": "2026-02"
+      }
+    }
+  ],
+  "comments": {
+    "scale-cat-17": [
+      "粽子 的第 1 条规模集评论"
+    ],
+    "scale-cat-18": [
+      "月饼 的第 1 条规模集评论",
+      "月饼 的第 2 条规模集评论"
+    ],
+    "scale-cat-19": [
+      "青团 的第 1 条规模集评论",
+      "青团 的第 2 条规模集评论",
+      "青团 的第 3 条规模集评论"
+    ],
+    "scale-cat-20": [
+      "糖糕 的第 1 条规模集评论",
+      "糖糕 的第 2 条规模集评论",
+      "糖糕 的第 3 条规模集评论",
+      "糖糕 的第 4 条规模集评论"
+    ],
+    "scale-cat-22": [
+      "酥饼 的第 1 条规模集评论"
+    ],
+    "scale-cat-23": [
+      "桃酥 的第 1 条规模集评论",
+      "桃酥 的第 2 条规模集评论"
+    ],
+    "scale-cat-24": [
+      "蛋挞 的第 1 条规模集评论",
+      "蛋挞 的第 2 条规模集评论",
+      "蛋挞 的第 3 条规模集评论"
+    ],
+    "scale-cat-25": [
+      "泡芙 的第 1 条规模集评论",
+      "泡芙 的第 2 条规模集评论",
+      "泡芙 的第 3 条规模集评论",
+      "泡芙 的第 4 条规模集评论"
+    ],
+    "scale-cat-27": [
+      "贝果 的第 1 条规模集评论"
+    ],
+    "scale-cat-28": [
+      "司康 的第 1 条规模集评论",
+      "司康 的第 2 条规模集评论"
+    ],
+    "scale-cat-29": [
+      "松饼 的第 1 条规模集评论",
+      "松饼 的第 2 条规模集评论",
+      "松饼 的第 3 条规模集评论"
+    ],
+    "scale-cat-30": [
+      "华夫 的第 1 条规模集评论",
+      "华夫 的第 2 条规模集评论",
+      "华夫 的第 3 条规模集评论",
+      "华夫 的第 4 条规模集评论"
+    ],
+    "scale-cat-02": [
+      "奶泡 的第 1 条规模集评论"
+    ],
+    "scale-cat-03": [
+      "布丁 的第 1 条规模集评论",
+      "布丁 的第 2 条规模集评论"
+    ],
+    "scale-cat-04": [
+      "小鹿 的第 1 条规模集评论",
+      "小鹿 的第 2 条规模集评论",
+      "小鹿 的第 3 条规模集评论"
+    ],
+    "scale-cat-05": [
+      "团团 的第 1 条规模集评论",
+      "团团 的第 2 条规模集评论",
+      "团团 的第 3 条规模集评论",
+      "团团 的第 4 条规模集评论"
+    ],
+    "scale-cat-07": [
+      "芝麻 的第 1 条规模集评论"
+    ],
+    "scale-cat-08": [
+      "花生 的第 1 条规模集评论",
+      "花生 的第 2 条规模集评论"
+    ],
+    "scale-cat-09": [
+      "豆沙 的第 1 条规模集评论",
+      "豆沙 的第 2 条规模集评论",
+      "豆沙 的第 3 条规模集评论"
+    ],
+    "scale-cat-10": [
+      "麻薯 的第 1 条规模集评论",
+      "麻薯 的第 2 条规模集评论",
+      "麻薯 的第 3 条规模集评论",
+      "麻薯 的第 4 条规模集评论"
+    ],
+    "scale-cat-12": [
+      "饺子 的第 1 条规模集评论"
+    ],
+    "scale-cat-13": [
+      "汤包 的第 1 条规模集评论",
+      "汤包 的第 2 条规模集评论"
+    ],
+    "scale-cat-14": [
+      "小笼 的第 1 条规模集评论",
+      "小笼 的第 2 条规模集评论",
+      "小笼 的第 3 条规模集评论"
+    ],
+    "scale-cat-15": [
+      "烧麦 的第 1 条规模集评论",
+      "烧麦 的第 2 条规模集评论",
+      "烧麦 的第 3 条规模集评论",
+      "烧麦 的第 4 条规模集评论"
+    ]
+  },
+  "relations": {
+    "scale-cat-01": [
+      {
+        "name": "华夫",
+        "type": "friend"
+      }
+    ],
+    "scale-cat-30": [
+      {
+        "name": "云朵",
+        "type": "friend"
+      }
+    ],
+    "scale-cat-02": [
+      {
+        "name": "松饼",
+        "type": "friend"
+      }
+    ],
+    "scale-cat-29": [
+      {
+        "name": "奶泡",
+        "type": "friend"
+      }
+    ],
+    "scale-cat-03": [
+      {
+        "name": "司康",
+        "type": "friend"
+      }
+    ],
+    "scale-cat-28": [
+      {
+        "name": "布丁",
+        "type": "friend"
+      }
+    ],
+    "scale-cat-04": [
+      {
+        "name": "贝果",
+        "type": "friend"
+      }
+    ],
+    "scale-cat-27": [
+      {
+        "name": "小鹿",
+        "type": "friend"
+      }
+    ],
+    "scale-cat-05": [
+      {
+        "name": "可颂",
+        "type": "friend"
+      }
+    ],
+    "scale-cat-26": [
+      {
+        "name": "团团",
+        "type": "friend"
+      }
+    ],
+    "scale-cat-06": [
+      {
+        "name": "泡芙",
+        "type": "friend"
+      }
+    ],
+    "scale-cat-25": [
+      {
+        "name": "圆圆",
+        "type": "friend"
+      }
+    ],
+    "scale-cat-07": [
+      {
+        "name": "蛋挞",
+        "type": "friend"
+      }
+    ],
+    "scale-cat-24": [
+      {
+        "name": "芝麻",
+        "type": "friend"
+      }
+    ],
+    "scale-cat-08": [
+      {
+        "name": "桃酥",
+        "type": "friend"
+      }
+    ],
+    "scale-cat-23": [
+      {
+        "name": "花生",
+        "type": "friend"
+      }
+    ],
+    "scale-cat-09": [
+      {
+        "name": "酥饼",
+        "type": "friend"
+      }
+    ],
+    "scale-cat-22": [
+      {
+        "name": "豆沙",
+        "type": "friend"
+      }
+    ],
+    "scale-cat-10": [
+      {
+        "name": "米糕",
+        "type": "friend"
+      }
+    ],
+    "scale-cat-21": [
+      {
+        "name": "麻薯",
+        "type": "friend"
+      }
+    ]
+  },
+  "forbiddenStrings": {
+    "locations": [
+      "西土城 · 学生食堂东门口",
+      "西土城 · 三号楼下草丛",
+      "西土城 · 图书馆后台阶",
+      "西土城 · 操场看台",
+      "西土城 · 教学楼连廊",
+      "沙河 · 一食堂门口",
+      "沙河 · 图书馆自行车棚",
+      "沙河 · 实验楼后花园",
+      "沙河 · 老宿舍楼下",
+      "沙河 · 大礼堂侧门",
+      "规模集测试位置 1",
+      "规模集测试位置 2",
+      "规模集测试位置 3",
+      "规模集测试位置 4",
+      "规模集测试位置 5",
+      "规模集测试位置 6",
+      "规模集测试位置 7",
+      "规模集测试位置 8",
+      "规模集测试位置 9",
+      "规模集测试位置 10",
+      "规模集测试位置 11",
+      "规模集测试位置 12",
+      "规模集测试位置 13",
+      "规模集测试位置 14",
+      "规模集测试位置 15",
+      "规模集测试位置 16",
+      "规模集测试位置 17",
+      "规模集测试位置 18",
+      "规模集测试位置 19",
+      "规模集测试位置 20",
+      "规模集测试位置 21",
+      "规模集测试位置 22",
+      "规模集测试位置 23",
+      "规模集测试位置 24",
+      "规模集测试位置 25",
+      "规模集测试位置 26",
+      "规模集测试位置 27",
+      "规模集测试位置 28",
+      "规模集测试位置 29",
+      "规模集测试位置 30"
+    ],
+    "nicknames": [
+      "小鱼干",
+      "铲屎官_0002",
+      "铲屎官_0002",
+      "路过同学",
+      "猫协志愿者",
+      "路过同学",
+      "猫协志愿者",
+      "猫协志愿者",
+      "夜跑的人",
+      "小鱼干",
+      "夜跑的人",
+      "小鱼干",
+      "小鱼干",
+      "铲屎官_0002",
+      "路过同学",
+      "铲屎官_0002",
+      "路过同学",
+      "路过同学",
+      "猫协志愿者",
+      "夜跑的人",
+      "猫协志愿者",
+      "夜跑的人",
+      "夜跑的人",
+      "小鱼干",
+      "铲屎官_0002",
+      "scale-fixture-31",
+      "scale-fixture-32",
+      "scale-fixture-33",
+      "scale-fixture-34",
+      "scale-fixture-35",
+      "scale-fixture-36",
+      "scale-fixture-37",
+      "scale-fixture-38",
+      "scale-fixture-39",
+      "scale-fixture-40",
+      "scale-fixture-41",
+      "scale-fixture-42",
+      "scale-fixture-43",
+      "scale-fixture-44",
+      "scale-fixture-45",
+      "scale-fixture-46",
+      "scale-fixture-47",
+      "scale-fixture-48",
+      "scale-fixture-49",
+      "scale-fixture-50",
+      "scale-fixture-51",
+      "scale-fixture-52",
+      "scale-fixture-53",
+      "scale-fixture-54",
+      "scale-fixture-55",
+      "scale-fixture-56",
+      "scale-fixture-57",
+      "scale-fixture-58",
+      "scale-fixture-59",
+      "scale-fixture-60",
+      "scale-fixture-1",
+      "scale-fixture-2",
+      "scale-fixture-3",
+      "scale-fixture-4",
+      "scale-fixture-5",
+      "scale-fixture-6",
+      "scale-fixture-7",
+      "scale-fixture-8",
+      "scale-fixture-9",
+      "scale-fixture-10",
+      "scale-fixture-11",
+      "scale-fixture-12",
+      "scale-fixture-13",
+      "scale-fixture-14",
+      "scale-fixture-15",
+      "scale-fixture-16",
+      "scale-fixture-17",
+      "scale-fixture-18",
+      "scale-fixture-19",
+      "scale-fixture-20",
+      "scale-fixture-21",
+      "scale-fixture-22",
+      "scale-fixture-23",
+      "scale-fixture-24",
+      "scale-fixture-25",
+      "scale-fixture-26",
+      "scale-fixture-27",
+      "scale-fixture-28",
+      "scale-fixture-29",
+      "scale-fixture-30"
+    ],
+    "fileIds": [
+      "cloud://dev-fixture/scale-2-1.jpg",
+      "cloud://dev-fixture/scale-3-1.jpg",
+      "cloud://dev-fixture/scale-3-2.jpg",
+      "cloud://dev-fixture/scale-5-1.jpg",
+      "cloud://dev-fixture/scale-6-1.jpg",
+      "cloud://dev-fixture/scale-6-2.jpg",
+      "cloud://dev-fixture/scale-8-1.jpg",
+      "cloud://dev-fixture/scale-9-1.jpg",
+      "cloud://dev-fixture/scale-9-2.jpg",
+      "cloud://dev-fixture/scale-11-1.jpg",
+      "cloud://dev-fixture/scale-12-1.jpg",
+      "cloud://dev-fixture/scale-12-2.jpg",
+      "cloud://dev-fixture/scale-14-1.jpg",
+      "cloud://dev-fixture/scale-15-1.jpg",
+      "cloud://dev-fixture/scale-15-2.jpg",
+      "cloud://dev-fixture/scale-17-1.jpg",
+      "cloud://dev-fixture/scale-18-1.jpg",
+      "cloud://dev-fixture/scale-18-2.jpg",
+      "cloud://dev-fixture/scale-20-1.jpg",
+      "cloud://dev-fixture/scale-21-1.jpg",
+      "cloud://dev-fixture/scale-21-2.jpg",
+      "cloud://dev-fixture/scale-23-1.jpg",
+      "cloud://dev-fixture/scale-24-1.jpg",
+      "cloud://dev-fixture/scale-24-2.jpg",
+      "cloud://dev-fixture/scale-26-1.jpg",
+      "cloud://dev-fixture/scale-27-1.jpg",
+      "cloud://dev-fixture/scale-27-2.jpg",
+      "cloud://dev-fixture/scale-29-1.jpg",
+      "cloud://dev-fixture/scale-30-1.jpg",
+      "cloud://dev-fixture/scale-30-2.jpg"
+    ],
+    "userIds": [
+      "85a288bb6afdceb60005036b30969e67",
+      "138893c76afdceb70008364d2279eaf3"
+    ]
+  }
+}

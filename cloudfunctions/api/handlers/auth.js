@@ -14,6 +14,8 @@ const { DEFAULT_CONFIG, readConfigStrict } = require('../lib/bootstrap');
 
 const USERS = 'users';
 const CONFIG = 'config';
+const LOGIN_MAX_FAILS = 5;
+const LOGIN_LOCK_MS = 5 * 60 * 1000;
 
 async function findOne(db, collection, where) {
   const res = await db.collection(collection).where(where).limit(1).get();
@@ -133,8 +135,21 @@ async function loginByPassword({ db, payload }) {
   if (!username || !password) throw new ApiError('VALIDATION', 'err.auth.wrongCredentials');
 
   const user = await findOne(db, USERS, { username });
+  if (user && user.loginLockUntil && user.loginLockUntil > Date.now()) {
+    throw new ApiError('RATE_LIMIT', 'err.auth.tooManyAttempts');
+  }
   if (!user || !user.passwordHash || hashPassword(password, user.salt) !== user.passwordHash) {
+    // 只锁已存在的账号；用户名不存在时不写库，避免被用来探测/刷写。
+    if (user) {
+      const fails = (user.loginFailCount || 0) + 1;
+      const patch = { loginFailCount: fails };
+      if (fails >= LOGIN_MAX_FAILS) patch.loginLockUntil = Date.now() + LOGIN_LOCK_MS;
+      await updateUser(db, user._id, patch);
+    }
     throw new ApiError('VALIDATION', 'err.auth.wrongCredentials');
+  }
+  if (user.loginFailCount || user.loginLockUntil) {
+    await updateUser(db, user._id, { loginFailCount: 0, loginLockUntil: 0 });
   }
 
   const token = await issueTokenIfMissing(db, user);

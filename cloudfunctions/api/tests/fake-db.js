@@ -66,6 +66,10 @@ function createFakeDb(initial, options) {
       if ('__in' in expected) return expected.__in.indexOf(actual) >= 0;
       if ('__exists' in expected) return expected.__exists ? actual !== undefined : actual === undefined;
       if ('__neq' in expected) return actual !== expected.__neq;
+      if ('__lt' in expected) return actual < expected.__lt;
+      if ('__lte' in expected) return actual <= expected.__lte;
+      if ('__gt' in expected) return actual > expected.__gt;
+      if ('__gte' in expected) return actual >= expected.__gte;
     }
     return actual === expected;
   };
@@ -195,6 +199,10 @@ function createFakeDb(initial, options) {
       set: (value) => ({ __set: value }),
       exists: (value) => ({ __exists: value }),
       neq: (value) => ({ __neq: value }),
+      lt: (value) => ({ __lt: value }),
+      lte: (value) => ({ __lte: value }),
+      gt: (value) => ({ __gt: value }),
+      gte: (value) => ({ __gte: value }),
       // 与 wx-server-sdk 一致：push(数组) 逐个追加；push(值) 追加一个
       push: (values) => ({ __push: Array.isArray(values) ? values : [values] }),
     },

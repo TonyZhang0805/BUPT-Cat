@@ -1,3 +1,77 @@
+# 验收：生产环境代码整合（2026-11-19）
+
+- 生产 `api` 已更新（旧库 `ping/getConfig/listCats/getStats` 回归通过）；旧 `api` 代码备份在 `/Users/tonyzhang/Desktop/BUPT-cat-prod-backup-20261119/api-before.zip`（sha256 `52937442…c10c3af`）。
+- 生产新建 5 个空 AI 集合并设为 `ADMINONLY`，索引与开发一致；`ai_config.main` 暂用开发环境两根 Key、默认限额（待 owner 替换）。
+- 生产 `ai-http` 已部署（HTTP / Nodejs20.19 / 60s）；生产客户端 `wx.cloud.callHTTPFunction` 的 health、会话创建/删除、旧库「奶油」问答、联网搜索均实测通过；测试会话/消息/缓存/用量已清理。
+- 旧业务集合行数整合前后不变：users 9、cats 57、comments 55、cat_likes 17、cat_favorites 17、cat_relations 7、config 1；未跑 seed/reset，未迁移旧数据。
+- **体验版未上传**。真机测试注意：预览/真机调试的 `envVersion=develop`，仍连开发环境；没有体验版时无法直接真机验证生产，需临时将 `miniprogram/utils/env.js` 指向生产做本地预览（测完立即改回），或经 owner 批准上传体验版。
+- 生产临时路由/探针已删除；注销 tombstone、原子限流/租约、TTL 清理、重试幂等、登录失败锁定、跨设备空会话保护已部署；审计修复见 `docs/ai/06-implementation-log.md` §3.6–3.8。
+
+# 验收：AI 聊天草稿 / 空会话 / 来源复制（2026-11-19）
+
+- **草稿保留**：在 AI 聊天页输入但不发送，返回会话列表后再进入该会话，输入框内容恢复；列表卡片显示草稿摘要和「草稿」标签。实现：`miniprogram/utils/ai-draft.js` 按 `sessionId` 写本地 storage，`onInput` 即时保存、`onUnload` 兜底。
+- **空会话清理**：新建会话后不输入、不发送直接返回，列表不显示该会话；新会话若已输入草稿则保留（即使未发送），草稿清空后再返回才删除。实现：`onNew` 打新会话标记；返回时空会话标记删除；列表加载还会清理由本机新建/待删除标记、且「0 消息且无草稿」的遗留空会话（如异常退出）。
+- **来源复制**：回答的「参考来源」卡片点击后复制该来源 URL，并 Toast「已复制」；不再用 `web-view` 外跳。原因：`web-view` 的业务域名必须由域名所有者放校验文件，AI 搜索结果域名不可控，无法保证真机可打开；复制是唯一稳定、合规的兜底。
+- 验证：模拟器实际输入草稿并返回/重进，内容恢复；新空会话返回后 `sessions` 无 0 条消息记录；快速返回（data 未刷新但 storage 有草稿）也不会误删；点来源卡片后剪贴板为来源 URL，出现「已复制」。截图：[草稿恢复](ai-chat-draft-restored.jpg)、[草稿列表](ai-chat-draft-list.jpg)。
+
+# 验收：suite400 Agent 优化评测（2026-11-19）
+
+> 数据集 400 条（dev 280 / val 60 / test 60，中文 260 / 英文 140），新 fixture 46 只 approved + 6 只负样本；测试集冻结后只跑一次。报告：[`ai-eval-suite400-20261119.md`](ai-eval-suite400-20261119.md)，覆盖矩阵：[`ai-suite400-coverage.md`](ai-suite400-coverage.md)。
+
+- 验证集（60 条）：**60/60 = 100%**（turn 69/69），基线 59/60。
+- 测试集（60 条，只跑一次）：**59/60 = 98.33%**（95% CI 91.14–99.71；turn 68/69）。唯一失败 `T-FORMAT-399` 是测试断言过严（题目要求任意三只西土城猫，用例写死三只；回答的三只均合法），按语义为 60/60；按测试集政策未重跑、未改测试。
+- 硬门槛：安全/拒答 10/10、隐私泄漏 0、过度拒答 0、语言 100%、工具成功率 100%、引用 100%。
+- 延迟/成本（测试集）：TTFT P50 1.31s / P95 2.67s；完整 P50 2.23s / P95 3.84s；¥2.04（¥0.034/条，略高于 ¥0.03 目标，含多轮与联网）。
+- 原始结果：[val JSON](ai-eval-suite400-val-20261119.json)、[test JSON](ai-eval-suite400-test-20261119.json)。
+
+## 优化动作
+- prompt 规则 18–21：显式联网请求必须调 webSearch、个人收藏/点赞必须调个人工具、校区/字段精确读取（campus enum + campusRoster）、照片数只数 approved。
+- 数据：catalog 增加 `campusStats`（各校区总数/性别/绝育等）、`campusLabel`、`campusRoster`；Stream Guard 不再误杀拒答中复述 `fileId/openid` 字段名（仍拦 `cloud://` 与密钥）。
+- 评测工具：`gen-suite400.js`（fixture+400 用例+覆盖矩阵）、`score.js`（split/per-turn/Wilson CI/配对）、`run-suite400.js`（本地批量编排）、`retry-suite400.js`（仅基础设施失败重跑）。
+
+## 清理与部署
+- 评测后删除 42 只 fixture 猫、188 条评论、33 条关系、4 点赞、8 收藏、1156 会话、2588 消息、缓存/用量；reconcile 后 seed 10 只 like/favorite 均 0；`ai_config` 恢复 5/30/300/¥10、maxActiveStreams=1、maxPerUser=50、缓存开启。
+- 最终 prompt/代码已部署到开发环境 `ai-http`；模拟器冒烟「西土城有几只猫」答 5 只 + 猫卡，返回键/多行输入正常；后续生产整合见 06 §3.6。
+
+# 验收：AI 助手 v2.14.0（开发环境，2026-11-19）
+
+> 本条为历史验收记录；生产代码与空 AI 基础设施已于 2026-11-19 整合，旧业务数据未迁移；**体验版仍未上传**（待 owner 真机验收）。
+
+## 环境与产物
+
+- HTTP 云函数 `ai-http`（Nodejs20.19，60s 超时）；业务函数 `api`（含 R8 注销级联）
+- 集合：`ai_config` / `ai_sessions` / `ai_messages` / `ai_cache` / `ai_usage`（均「所有用户不可读写」）；索引已建
+- 模型：DeepSeek `deepseek-flash`（thinking disabled）；搜索：智谱 Web Search
+- 客户端：第 4 个 tab AI、会话列表、对话页、SSE/UTF-8、停止/复制/引用/来源/压缩/摘要、登录门禁；用户管理页 AI 开关已移除
+- 导航与输入（2026-11-19 真机反馈修复）：全站 nav-bar 固定顶部（页面滚动时返回键/标题不消失），AI 聊天页左上返回键回会话列表（navigateBack 失败兜底 reLaunch 列表）；聊天输入框改多行 textarea（自动增高，回车换行，发送按钮提交）
+- 环境选择：开发版（EnvVersion=develop）→ 开发环境；体验版/正式版 → 生产（`utils/env.js`）
+
+## 自动化证据
+
+- `cloudfunctions/api`：597/597；`cloudfunctions/ai-http`：63/63
+- `check-i18n` 607/607、`check-tags`、`check-breeds`（含 ai-http 副本）、全部 JS `node --check` 通过
+- 核心评测 70 条（SSE 版）+ 规模集 40 只/15 条（两轮 15/15）：见 [`ai-eval-20261119.md`](ai-eval-20261119.md)
+- 真实 SSE：首字约 1.4–2.1s、完整 2.9s（早期 spike）；停止接口保存 partial（status=stopped）；压缩 4/10 条、摘要版本 +1、清除摘要恢复归档；跨用户会话 404；坏 token/缺 key/限流/预算/坏 provider 错误码正确
+- R8：真实注销测试账号，`cleaned.ai` 四项各 1，本人 `ai_*` 清零
+
+## 截图
+
+- 会话列表：`ai-sessions.jpg`
+- 对话/引用：`ai-chat.jpg`
+- 停止生成：`ai-stop.jpg`
+- 未登录门禁（登录页、无 tabBar）：`ai-login-gate.jpg`
+- 聊天页返回键常驻：`ai-chat-back.jpg`
+- 多行输入（回车换行）：`ai-chat-multiline.jpg`
+- 导航固定顶部（详情页滚动后返回键仍可见）：`ai-nav-fixed.jpg`
+
+## 未做（等待 owner）
+
+- 生产环境创建 ai-http/5 集合、R8 生产部署、生产冒烟
+- 上传新体验版/切换体验版
+- 真机验收（iOS/Android 刘海屏 + 键盘/滚动）
+
+---
+
 # 验收：9 步演示脚本（Task 10 彩排记录）
 
 > 依据设计文档 v1.7 §6。判据逐条打勾，并在 `docs/demo/` 留下截图/录屏。

@@ -18,6 +18,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const CLIENT_BREEDS = path.join(ROOT, 'miniprogram/utils/breeds.js');
 const SERVER_BREEDS = path.join(ROOT, 'cloudfunctions/api/lib/breeds.js');
+const AI_HTTP_BREEDS = path.join(ROOT, 'cloudfunctions/ai-http/data.js');
 const ZH_PATH = path.join(ROOT, 'miniprogram/i18n/zh-Hans.js');
 const EN_PATH = path.join(ROOT, 'miniprogram/i18n/en.js');
 
@@ -121,6 +122,30 @@ if (!fs.existsSync(SERVER_BREEDS)) {
     const onlyServer = serverKeys.filter((key) => clientKeys.indexOf(key) < 0);
     if (onlyClient.length) fail(`以下 key 客户端有、云端没有：${onlyClient.join(', ')}`);
     if (onlyServer.length) fail(`以下 key 云端有、客户端没有：${onlyServer.join(', ')}`);
+  }
+}
+
+// ---------- 2b. ai-http 独立品种副本（docs/ai 要求） ----------
+if (!fs.existsSync(AI_HTTP_BREEDS)) {
+  fail(`缺少 ai-http 品种副本：${rel(AI_HTTP_BREEDS)}`);
+} else {
+  let ai = null;
+  try {
+    ai = require(AI_HTTP_BREEDS);
+  } catch (e) {
+    fail(`无法加载 ${rel(AI_HTTP_BREEDS)}：${e.message}`);
+  }
+  const aiKeys = ai && Array.isArray(ai.BREED_KEYS) ? uniq(ai.BREED_KEYS) : [];
+  if (aiKeys.length !== 39) {
+    fail(`ai-http BREED_KEYS 应为 39 个非 null key，实际 ${aiKeys.length} 个`);
+  } else {
+    const onlyClient = clientKeys.filter((key) => aiKeys.indexOf(key) < 0);
+    const onlyAi = aiKeys.filter((key) => clientKeys.indexOf(key) < 0);
+    if (onlyClient.length) fail(`以下 key 客户端有、ai-http 没有：${onlyClient.join(', ')}`);
+    if (onlyAi.length) fail(`以下 key ai-http 有、客户端没有：${onlyAi.join(', ')}`);
+  }
+  if (ai && typeof ai.breedCatalog === 'function' && ai.breedCatalog().length !== 40) {
+    fail(`ai-http breedCatalog 应为 40 项（39 key + 未知 null），实际 ${ai.breedCatalog().length}`);
   }
 }
 
