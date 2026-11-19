@@ -133,6 +133,47 @@ test('限流：分钟/日/全局/预算', async () => {
   );
 });
 
+test('日限额：第 N+1 次返回 AI_DAILY_LIMIT；误扣可退款后继续使用', async () => {
+  const db = createFakeDb({});
+  const limits = Object.assign({}, config.limits, {
+    userPerMinute: 100,
+    userPerDay: 1,
+    globalPerDay: 100,
+  });
+  const first = await store.consumeQuota({ db, userId: 'u1', limits });
+  const dayId = `u:u1:${store.dayKey(Date.now())}`;
+  const globalId = `g:${store.dayKey(Date.now())}`;
+  assert.strictEqual(db.get('ai_usage', dayId).count, 1);
+  assert.strictEqual(db.get('ai_usage', globalId).count, 1);
+
+  await assert.rejects(
+    () => store.consumeQuota({ db, userId: 'u1', limits }),
+    (e) => e.code === 'AI_DAILY_LIMIT' && e.msgKey === 'err.ai.quota'
+  );
+  assert.strictEqual(db.get('ai_usage', dayId).count, 1, '被拒绝的请求必须回滚，不额外占用日额度');
+  assert.strictEqual(db.get('ai_usage', globalId).count, 1, '拒绝时全局计数也必须回滚');
+
+  await store.refundQuota(db, first);
+  assert.strictEqual(db.get('ai_usage', dayId).count, 0);
+  assert.strictEqual(db.get('ai_usage', globalId).count, 0);
+  await store.consumeQuota({ db, userId: 'u1', limits });
+  assert.strictEqual(db.get('ai_usage', dayId).count, 1);
+});
+
+test('分钟限额与并发繁忙是不同错误码', async () => {
+  const db = createFakeDb({});
+  const limits = Object.assign({}, config.limits, {
+    userPerMinute: 1,
+    userPerDay: 100,
+    globalPerDay: 100,
+  });
+  await store.consumeQuota({ db, userId: 'u1', limits });
+  await assert.rejects(
+    () => store.consumeQuota({ db, userId: 'u1', limits }),
+    (e) => e.code === 'AI_RATE_LIMIT' && e.msgKey === 'err.ai.rateLimit'
+  );
+});
+
 test('活跃流租约：获取/续租/释放/过期可抢占', async () => {
   const db = createFakeDb({});
   assert.strictEqual(await store.acquireLease(db, 'u1', 1000, 60), true);

@@ -226,6 +226,7 @@ async function handleChat(req, res, ctx, body, url) {
   let userSeq = 0;
   let title = '';
   let isRetry = false;
+  let quota = null;
   try {
     // 先占租约再扣配额：租约失败不能先吃掉一次额度。
     const leased = await store.acquireLease(
@@ -235,10 +236,10 @@ async function handleChat(req, res, ctx, body, url) {
       60,
       ctx.config.limits.maxActiveStreamsPerUser
     );
-    if (!leased) throw E.rateLimit();
+    if (!leased) throw E.busy();
     leaseHeld = true;
     try {
-      await store.consumeQuota({ db, userId: ctx.user._id, limits: ctx.config.limits });
+      quota = await store.consumeQuota({ db, userId: ctx.user._id, limits: ctx.config.limits });
     } catch (e) {
       await store.releaseLease(db, ctx.user._id).catch(() => {});
       leaseHeld = false;
@@ -316,6 +317,10 @@ async function handleChat(req, res, ctx, body, url) {
       session.title = title;
     }
   } catch (e) {
+    if (quota) {
+      await store.refundQuota(db, quota).catch(() => {});
+      quota = null;
+    }
     if (leaseHeld) await store.releaseLease(db, ctx.user._id).catch(() => {});
     if (e instanceof AppError) throw e;
     throw new AppError('INTERNAL', 'err.INTERNAL', 500, 'save user message failed');
@@ -363,6 +368,12 @@ async function handleChat(req, res, ctx, body, url) {
     if (!jsonMode && sse) out.send('error', { code: err.code, msgKey: err.msgKey });
     result = { error: err };
   } finally {
+    // 模型/网络故障且没有产出任何正文时退还本次配额；有正文（含用户停止）
+    // 说明这次生成已经真实发生，不退还。
+    if (quota && result && result.error && !String(result.content || '').trim()) {
+      await store.refundQuota(db, quota).catch(() => {});
+      quota = null;
+    }
     await store.updateSession(db, sessionId, { generating: false, generatingAt: 0 }).catch(() => {});
     await store.releaseLease(db, ctx.user._id).catch(() => {});
     if (sse) sse.done();
@@ -392,6 +403,19 @@ async function handleCompress(res, ctx, body) {
   if (await store.isTombstoned(db, ctx.user._id)) throw E.notFound();
   const session = await store.getSession(db, ctx.user._id, sessionId);
   const messages = await store.getMessages(db, sessionId, ctx.config.sessions.maxMessagesPerSession);
+  const active = messages.filter((m) => !m.archived);
+  // 消息不足时压缩本来就是 no-op：不要先占租约/扣配额，否则用户点一次白掉一次额度。
+  if (active.length <= ctx.config.agent.keepRecentMessages) {
+    return json(res, 200, {
+      ok: true,
+      result: {
+        compressed: 0,
+        summary: session.summary || '',
+        summaryVersion: session.summaryVersion || 0,
+        tokens: session.summaryTokens || 0,
+      },
+    });
+  }
   // 压缩同样调用模型，必须占用租约并计入配额/预算；否则可绕过日限额反复烧 token。
   const leased = await store.acquireLease(
     db,
@@ -400,9 +424,10 @@ async function handleCompress(res, ctx, body) {
     60,
     ctx.config.limits.maxActiveStreamsPerUser
   );
-  if (!leased) throw E.rateLimit();
+  if (!leased) throw E.busy();
+  let quota = null;
   try {
-    await store.consumeQuota({ db, userId: ctx.user._id, limits: ctx.config.limits });
+    quota = await store.consumeQuota({ db, userId: ctx.user._id, limits: ctx.config.limits });
     const result = await compressSession({
       db,
       config: ctx.config,
@@ -412,7 +437,18 @@ async function handleCompress(res, ctx, body) {
       expectedVersion: body.expectedVersion,
       now: Date.now(),
     });
+    // 没有实际压缩（例如版本冲突前已无可压缩内容）也退还本次额度。
+    if (!result || !result.compressed) {
+      await store.refundQuota(db, quota).catch(() => {});
+      quota = null;
+    }
     return json(res, 200, { ok: true, result });
+  } catch (e) {
+    if (quota) {
+      await store.refundQuota(db, quota).catch(() => {});
+      quota = null;
+    }
+    throw e;
   } finally {
     await store.releaseLease(db, ctx.user._id).catch(() => {});
   }

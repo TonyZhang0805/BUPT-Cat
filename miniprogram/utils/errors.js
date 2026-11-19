@@ -9,6 +9,8 @@ const CODE_KEY = {
   CONFLICT: 'err.CONFLICT',
   AI_NOT_CONFIGURED: 'err.AI_NOT_CONFIGURED',
   AI_RATE_LIMIT: 'err.ai.rateLimit',
+  AI_DAILY_LIMIT: 'err.ai.dailyLimit',
+  AI_BUSY: 'err.ai.busy',
   AI_QUOTA: 'err.ai.quota',
   AI_UNAVAILABLE: 'err.ai.unavailable',
   INTERNAL: 'err.INTERNAL',
@@ -29,6 +31,9 @@ function keyForResult(result) {
 // 前端抛出的错误对象 → 文案 key
 function keyForError(err) {
   if (!err) return 'err.VALIDATION';
+  // 这两个码优先用更精确的新文案；服务端 msgKey 仍用旧 key 兼容旧版客户端。
+  if (err.code === 'AI_DAILY_LIMIT') return 'err.ai.dailyLimit';
+  if (err.code === 'AI_BUSY') return 'err.ai.busy';
   if (err.msgKey) return err.msgKey;
   if (err.code) return keyForCode(err.code);
   return 'err.network';

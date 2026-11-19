@@ -53,6 +53,12 @@ test('errors：code/msgKey 回退链正确', () => {
   assert.equal(errors.keyForResult({ msgKey: 'err.cat.notFound' }), 'err.cat.notFound');
   assert.equal(errors.keyForResult({ code: 'CONFLICT' }), 'err.CONFLICT');
   assert.equal(errors.keyForResult({ code: 'INTERNAL' }), 'err.INTERNAL');
+  assert.equal(errors.keyForCode('AI_RATE_LIMIT'), 'err.ai.rateLimit');
+  assert.equal(errors.keyForCode('AI_DAILY_LIMIT'), 'err.ai.dailyLimit');
+  assert.equal(errors.keyForCode('AI_BUSY'), 'err.ai.busy');
+  // 服务端用旧 msgKey 兼容旧客户端；新客户端按 code 显示更精确文案。
+  assert.equal(errors.keyForError({ code: 'AI_DAILY_LIMIT', msgKey: 'err.ai.quota' }), 'err.ai.dailyLimit');
+  assert.equal(errors.keyForError({ code: 'AI_BUSY', msgKey: 'err.ai.rateLimit' }), 'err.ai.busy');
   assert.equal(errors.keyForCode('UNKNOWN_CODE'), 'err.VALIDATION');
 });
 

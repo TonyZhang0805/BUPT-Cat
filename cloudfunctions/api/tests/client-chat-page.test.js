@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
+const { t } = require('../../../miniprogram/utils/i18n');
 
 function loadChatPage({ getMessages, chatStream }) {
   const storage = {};
@@ -99,6 +100,22 @@ test('chat 页：首次发送在服务端落库前失败，保留 aiNew 供列�
   assert.strictEqual(storage['aiNew:s1'], '1');
 });
 
+
+test('chat 页：日限额错误显示「今日已用完」而不是「提问太快」', () => {
+  let streamEvent = null;
+  const { page } = loadChatPage({
+    getMessages: async () => ({ session: {}, messages: [] }),
+    chatStream: ({ onEvent }) => {
+      streamEvent = onEvent;
+      return { requestId: 'r1', stop() {} };
+    },
+  });
+  page.data.input = '问题';
+  page.onSend();
+  streamEvent('error', { code: 'AI_DAILY_LIMIT', msgKey: 'err.ai.quota' });
+  assert.strictEqual(page.data.streaming, false);
+  assert.strictEqual(page.data.messages[1].content, t('err.ai.dailyLimit'));
+});
 
 test('chat 页：重试不追加第二条 user 消息，使用 retryOf 原地重生成', () => {
   let captured = null;

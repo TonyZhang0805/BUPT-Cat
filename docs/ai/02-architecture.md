@@ -200,8 +200,8 @@ cloudfunctions/ai-http/
   },
   "limits": {
     "userPerMinute": 5,
-    "userPerDay": 30,
-    "globalPerDay": 300,
+    "userPerDay": 300,
+    "globalPerDay": 1000,
     "dailyBudgetCny": 10,
     "maxActiveStreamsPerUser": 1
   },
@@ -464,15 +464,15 @@ data: {"code":"AI_UNAVAILABLE","msgKey":"err.ai.unavailable"}
 | 机制 | 实现 | 默认值 |
 |---|---|---|
 | 用户分钟限流 | `ai_usage` 文档 `m:{userId}:{minuteKey}` 原子 inc | 5 次/分钟 |
-| 用户日限额 | `u:{userId}:{dayKey}` | 30 次/天 |
-| 全局日限额 | `g:{dayKey}` | 300 次/天 |
+| 用户日限额 | `u:{userId}:{dayKey}` | 300 次/天 |
+| 全局日限额 | `g:{dayKey}` | 1000 次/天 |
 | 日预算 | 按 provider usage × 配置单价累计到 `g`，超限 → `AI_QUOTA` | ¥10/天 |
 | 并发 | 每用户活跃流 ≤1，**带 TTL 的租约**（activeUntil 30–60s，续租/close 释放，过期自动失效） | 1 |
 | 缓存 | `ai_cache` `_id=sha256(normalizedQuestion+lang+catalogVersion+model+promptVersion+userScopeHash)`；`userScopeHash` 至少含 userId（公开问题可加 `public` 前缀），文档带 userId 供注销清理；TTL 可配 | 1h（搜索类 15min） |
 | 失败重试 | provider 失败换 fallback；不自动重试用户请求（避免双计费） | — |
 | 清理 | `ai_cache` 过期懒删除/按日清理；`ai_usage` 保留 30 天；删会话/注销时清理相关缓存与用量 | — |
 
-- **配额与错误码映射**：用户分钟/日限额、并发 → `AI_RATE_LIMIT`；全局日限额/预算 → `AI_QUOTA`。
+- **配额与错误码映射**：用户分钟限额 → `AI_RATE_LIMIT`；用户日限额 → `AI_DAILY_LIMIT`；并发租约占用 → `AI_BUSY`；全局日限额/预算 → `AI_QUOTA`。失败请求（模型未产出任何正文）会退还本次配额，避免连续故障静默耗尽日额度。
 - **评测覆盖**：评测期在 `ai_config` 临时调高 `limits`（或使用评测专用 limits 覆盖），并在报告中记录修改/恢复；限流本身用单独低配额用例验证（见评测文档）。
 - **成本估算**：单次普通问答 ≈ 3–6K 输入 + 300–800 输出 tokens，按 DeepSeek 量级约 ¥0.01–0.03；带搜索 +≤¥0.04（搜索 ¥0.036/次）。另需计入 HTTP 云函数调用/出网/GBs 资源（量级很小但要在预算表列出）；开发+评测期总预算建议 ≤¥100（见评测文档）。
 
@@ -483,13 +483,15 @@ data: {"code":"AI_UNAVAILABLE","msgKey":"err.ai.unavailable"}
 | code | HTTP | msgKey | 场景 |
 |---|---|---|---|
 | 说明 | **统一 HTTP 200** | — | 小程序 `callHTTPFunction` 非 2xx 时拿不到响应体；业务错误放 body `{ok:false,code,msgKey}`，SSE 走 `event: error` |
-| `AI_RATE_LIMIT` | 200 | `err.ai.rateLimit` | 用户分钟/日限额、并发超限 |
+| `AI_RATE_LIMIT` | 200 | `err.ai.rateLimit` | 用户分钟限额（等待约 1 分钟可恢复） |
+| `AI_DAILY_LIMIT` | 200 | `err.ai.quota`（兼容旧客户端） | 用户日限额用尽（次日恢复）；新客户端按 code 显示 `err.ai.dailyLimit` |
+| `AI_BUSY` | 200 | `err.ai.rateLimit`（兼容旧客户端） | 上一条回答仍在生成，租约被占用；新客户端按 code 显示 `err.ai.busy` |
 | `AI_QUOTA` | 200 | `err.ai.quota` | 全局日限额/预算额度用尽 |
 | `AI_UNAVAILABLE` | 200 | `err.ai.unavailable` | 模型/搜索重试后失败、输出无法修复 |
 | `AI_NOT_CONFIGURED`（已有） | 200 | **`err.AI_NOT_CONFIGURED`**（现有 key，复用，不新建 `err.ai.notConfigured`） | 配置缺失/非法；旧 `api.aiAsk` 占位也用它 |
 | 其他 | 200 | 沿用 | UNAUTHORIZED/NOT_FOUND/VALIDATION/INTERNAL |
 
-- 验收错误码清单：现有 7 个（不含 INTERNAL，acceptance 原清单）→ 10 个；若把 INTERNAL 也纳入则 8→11。api `CODES` 保持 8 个不变。
+- 验收错误码清单：现有 7 个（不含 INTERNAL，acceptance 原清单）→ 12 个；若把 INTERNAL 也纳入则 8→13。api `CODES` 保持 8 个不变。
 - i18n：复用现有 `ai.title` 等 4 个 key 与 `err.AI_NOT_CONFIGURED`；新增约 45 个 key（`tab.ai`、`ai.newSession`、`ai.emptySessions`、`ai.deleteSession`、`ai.copy`、`ai.copied`、`ai.stop`、`ai.stopped`、`ai.retry`、`ai.thinking`、`ai.tool.*`、`ai.compress*`、`ai.summary*`、`ai.source*`、`ai.disclaimer`、`ai.inputPlaceholder`、`ai.send`、`ai.loginRequired`、`ai.partial`、`ai.error.*` 等）。最终以 `check-i18n` 为准。
 
 ## 13. 客户端设计
@@ -589,7 +591,7 @@ data: {"code":"AI_UNAVAILABLE","msgKey":"err.ai.unavailable"}
 
 ## 17. 未决事项
 
-1. 新增 3 个错误码（`AI_RATE_LIMIT`/`AI_QUOTA`/`AI_UNAVAILABLE`）的客户端契约变更是否批准（api `respond.js` 不改）。
+1. 新增 5 个错误码（`AI_RATE_LIMIT`/`AI_DAILY_LIMIT`/`AI_BUSY`/`AI_QUOTA`/`AI_UNAVAILABLE`）的客户端契约变更是否批准（api `respond.js` 不改）。
 2. R8：批准生产整合时做一次极小 api `deleteAccount` 级联清理（否则需重新设计注销删除路径）。
 3. M0 门禁结果（S1–S10）：SSE/超时/鉴权/创建方式已实测（见 [05 报告](05-m0-feasibility-report.md)）；剩余生产环境能力/DB 写/长流上限/stop 联调需补测。
 4. 生产整合与体验版发布窗口（需逐次批准）；生产环境是否支持 HTTP 云函数。
