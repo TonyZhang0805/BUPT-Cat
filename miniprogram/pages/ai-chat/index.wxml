@@ -84,7 +84,7 @@
       </view>
     </view>
 
-    <view class="status-chip" wx:if="{{streaming && statusText}}">
+    <view class="status-chip" wx:if="{{(streaming || resumeWaiting) && statusText}}">
       <text class="status-dot"></text>
       <text>{{statusText}}</text>
     </view>
@@ -105,9 +105,10 @@
         disable-default-padding
         placeholder="{{txt.placeholder}}"
         bindinput="onInput"
-        disabled="{{streaming}}"
+        disabled="{{streaming || resumeWaiting}}"
       />
       <view class="send-btn stop" wx:if="{{streaming}}" bindtap="onStop">{{txt.stop}}</view>
+      <view class="send-btn disabled" wx:elif="{{resumeWaiting}}">{{txt.phaseThinking}}</view>
       <view class="send-btn {{input ? '' : 'disabled'}}" wx:else bindtap="onSend">{{txt.send}}</view>
     </view>
     <view class="disclaimer">{{txt.disclaimer}}</view>

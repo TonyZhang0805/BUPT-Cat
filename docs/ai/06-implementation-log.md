@@ -22,7 +22,7 @@
 
 ## 3. 测试与评测
 
-- `cloudfunctions/api`：597/597 通过（新增 R8 级联 3 条、客户端 AI 纯函数 5 条、登录门禁 3 条）
+- `cloudfunctions/api`：599/599 通过（新增 R8 级联 3 条、客户端 AI 纯函数 5 条、登录门禁 3 条）
 - `cloudfunctions/ai-http`：63/63 通过（含评测集 schema、60 猫 catalog 预算校验）
 - 全量语法/i18n(607 key)/tags/breeds 通过
 - SSE 真流式实测：首字 ~2.1s、完整 ~2.9s、38 chunks、心跳正常
@@ -107,10 +107,19 @@
 - 客户端聊天竞态：`load()` 序号保护 + 发送时使在途 load 过期，流式期间不覆盖本地消息；`finalize()` 在最后一条不是 assistant 时也退出 streaming。
 - 首次发送预流式失败：不再提前清 `aiNew`，错误时保留标记；列表会清理服务端 0 消息空会话；已用 `dailyBudgetCny=0` 实测：额度错误正确显示、返回后空会话消失，随后恢复额度。
 - 其他修复：服务端默认标题「新对话」在英文界面走 i18n 兜底；停止后 done 标记为 stopped；页面卸载时主动 stop 并清理计时器；清除摘要递增本地 `summaryVersion`；列表 load 序号保护；删除已不存在会话按幂等处理；env 未知版本在开发者工具回退开发、真机回退生产；密码账号 token 失效不再被静默微信登录成新账号；加载失败可点击重试；退出/注销清理 AI 本地 storage。
-- 新增客户端测试：SSE raw/预流式 JSON 错误/401、env 矩阵、标题兜底；`api` 597/597、`ai-http` 63/63、i18n 607/607、全量语法通过。
+- 新增客户端测试：SSE raw/预流式 JSON 错误/401、env 矩阵、标题兜底；`api` 599/599、`ai-http` 63/63、i18n 607/607、全量语法通过。
 
 ## 3.8 审计后处理与剩余项（2026-11-19）
 
 - 本轮已处理：R8 注销 tombstone（阻断在途 AI 写入）与 fail-closed 清理；配额先原子 inc 再判定、超额回滚；租约 CAS + `maxActiveStreamsPerUser` + 心跳续租；`ai_cache`/`ai_usage`/stop/tombstone 过期清理；重试使用 `retryOf` 复用原 user 消息、不重复插入并清掉旧 assistant；密码登录 5 次失败锁 5 分钟；跨设备空会话删除前检查服务端 `draftAt`（只同步布尔标记，不上传草稿正文）；服务端 health/SSE/分页等此前项保持。
 - 已提交：本地分支 `feat/ai-production-hardening`，commit `9537e8d`（未推送）；生产部署来自该工作树；R8 tombstone 依赖 3 分钟 TTL + 服务端检查，极端情况下仍建议用数据库事务/队列进一步收敛；quota 回滚是补偿式原子，不是数据库事务；长会话 deleteSession 仍有 100 轮上限；`/health` 仍无鉴权；跨设备草稿正文仍只存在本机（已通过 draftAt 防止误删空会话）。
 - 上述剩余项不阻塞体验版上传与真机验收；涉及 git 提交与运维策略的项需 owner 决定。
+
+
+## 3.9 退出聊天页后继续生成（2026-11-19）
+
+- 客户端 `onUnload` 不再调用 stop；只断开 SSE 并清理本地计时器。
+- 服务端 `setupStream` 不再把客户端断连当成用户停止；只有显式 stop 接口才 `markStop`。HTTP 函数在客户端断开后继续跑完 Agent 并保存 assistant。
+- 会话新增 `generating/generatingAt`；`sessionView` 返回给客户端。重新进入聊天页时若 `generating=true`，客户端进入 `resumeWaiting`，每 1.5s 拉取一次消息，生成完成后自动渲染 assistant/引用/来源。
+- 新增回归：流式中 `onUnload` 不调用 stop；`session.generating` 时轮询并展示结果。
+- 测试：`api` 599/599、`ai-http` 63/63。

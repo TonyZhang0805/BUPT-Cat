@@ -124,6 +124,8 @@ function sessionView(session) {
     summaryVersion: session.summaryVersion || 0,
     summaryTokens: session.summaryTokens || 0,
     messageCount: session.messageCount || 0,
+    generating: !!session.generating,
+    generatingAt: session.generatingAt || 0,
     draftAt: session.draftAt || 0,
     draftActive: !!session.draftActive,
     archivedCount: session.archivedCount || 0,
@@ -176,6 +178,8 @@ async function handleMessages(res, ctx, sessionId) {
 
 function setupStream(req, res, ctx, requestId, payload) {
   const writer = createSseWriter(res);
+  // 客户端提前断开后继续生成，写入已关闭的 socket 可能触发 error；吞掉即可。
+  res.on('error', () => {});
   let heartbeatTick = 0;
   const heartbeat = setInterval(() => {
     writer.ping();
@@ -186,12 +190,8 @@ function setupStream(req, res, ctx, requestId, payload) {
     }
   }, 10000);
   let finished = false;
-  // 用 res 的 close 判断客户端是否真的断开（req 'close' 在请求体读完后就会触发，不能用于此）
-  res.on('close', () => {
-    if (finished || res.writableEnded) return;
-    // 客户端断开：标记停止，让 Agent 在 0.5s 内感知并保存部分内容，避免继续烧 token。
-    store.markStop(db, requestId).catch(() => {});
-  });
+  // 退出聊天页/连接断开不自动停止：生成继续跑完，用户回来通过 generating 状态轮询结果。
+  // 只有用户明确点「停止」或调用 stop 接口才 markStop。
   return {
     writer,
     done() {
@@ -280,6 +280,8 @@ async function handleChat(req, res, ctx, body, url) {
         messageCount: userSeq,
         lastPreview: String(question).slice(0, 60),
         updatedAt: Date.now(),
+        generating: true,
+        generatingAt: Date.now(),
       });
       session.messageCount = userSeq;
       session.title = title;
@@ -307,6 +309,8 @@ async function handleChat(req, res, ctx, body, url) {
         title,
         lastPreview: question.slice(0, 60),
         updatedAt: Date.now(),
+        generating: true,
+        generatingAt: Date.now(),
       });
       session.messageCount = userSeq;
       session.title = title;
@@ -359,6 +363,7 @@ async function handleChat(req, res, ctx, body, url) {
     if (!jsonMode && sse) out.send('error', { code: err.code, msgKey: err.msgKey });
     result = { error: err };
   } finally {
+    await store.updateSession(db, sessionId, { generating: false, generatingAt: 0 }).catch(() => {});
     await store.releaseLease(db, ctx.user._id).catch(() => {});
     if (sse) sse.done();
   }
