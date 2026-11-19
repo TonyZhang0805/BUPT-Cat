@@ -204,7 +204,7 @@ AI 需要登录（会话按用户隔离、限流按用户计）。**未登录状
 ## 8. 契约与文档变更清单
 
 - [PRD-v2.md](../PRD-v2.md)：§1 目标（去掉“演示前不接 AI”）与非目标（移除“不做 AI 问答 UI”）；§3.8 改为正式需求（ai-http 方案，旧 `aiAsk`/`getAiSnapshot` 标注 legacy）；§5.5 快照说明；§6 tabBar 三→四 tab 与未登录规则；§7 部署/迁移/集合（新增 5 个 ai_* 与 ai-http，`api` 运行行为不变）；F42 改为引用本功能验收；`aiEnabled` 标注历史字段；F67/v2.11 tabBar 规则同步改。
-- [acceptance.md](../demo/acceptance.md)：新增 AI 验收与截图；错误码清单现有 7 个（不含 INTERNAL）→ 10 个；若纳入 INTERNAL 则 8→11；不修改 `api/lib/respond.js` 的 CODES。
+- [acceptance.md](../demo/acceptance.md)：新增 AI 验收与截图；错误码清单现有 7 个（不含 INTERNAL）→ 12 个；若纳入 INTERNAL 则 8→13；不修改 `api/lib/respond.js` 的 CODES。
 - [README.md](../../README.md)：功能列表、登录入口/未登录无 tab、`reset` 说明中 AI 开关字段废弃。
 - [PROJECT-HANDOFF.md](../../PROJECT-HANDOFF.md)：§7.3 标注“已由 docs/ai 方案取代”。
 - `AGENTS.md`：补 ai-http 目录/测试命令/新环境事实（无 AI 开关描述可删）。

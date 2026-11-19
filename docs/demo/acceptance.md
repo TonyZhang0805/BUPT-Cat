@@ -7,6 +7,14 @@
 - **体验版 1.0.9 已上传**（2026-11-19，代码包 436,665 bytes，上传任务 `confirmation_upload_3f0c45e2...` 成功；含「退出聊天页后继续生成」修复）。体验版/正式版走生产；预览/真机调试的 `envVersion=develop` 仍连开发环境。
 - 生产临时路由/探针已删除；注销 tombstone、原子限流/租约、TTL 清理、重试幂等、登录失败锁定、跨设备空会话保护已部署；审计修复见 `docs/ai/06-implementation-log.md` §3.6–3.8。
 
+# 验收：AI 日限额误报「提问太快」修复（2026-11-19）
+
+- 现象：体验版 1.0.9 连续提问后，所有会话永久提示「提问太快了，请稍后再试」。
+- 根因：生产 `ai_usage` 该用户日计数正好 30、`ai_config.limits.userPerDay=30`；日限额用尽，但服务端把日限额误映射为 `AI_RATE_LIMIT`，文案让用户以为等待即可恢复。
+- 修复：日限额独立为 `AI_DAILY_LIMIT`（今天的提问次数已用完，明天再来）；分钟限额保留 `AI_RATE_LIMIT`；并发生成改为 `AI_BUSY`；日限额 30→300、全局 300→1000（生产 `ai_config` 已同步）；失败请求退款；压缩 no-op 不扣额度。
+- 验证：开发环境真实 SSE 测出 `AI_DAILY_LIMIT`、`AI_BUSY`、成功问答、失败退款；生产 `ai-http` 已部署并同样测出 `AI_DAILY_LIMIT`，health 200；测试账号/会话/usage/临时路由已清理。`ai-http` 65/65、`api` 600/600、i18n 609/609、语法/tags/breeds 通过。
+- 体验版：1.0.10 待上传后补记。
+
 # 验收：AI 聊天草稿 / 空会话 / 来源复制（2026-11-19）
 
 - **草稿保留**：在 AI 聊天页输入但不发送，返回会话列表后再进入该会话，输入框内容恢复；列表卡片显示草稿摘要和「草稿」标签。实现：`miniprogram/utils/ai-draft.js` 按 `sessionId` 写本地 storage，`onInput` 即时保存、`onUnload` 兜底。

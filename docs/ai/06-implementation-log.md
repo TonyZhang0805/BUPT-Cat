@@ -8,7 +8,7 @@
 - 云函数：`api`（Event，Nodejs16.13，超时 20s，含 R8 注销级联）；`ai-http`（HTTP，Nodejs20.19，超时 60s）
 - 集合：7 个业务集合 + `ai_config` / `ai_sessions` / `ai_messages` / `ai_cache` / `ai_usage`，均为「所有用户不可读写」；已建 `ai_sessions.userId+updatedAt`、`ai_messages.sessionId+seq`、`ai_messages.userId+createdAt`、`ai_cache.userId+createdAt`、`ai_usage.userId+createdAt` 索引
 - 存储权限：`READONLY`（所有用户可读，仅创建者可写）
-- `ai_config.main`：DeepSeek `deepseek-flash`（thinking disabled）+ 智谱 Web Search；评测期临时调高 limits（userPerMinute 30 / userPerDay 500 / globalPerDay 2000 / dailyBudget 50 / maxPerUser 500），**评测后已恢复默认 5/30/300/¥10、maxPerUser 50、缓存开启**
+- `ai_config.main`：DeepSeek `deepseek-flash`（thinking disabled）+ 智谱 Web Search；评测期临时调高 limits（userPerMinute 30 / userPerDay 500 / globalPerDay 2000 / dailyBudget 50 / maxPerUser 500），**评测后已恢复当时默认 5/30/300/¥10、maxPerUser 50、缓存开启**；2026-11-19 日限额修复后默认调整为 5/300/1000（见 §3.11）。
 - 测试账号：开发环境 owner 为 `dev-owner`，用户名 `tony0805`、账号密码登录（密码不入库文档）；owner 可绑定真实微信（2026-11-19 复核时已绑定 已脱敏用户 微信，并存在 `zqy01` 普通账号，属后续用户/测试操作，未自动改动；此前已删除微信登录产生的重复普通账号）。A/B 为 `ai_a`/`ai_b`（普通 user，密码测试环境内）
 - 核心评测数据（已清理）：seed 10 + 10 只 approved 边界猫 + 3 个非 approved 负样本（pending/rejected/deleted），带 `aiFixture='core-v1'`；A 收藏橘座/老黄、赞橘座，B 收藏小灰、赞橘座；评论/关系/照片元数据已插入；评测后 13 猫/30 评论/3 关系已删、点赞收藏已清、reconcile 后计数归 0
 
@@ -130,3 +130,22 @@
 - 修复：退出聊天页后 AI 继续在服务端生成；重新进入用 `generating` 轮询结果。
 - 上传：`1.0.9`，代码包 436,665 bytes，任务 `confirmation_upload_3f0c45e2...` 成功；需在公众平台选为体验版。
 - 生产 `ai-http` 已部署同款代码；`api` 599/599、`ai-http` 63/63。
+
+## 3.11 体验版「提问太快」永久限流修复（2026-11-19）
+
+- 现象：体验版 1.0.9 在连续提问后，所有会话都返回「提问太快了，请稍后再试」；等待、重试、换会话都不恢复。
+- 生产证据：`ai_usage` 中该用户 `u:14ee...:2026-11-19` 计数正好 **30**，全局 `g:2026-11-19` 计数 59；`ai_config.limits.userPerDay=30`。根因是**用户日限额 30 次已用尽**，但服务端把日限额和分钟限流都映射成 `AI_RATE_LIMIT`，客户端文案写成「太快了，请稍后再试」，让用户误以为等待即可恢复。
+- 修复：
+  - 日限额独立为 `AI_DAILY_LIMIT` / `err.ai.dailyLimit`（「今天的提问次数已用完，明天再来」）；分钟限额保留 `AI_RATE_LIMIT`；并发生成占用租约改为 `AI_BUSY` / `err.ai.busy`（「上一条回答还在生成，请稍候再试」）。
+  - 默认日限额从 30 提高到 300，全局日限额从 300 提高到 1000；生产 `ai_config` 已同步，日预算 ¥10 仍是最终成本闸门。
+  - 失败请求（模型未产出任何正文）退还分钟/日/全局配额，避免网络或模型连续故障静默吃掉日额度；压缩消息不足或未实际压缩时不扣额度。
+  - 客户端补 `AI_DAILY_LIMIT` / `AI_BUSY` 错误码映射与中英文案。
+- 回归：`ai-http` 65/65（新增日限额错误码/回滚/退款测试）、`api` 600/600、i18n 609/609、tags/breeds、全量 JS 语法通过；生产配置读取复核为 5/300/1000/¥10/1。
+- 真实 E2E（开发环境临时测试账号 `quota-e2e-20261119`，测后已删）：
+  - 日计数=300 时发消息，SSE 返回 `event: error` + `{"code":"AI_DAILY_LIMIT","msgKey":"err.ai.quota"}`（旧客户端按已有额度文案显示；新客户端按 code 覆盖为 `err.ai.dailyLimit`）；原计数保持 300（拒绝请求已回滚）。
+  - 租约 `active=1/activeUntil` 未来时发消息，返回 `AI_BUSY` / `err.ai.rateLimit`（旧客户端兜底；新客户端按 code 显示 `err.ai.busy`）。
+  - 正常问答返回 `收到`，`done` 事件 usage `in=5024/out=1`；日计数从 0→1。
+  - 临时把 `agent.requestBudgetTokens=2000` 制造模型前置失败，返回 `AI_UNAVAILABLE`，日计数保持 1（失败退款生效）；随后恢复 28000。
+  - 清理：测试会话/消息/缓存、4 条 `ai_usage`、测试用户全部删除；临时网关路由 `/__ai_check` 已删除；dev `ai_config` 保持 5/300/1000/¥10。
+- 生产部署：`ai-http` 于 20:03:58 更新并 Active（Nodejs20.19/60s）；用生产临时测试账号 `quota-prod-e2e-20261119` 验证日计数=300 时返回 `AI_DAILY_LIMIT`；health 200；测试会话/3 条 usage/用户/临时路由已全部清理。
+- 体验版：1.0.10 待上传后补记。

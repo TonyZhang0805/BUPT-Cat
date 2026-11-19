@@ -49,8 +49,8 @@ const DEFAULT_CONFIG = {
   },
   limits: {
     userPerMinute: 5,
-    userPerDay: 30,
-    globalPerDay: 300,
+    userPerDay: 300,
+    globalPerDay: 1000,
     dailyBudgetCny: 10,
     maxActiveStreamsPerUser: 1,
   },
@@ -151,8 +151,8 @@ function normalizeConfig(doc) {
     },
     limits: {
       userPerMinute: num(limitsRaw.userPerMinute, 5, 1, 1000),
-      userPerDay: num(limitsRaw.userPerDay, 30, 1, 10000),
-      globalPerDay: num(limitsRaw.globalPerDay, 300, 1, 100000),
+      userPerDay: num(limitsRaw.userPerDay, 300, 1, 10000),
+      globalPerDay: num(limitsRaw.globalPerDay, 1000, 1, 100000),
       dailyBudgetCny: num(limitsRaw.dailyBudgetCny, 10, 0, 10000),
       maxActiveStreamsPerUser: num(limitsRaw.maxActiveStreamsPerUser, 1, 1, 5),
     },

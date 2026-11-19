@@ -26,7 +26,8 @@ test('normalizeConfig 接受合法 provider 并应用默认阈值', () => {
   assert.strictEqual(cfg.providers[0].model, 'deepseek-flash');
   assert.strictEqual(cfg.providers[0].thinking, 'disabled');
   assert.strictEqual(cfg.agent.maxSteps, 3);
-  assert.strictEqual(cfg.limits.userPerDay, 30);
+  assert.strictEqual(cfg.limits.userPerDay, 300);
+  assert.strictEqual(cfg.limits.globalPerDay, 1000);
   assert.strictEqual(cfg.transport, 'sse');
 });
 

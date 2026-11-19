@@ -312,8 +312,11 @@ async function consumeQuota({ db, userId, limits, now }) {
     code = 'AI_RATE_LIMIT';
     msgKey = 'err.ai.rateLimit';
   } else if (!day || (day.count || 0) > limits.userPerDay) {
-    code = 'AI_RATE_LIMIT';
-    msgKey = 'err.ai.rateLimit';
+    // 日额度是「今天不能再用」，不是「问得太快」；错误码/文案必须区分，
+    // 否则用户会反复重试到第二天，误以为 AI 永久坏了。
+    // msgKey 先用旧客户端已存在的额度文案做兼容；新客户端按 code 覆盖为更准确的文案。
+    code = 'AI_DAILY_LIMIT';
+    msgKey = 'err.ai.quota';
   } else if (!global || (global.count || 0) > limits.globalPerDay) {
     code = 'AI_QUOTA';
     msgKey = 'err.ai.quota';
@@ -326,6 +329,21 @@ async function consumeQuota({ db, userId, limits, now }) {
     throw new AppError(code, msgKey, 429);
   }
   return { minuteId, dayId, globalId };
+}
+
+// 失败请求（模型未产出任何正文）退还本次占用的配额；
+// 否则连续的网络/模型故障会静默吃掉日额度，最后表现为「突然永久限流」。
+async function refundQuota(db, quota) {
+  if (!quota) return;
+  await Promise.all(
+    [
+      [quota.minuteId, 'count'],
+      [quota.dayId, 'count'],
+      [quota.globalId, 'count'],
+    ]
+      .filter(([id]) => !!id)
+      .map(([id, field]) => decrementCounter(db, id, field))
+  );
 }
 
 async function addCost(db, cny, now) {
@@ -500,6 +518,7 @@ module.exports = {
   clearSummary,
   archiveMessages,
   consumeQuota,
+  refundQuota,
   addCost,
   acquireLease,
   renewLease,

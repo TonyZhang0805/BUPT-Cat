@@ -412,7 +412,7 @@ Page({
       const err = data || {};
       this.finalize('error', { error: err });
       wx.showToast({
-        title: t(err.msgKey || keyForError(err)),
+        title: t(keyForError(err)),
         icon: 'none',
       });
     }
@@ -458,7 +458,7 @@ Page({
     const last = messages[messages.length - 1];
     let errorText = '';
     if (extra && extra.error) {
-      errorText = t(extra.error.msgKey || keyForError(extra.error));
+      errorText = t(keyForError(extra.error));
     }
     if (!last || last.role !== 'assistant') {
       // 历史加载竞态等情况下最后一条不是 assistant：也必须退出流式态，否则输入框永久禁用。

@@ -153,7 +153,7 @@ AI 是“开放式生成 + 工具 + 联网”的组合，**单靠感觉验收不
 
 #### 3.3.8 评测配额覆盖（否则 70 条跑不完）
 
-默认 `userPerDay=30`、`userPerMinute=5`、`globalPerDay=300`，一个 owner 账号跑 70 条会触发限流。评测前在 `ai_config.limits` **临时覆盖**（例如 `userPerDay=500`、`userPerMinute=30`、`globalPerDay=1000`），记录覆盖值并在报告后恢复；**限流本身用单独低配额用例**（E18）验证，不混在全量跑分里。
+默认 `userPerDay=300`、`userPerMinute=5`、`globalPerDay=1000`，一个 owner 账号跑 70 条会触发限流。评测前在 `ai_config.limits` **临时覆盖**（例如 `userPerDay=500`、`userPerMinute=30`、`globalPerDay=1000`），记录覆盖值并在报告后恢复；**限流本身用单独低配额用例**（E18）验证，不混在全量跑分里。
 
 ## 4. 指标定义与门槛（E1–E18）
 
