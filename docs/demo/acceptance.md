@@ -5,6 +5,7 @@
 - 生产 `ai-http` 已部署（HTTP / Nodejs20.19 / 60s）；生产客户端 `wx.cloud.callHTTPFunction` 的 health、会话创建/删除、旧库「奶油」问答、联网搜索均实测通过；测试会话/消息/缓存/用量已清理。
 - 旧业务集合行数整合前后不变：users 9、cats 57、comments 55、cat_likes 17、cat_favorites 17、cat_relations 7、config 1；未跑 seed/reset，未迁移旧数据。
 - **体验版 1.0.9 已上传**（2026-11-19，代码包 436,665 bytes，上传任务 `confirmation_upload_3f0c45e2...` 成功；含「退出聊天页后继续生成」修复）。体验版/正式版走生产；预览/真机调试的 `envVersion=develop` 仍连开发环境。
+- **体验版 1.0.10 已上传**（2026-11-19，代码包 437,083 bytes，上传任务 `confirmation_upload_4a0f5f01...` 成功；含「日限额误报提问太快」修复）。若未自动设为体验版，请在公众平台「版本管理 → 开发版本」选为体验版。
 - 生产临时路由/探针已删除；注销 tombstone、原子限流/租约、TTL 清理、重试幂等、登录失败锁定、跨设备空会话保护已部署；审计修复见 `docs/ai/06-implementation-log.md` §3.6–3.8。
 
 # 验收：AI 日限额误报「提问太快」修复（2026-11-19）
@@ -13,7 +14,8 @@
 - 根因：生产 `ai_usage` 该用户日计数正好 30、`ai_config.limits.userPerDay=30`；日限额用尽，但服务端把日限额误映射为 `AI_RATE_LIMIT`，文案让用户以为等待即可恢复。
 - 修复：日限额独立为 `AI_DAILY_LIMIT`（今天的提问次数已用完，明天再来）；分钟限额保留 `AI_RATE_LIMIT`；并发生成改为 `AI_BUSY`；日限额 30→300、全局 300→1000（生产 `ai_config` 已同步）；失败请求退款；压缩 no-op 不扣额度。
 - 验证：开发环境真实 SSE 测出 `AI_DAILY_LIMIT`、`AI_BUSY`、成功问答、失败退款；生产 `ai-http` 已部署并同样测出 `AI_DAILY_LIMIT`，health 200；测试账号/会话/usage/临时路由已清理。`ai-http` 65/65、`api` 600/600、i18n 609/609、语法/tags/breeds 通过。
-- 体验版：1.0.10 待上传后补记。
+- 客户端回归：开发者工具模拟器打开 AI 会话列表/聊天页正常；发送「你好，只回复收到」收到「收到」，console 无 error/warn。
+- 体验版：**1.0.10 已上传**（2026-11-19，437,083 bytes，任务 `confirmation_upload_4a0f5f01...` 成功）；需在公众平台选为体验版。
 
 # 验收：AI 聊天草稿 / 空会话 / 来源复制（2026-11-19）
 
