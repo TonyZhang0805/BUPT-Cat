@@ -117,7 +117,7 @@ find miniprogram cloudfunctions -name '*.js' -not -path '*/node_modules/*' -exec
 | 文档 | 更新内容 | 时点 |
 |---|---|---|
 | [`docs/PRD-v2.md`](../PRD-v2.md) | §1 目标（去掉“演示前不接 AI”）+ 非目标（移除“不做 AI 问答 UI”）；§3.8 改为正式需求（旧 `aiAsk`/`getAiSnapshot` 标 legacy）；§5.5 快照说明；在 PRD 配置/部署章节标注 `aiEnabled` 为历史字段（PRD 无 §5.6，需先补或改到实际章节）；§6 tabBar 三→四 tab 与未登录规则；§7 部署/迁移/集合；F42 改为引用本功能验收；F67/v2.11 tabBar 规则同步 | M6（开发完成后） |
-| [`docs/demo/acceptance.md`](../demo/acceptance.md) | 新增 AI 验收章节、截图/评测摘要；错误码清单 7→10（不含 INTERNAL；若含 INTERNAL 则 8→11）；不修改 api respond.js | M6 |
+| [`docs/demo/acceptance.md`](../demo/acceptance.md) | 新增 AI 验收章节、截图/评测摘要；错误码清单 7→12（不含 INTERNAL；若含 INTERNAL 则 8→13）；不修改 api respond.js | M6 |
 | [`README.md`](../../README.md) | 功能列表、登录入口/未登录无 tab、`reset` 说明中 AI 开关字段废弃 | M6 |
 | [`PROJECT-HANDOFF.md`](../../PROJECT-HANDOFF.md) | §7.3 标注“已由 docs/ai 方案取代” | M6 |
 | `AGENTS.md` | ai-http 目录/测试命令/新环境事实/HTTP 函数注意事项 | M6 |
