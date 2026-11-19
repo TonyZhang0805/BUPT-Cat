@@ -123,3 +123,10 @@
 - 会话新增 `generating/generatingAt`；`sessionView` 返回给客户端。重新进入聊天页时若 `generating=true`，客户端进入 `resumeWaiting`，每 1.5s 拉取一次消息，生成完成后自动渲染 assistant/引用/来源。
 - 新增回归：流式中 `onUnload` 不调用 stop；`session.generating` 时轮询并展示结果。
 - 测试：`api` 599/599、`ai-http` 63/63。
+
+
+## 3.10 体验版 1.0.9（2026-11-19）
+
+- 修复：退出聊天页后 AI 继续在服务端生成；重新进入用 `generating` 轮询结果。
+- 上传：`1.0.9`，代码包 436,665 bytes，任务 `confirmation_upload_3f0c45e2...` 成功；需在公众平台选为体验版。
+- 生产 `ai-http` 已部署同款代码；`api` 599/599、`ai-http` 63/63。
