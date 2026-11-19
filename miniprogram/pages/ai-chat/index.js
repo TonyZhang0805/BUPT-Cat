@@ -75,6 +75,7 @@ Page({
     statusText: '',
     errorText: '',
     loadError: '',
+    resumeWaiting: false,
     summaryOpen: false,
     compressing: false,
     scrollTo: '',
@@ -83,6 +84,8 @@ Page({
 
   onLoad(options) {
     this.loadSeq = 0;
+    this.resumeTimer = null;
+    this.resumeDeadline = 0;
     const sessionId = (options && options.sessionId) || '';
     if (sessionId && options && options.new === '1') markNewSession(sessionId);
     this.draftActive = false;
@@ -104,7 +107,7 @@ Page({
     if (!requireLogin()) return;
     this.refreshLang();
     // 从后台/详情页返回时刷新历史；流式进行中不打断
-    if (this.data.loaded && !this.data.streaming) this.load();
+    if (this.data.loaded && !this.data.streaming && !this.data.resumeWaiting) this.load();
   },
 
   refreshLang() {
@@ -152,10 +155,13 @@ Page({
         messages,
         loaded: true,
         loadError: '',
+    resumeWaiting: false,
         summaryOpen: false,
       };
       if (messages.length) patch.scrollTo = `msg-${messages.length - 1}`;
       this.setData(patch);
+      if (res.session && res.session.generating) this.startResumePolling();
+      else this.stopResumePolling();
     } catch (e) {
       if (e && e.code === 'NOT_FOUND') {
         clearDraft(this.data.sessionId);
@@ -171,6 +177,45 @@ Page({
   onRetryLoad() {
     this.setData({ loadError: '' });
     this.load();
+  },
+
+  startResumePolling() {
+    if (this.resumeTimer) clearTimeout(this.resumeTimer);
+    this.resumeDeadline = Date.now() + 75000;
+    if (!this.data.resumeWaiting) {
+      this.setData({ resumeWaiting: true, statusText: this.data.txt.phaseThinking });
+    }
+    const sessionId = this.data.sessionId;
+    this.resumeTimer = setTimeout(() => this.pollResume(sessionId), 1200);
+  },
+
+  stopResumePolling() {
+    if (this.resumeTimer) {
+      clearTimeout(this.resumeTimer);
+      this.resumeTimer = null;
+    }
+    this.resumeDeadline = 0;
+    if (this.data.resumeWaiting) this.setData({ resumeWaiting: false, statusText: '' });
+  },
+
+  async pollResume(sessionId) {
+    this.resumeTimer = null;
+    if (!sessionId || sessionId !== this.data.sessionId || this.data.streaming) return;
+    try {
+      const res = await getMessages(sessionId);
+      if (sessionId !== this.data.sessionId || this.data.streaming) return;
+      const messages = res.messages || [];
+      const last = messages[messages.length - 1];
+      const finished = !!(res.session && !res.session.generating);
+      if ((last && last.role === 'assistant') || finished || Date.now() > this.resumeDeadline) {
+        this.stopResumePolling();
+        this.load();
+        return;
+      }
+      this.resumeTimer = setTimeout(() => this.pollResume(sessionId), 1500);
+    } catch (e) {
+      this.stopResumePolling();
+    }
   },
 
   onInput(e) {
@@ -210,14 +255,18 @@ Page({
     const sessionId = this.data.sessionId;
     if (!sessionId) return;
     if (this.data.streaming) {
-      // 页面销毁后服务端没有 abort，主动发 stop，避免继续生成/占租约。
+      // 退出页面只断开 SSE，不调用 stop：服务端继续生成，回来通过 generating 轮询结果。
       this.finished = true;
       this.clearStopTimer();
       if (this.flushTimer) {
         clearTimeout(this.flushTimer);
         this.flushTimer = null;
       }
-      if (this.streamHandle && this.streamHandle.stop) this.streamHandle.stop();
+      this.streamHandle = null;
+    }
+    if (this.resumeTimer) {
+      clearTimeout(this.resumeTimer);
+      this.resumeTimer = null;
     }
     if (this.draftSyncTimer) {
       clearTimeout(this.draftSyncTimer);
@@ -259,7 +308,7 @@ Page({
   },
 
   onSend() {
-    if (this.data.streaming) return;
+    if (this.data.streaming || this.data.resumeWaiting) return;
     const question = String(this.data.input || '').trim();
     if (!question) return;
     if (question.length > 300) {
@@ -277,7 +326,8 @@ Page({
   },
 
   doSend(question, options) {
-    if (this.data.streaming) return;
+    if (this.data.streaming || this.data.resumeWaiting) return;
+    this.stopResumePolling();
     this.loadSeq = (this.loadSeq || 0) + 1; // 使在途 load 响应过期
     this.streamStarted = false;
     const stamp = Date.now();

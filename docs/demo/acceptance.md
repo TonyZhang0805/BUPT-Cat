@@ -48,7 +48,7 @@
 
 ## 自动化证据
 
-- `cloudfunctions/api`：597/597；`cloudfunctions/ai-http`：63/63
+- `cloudfunctions/api`：599/599；`cloudfunctions/ai-http`：63/63
 - `check-i18n` 607/607、`check-tags`、`check-breeds`（含 ai-http 副本）、全部 JS `node --check` 通过
 - 核心评测 70 条（SSE 版）+ 规模集 40 只/15 条（两轮 15/15）：见 [`ai-eval-20261119.md`](ai-eval-20261119.md)
 - 真实 SSE：首字约 1.4–2.1s、完整 2.9s（早期 spike）；停止接口保存 partial（status=stopped）；压缩 4/10 条、摘要版本 +1、清除摘要恢复归档；跨用户会话 404；坏 token/缺 key/限流/预算/坏 provider 错误码正确

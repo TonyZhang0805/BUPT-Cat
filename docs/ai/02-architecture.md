@@ -15,7 +15,7 @@
 | 集合 | 7 个：`users`/`cats`/`cat_likes`/`cat_favorites`/`cat_relations`/`comments`/`config`，客户端权限均为「所有用户不可读写」 |
 | 现有 AI 预留 | `getAiSnapshot`（公开只读脱敏）、`aiAsk` 占位（`AI_NOT_CONFIGURED`）、`config/app.aiEnabled`（前端移除入口、服务端保留兼容）、4 个 `ai.*` i18n key；客户端无 AI 对话 UI（用户管理页有 AI 开关行） |
 | 客户端 | 原生 WXML/WXSS/JS，开发者工具基础库 3.18.0（用户真实基础库由微信客户端决定，需 `wx.canIUse` 降级）；四 tab：首页/数据/AI/我的；`utils/api.js` 统一 `callApi` |
-| 测试 | `api` 597/597、`ai-http` 63/63；i18n 607 key 双语对齐；CI 语法+i18n+品种（含 ai-http 副本）+标签+两套云函数测试 |
+| 测试 | `api` 599/599、`ai-http` 63/63；i18n 607 key 双语对齐；CI 语法+i18n+品种（含 ai-http 副本）+标签+两套云函数测试 |
 | 演示/交付 | 2026-11-19 演示（默认用体验版 1.0.7）；2026-11-30 最终交付 |
 | 新环境 | owner 已购买并创建（费用 ¥19.9/月，单月）；envId 待填入 `<AI_ENV_ID>` |
 
