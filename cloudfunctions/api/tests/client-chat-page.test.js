@@ -122,3 +122,47 @@ test('chat 页：重试不追加第二条 user 消息，使用 retryOf 原地重
   assert.strictEqual(page.data.messages[1].role, 'assistant');
   assert.strictEqual(page.data.messages[1].status, 'streaming');
 });
+
+
+test('chat 页：流式中卸载不主动 stop，服务端继续生成', () => {
+  const { page } = loadChatPage({
+    getMessages: async () => ({ session: {}, messages: [] }),
+    chatStream: () => ({ requestId: 'r3', stop() {} }),
+  });
+  let stopped = 0;
+  page.data.sessionId = 's1';
+  page.data.streaming = true;
+  page.streamHandle = { stop() { stopped += 1; } };
+  page.onUnload();
+  assert.strictEqual(stopped, 0);
+});
+
+test('chat 页：session.generating 时轮询，完成后展示 assistant', async () => {
+  let calls = 0;
+  const { page } = loadChatPage({
+    getMessages: async () => {
+      calls += 1;
+      if (calls === 1) {
+        return {
+          session: { generating: true },
+          messages: [{ _id: 'u1', role: 'user', content: '问题', status: 'ok' }],
+        };
+      }
+      return {
+        session: { generating: false },
+        messages: [
+          { _id: 'u1', role: 'user', content: '问题', status: 'ok' },
+          { _id: 'a1', role: 'assistant', content: '答案', status: 'ok' },
+        ],
+      };
+    },
+    chatStream: () => ({ requestId: 'r4', stop() {} }),
+  });
+  page.data.sessionId = 's1';
+  await page.load();
+  assert.strictEqual(page.data.resumeWaiting, true);
+  await page.pollResume('s1');
+  assert.strictEqual(page.data.resumeWaiting, false);
+  assert.strictEqual(page.data.messages.length, 2);
+  assert.strictEqual(page.data.messages[1].content, '答案');
+});
