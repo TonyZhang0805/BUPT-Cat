@@ -89,7 +89,7 @@ manageFunctions({ action: 'updateFunctionCode', functionName: 'ai-http', functio
 - suite400 评测（2026-11-19 新增）：`gen-suite400.js` 生成 400 条 fixture/用例/覆盖矩阵；`run-suite400.js --run-id=<id> --splits=dev,val --batch-size=10 --concurrency=1` 跑批（**必须串行**，并发会触发 SSE 超时）；`score.js <runId> cases.suite400.json fixtures/suite400.v1.json --split=val --baseline=<runId>` 判分；`retry-suite400.js` 只重跑基础设施失败。测试集冻结后只跑一次；`concurrency>1` 的延迟指标不可用。
 - 部署前如已有 pending 的部署任务，先 `polling_task_result` 查旧 taskId，不要直接重发。
 - 生产 HTTP 能力已于 2026-11-19 通过临时探针验证（HTTP/Nodejs20.19/60s/公网/SSE）；探针函数与路由已删除，生产业务函数/数据库未改。
-- 生产已整合（2026-11-19）：api 已更新、ai-http 已部署、5 个 AI 空集合与 ai_config 已建；旧业务数据未迁移。体验版 **1.0.9 已上传**（2026-11-19，AI 助手后台继续生成修复）；体验版/正式版走生产，预览/真机调试仍走开发环境。跨设备草稿只同步 `draftAt` 布尔/时间标记，不存正文。
+- 生产已整合（2026-11-19）：api 已更新、ai-http 已部署、5 个 AI 空集合与 ai_config 已建；旧业务数据未迁移。体验版 **1.0.10 已上传**（2026-11-19，日限额误报修复；1.0.9 为后台继续生成修复）；体验版/正式版走生产，预览/真机调试仍走开发环境。跨设备草稿只同步 `draftAt` 布尔/时间标记，不存正文。
 - 参考来源只做复制：`web-view` 业务域名需要域名所有者放校验文件，AI 搜索结果域名不可控，无法保证真机可打开；不要改回自动外跳。
 - 真机预览 / 体验版：URL 校验开关只在开发者工具和真机调试生效；**上传体验版必须先征得 owner 明确同意**。
 - **真实云环境数据红线**：只用自己的临时猫/临时照片做端到端测试，结束后清理；不要跑 `reset` / `seed` 重建演示数据，不要删除用户提交或演示猫的照片。AI 评测数据必须带 `aiFixture` 标记、只写新环境、按标记清理，**绝不写生产**。
