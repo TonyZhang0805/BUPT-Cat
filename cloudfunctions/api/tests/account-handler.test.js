@@ -261,7 +261,14 @@ test('deleteAccount：删账号 + 清理点赞/评论/待审投稿，档案保�
 
   const out = await deleteAccount({ db, user });
   assert.equal(out.deleted, true);
-  assert.deepEqual(out.cleaned, { likes: 2, comments: 2, cats: 1, favorites: 2, photos: 0 });
+  assert.deepEqual(out.cleaned, {
+    likes: 2,
+    comments: 2,
+    cats: 1,
+    favorites: 2,
+    photos: 0,
+    ai: { ai_messages: 0, ai_sessions: 0, ai_cache: 0, ai_usage: 0 },
+  });
 
   assert.equal(db.state.users.length, 0, '用户文档已删除');
   assert.equal(db.state.cat_likes.length, 1, '只删自己的点赞');

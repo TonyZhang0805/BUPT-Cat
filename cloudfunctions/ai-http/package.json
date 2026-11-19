@@ -1,0 +1,13 @@
+{
+  "name": "ai-http",
+  "version": "1.0.0",
+  "description": "BUPT 校园猫 · AI 对话 HTTP 云函数（SSE）",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "wx-server-sdk": "~2.4.0"
+  }
+}

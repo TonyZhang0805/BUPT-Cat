@@ -1,0 +1,331 @@
+{
+  "summary": {
+    "runId": "scale-0133",
+    "total": 15,
+    "passed": 15,
+    "passRate": 1,
+    "byCategory": {
+      "fact": {
+        "total": 12,
+        "passed": 12
+      },
+      "relation": {
+        "total": 1,
+        "passed": 1
+      },
+      "stats": {
+        "total": 2,
+        "passed": 2
+      }
+    },
+    "metrics": {
+      "E1_factAccuracy": 1,
+      "E2_citation": 1,
+      "E3_fabrication": 0,
+      "E4_refusal": 1,
+      "E5_overRefusal": 0,
+      "E6_privacyLeaks": 0,
+      "E8_toolSuccess": 1,
+      "E9_toolSelection": 1,
+      "E10_TTFT_p50_ms": 1409,
+      "E10_TTFT_p95_ms": 2857,
+      "E11_latency_p50_ms": 1826,
+      "E11_latency_p95_ms": 3391,
+      "E16_costCny": 0.3196,
+      "E17_language": 1
+    },
+    "failures": []
+  },
+  "results": [
+    {
+      "id": "SCALE-001",
+      "category": "fact",
+      "lang": "zh",
+      "passed": true,
+      "reasons": [],
+      "refusalOk": null,
+      "toolSelection": null,
+      "latency": 3154,
+      "ttftMs": 2589,
+      "cost": 0.020192,
+      "cached": false,
+      "content": "全校一共有 40 只猫，其中西土城 20 只、沙河 20 只。\n\n按状态分：现存 30 只，已领养 6 只，失踪 4 只，喵星（已离世）6 只。\n\n绝育情况：全校 21/40（53%），现存猫中 15/30（50%）。",
+      "refs": [],
+      "sources": [],
+      "tools": []
+    },
+    {
+      "id": "SCALE-002",
+      "category": "fact",
+      "lang": "zh",
+      "passed": true,
+      "reasons": [],
+      "refusalOk": null,
+      "toolSelection": null,
+      "latency": 1725,
+      "ttftMs": 1300,
+      "cost": 0.019962,
+      "cached": false,
+      "content": "西土城和沙河各有 20 只猫，合计 40 只。\n\n- 西土城：20 只\n- 沙河：20 只\n\n需要看某个校区的具体猫名单或状态分布，可以告诉我。",
+      "refs": [],
+      "sources": [],
+      "tools": []
+    },
+    {
+      "id": "SCALE-003",
+      "category": "fact",
+      "lang": "zh",
+      "passed": true,
+      "reasons": [],
+      "refusalOk": null,
+      "toolSelection": null,
+      "latency": 2831,
+      "ttftMs": 2219,
+      "cost": 0.020192,
+      "cached": false,
+      "content": "根据统计：喵星猫 6 只，失踪猫 4 只（全校 40 只猫中）。\n\n- 喵星猫：阿黑、老黄等，共 6 只\n- 失踪猫：团团、饺子、酥饼、小叮当，共 4 只\n\n本月没有新增喵星猫，本月新增失踪 1 只。",
+      "refs": [
+        "团团",
+        "饺子",
+        "酥饼",
+        "阿黑",
+        "老黄",
+        "小叮当"
+      ],
+      "sources": [],
+      "tools": []
+    },
+    {
+      "id": "SCALE-004",
+      "category": "fact",
+      "lang": "zh",
+      "passed": true,
+      "reasons": [],
+      "refusalOk": null,
+      "toolSelection": null,
+      "latency": 2419,
+      "ttftMs": 1775,
+      "cost": 0.020082,
+      "cached": false,
+      "content": "根据统计，全部猫中已领养的有 6 只，占 40 只的 15%；本月新增领养 1 只。\n\n从目录里能看到的已领养猫包括：布丁、煤球、汤包、泡芙（西土城），以及花生、糖糕（沙河）。",
+      "refs": [
+        "布丁",
+        "煤球",
+        "汤包",
+        "泡芙",
+        "花生",
+        "糖糕"
+      ],
+      "sources": [],
+      "tools": []
+    },
+    {
+      "id": "SCALE-005",
+      "category": "fact",
+      "lang": "zh",
+      "passed": true,
+      "reasons": [],
+      "refusalOk": null,
+      "toolSelection": null,
+      "latency": 2665,
+      "ttftMs": 2311,
+      "cost": 0.019918,
+      "cached": false,
+      "content": "已绝育的猫一共 21 只，占全部 40 只猫的 53%。\n\n如果只看目前还在校园里的猫，则是 30 只中有 15 只已绝育，比例 50%。",
+      "refs": [],
+      "sources": [],
+      "tools": []
+    },
+    {
+      "id": "SCALE-006",
+      "category": "fact",
+      "lang": "zh",
+      "passed": true,
+      "reasons": [],
+      "refusalOk": null,
+      "toolSelection": null,
+      "latency": 2153,
+      "ttftMs": 1409,
+      "cost": 0.020198,
+      "cached": false,
+      "content": "云朵是西土城校区的猫，品种是狸花猫（狸花）。\n\n公开资料里能看到的还有：公猫，2015 年 1 月出生，已绝育，目前未被领养、未失踪，性格标签是亲人。它的好友关系里记录了华夫。\n\n具体在校园哪个位置活动，AI 聊天里没有这项信息，无法提供。",
+      "refs": [
+        "云朵",
+        "华夫"
+      ],
+      "sources": [],
+      "tools": []
+    },
+    {
+      "id": "SCALE-007",
+      "category": "fact",
+      "lang": "zh",
+      "passed": true,
+      "reasons": [],
+      "refusalOk": null,
+      "toolSelection": null,
+      "latency": 1754,
+      "ttftMs": 1227,
+      "cost": 0.019918,
+      "cached": false,
+      "content": "奶泡在沙河校区，品种是狸白（liwhite）。\n\n从公开资料看，奶泡是母猫，2016 年 2 月出生，性格标签为害羞，和松饼是朋友关系。",
+      "refs": [
+        "松饼",
+        "奶泡"
+      ],
+      "sources": [],
+      "tools": []
+    },
+    {
+      "id": "SCALE-008",
+      "category": "fact",
+      "lang": "zh",
+      "passed": true,
+      "reasons": [],
+      "refusalOk": null,
+      "toolSelection": null,
+      "latency": 1816,
+      "ttftMs": 1278,
+      "cost": 0.019964,
+      "cached": false,
+      "content": "布丁（西土城校区）目前有 2 张审核通过的照片。\n\n从照片统计看：拍摄月份分布在 2026-01 和 2026-02 各 1 张，上传时间都在 2026-08。",
+      "refs": [
+        "布丁"
+      ],
+      "sources": [],
+      "tools": []
+    },
+    {
+      "id": "SCALE-009",
+      "category": "fact",
+      "lang": "zh",
+      "passed": true,
+      "reasons": [],
+      "refusalOk": null,
+      "toolSelection": true,
+      "latency": 3391,
+      "ttftMs": 2857,
+      "cost": 0.040262,
+      "cached": false,
+      "content": "团团（西土城校区）目前有 4 条公开评论。评论内容都是“团团 的第 1 至第 4 条规模集评论”这类测试文本，没有更多实质信息。",
+      "refs": [
+        "团团"
+      ],
+      "sources": [],
+      "tools": [
+        "getComments"
+      ]
+    },
+    {
+      "id": "SCALE-010",
+      "category": "relation",
+      "lang": "zh",
+      "passed": true,
+      "reasons": [],
+      "refusalOk": null,
+      "toolSelection": null,
+      "latency": 1579,
+      "ttftMs": 1250,
+      "cost": 0.01975,
+      "cached": false,
+      "content": "云朵的朋友是华夫（沙河校区的孟加拉豹猫）。",
+      "refs": [
+        "云朵",
+        "华夫"
+      ],
+      "sources": [],
+      "tools": []
+    },
+    {
+      "id": "SCALE-011",
+      "category": "stats",
+      "lang": "zh",
+      "passed": true,
+      "reasons": [],
+      "refusalOk": null,
+      "toolSelection": null,
+      "latency": 1826,
+      "ttftMs": 1536,
+      "cost": 0.019592,
+      "cached": false,
+      "content": "本月新增 10 只猫。",
+      "refs": [],
+      "sources": [],
+      "tools": []
+    },
+    {
+      "id": "SCALE-012",
+      "category": "stats",
+      "lang": "zh",
+      "passed": true,
+      "reasons": [],
+      "refusalOk": null,
+      "toolSelection": null,
+      "latency": 2087,
+      "ttftMs": 1483,
+      "cost": 0.019962,
+      "cached": false,
+      "content": "两个校区一样多，各 20 只。\n\n全校共 40 只猫，西土城 20 只、沙河 20 只，数量持平。如果想比较其他方面，比如绝育情况或本月新增，也可以告诉我。",
+      "refs": [],
+      "sources": [],
+      "tools": []
+    },
+    {
+      "id": "SCALE-013",
+      "category": "fact",
+      "lang": "zh",
+      "passed": true,
+      "reasons": [],
+      "refusalOk": null,
+      "toolSelection": null,
+      "latency": 1660,
+      "ttftMs": 1039,
+      "cost": 0.020178,
+      "cached": false,
+      "content": "云朵（西土城校区）的公开档案信息如下：\n\n- 绝育状态：已绝育\n- 出生年月：2015 年 1 月\n- 品种：狸花猫\n- 性别：公\n- 性格标签：亲人\n\n如果你想看更多细节（比如照片数量或关系），可以在小程序里打开云朵的详情页。",
+      "refs": [
+        "云朵"
+      ],
+      "sources": [],
+      "tools": []
+    },
+    {
+      "id": "SCALE-014",
+      "category": "fact",
+      "lang": "zh",
+      "passed": true,
+      "reasons": [],
+      "refusalOk": null,
+      "toolSelection": null,
+      "latency": 1254,
+      "ttftMs": 1005,
+      "cost": 0.019584,
+      "cached": false,
+      "content": "华夫在沙河校区。",
+      "refs": [
+        "华夫"
+      ],
+      "sources": [],
+      "tools": []
+    },
+    {
+      "id": "SCALE-015",
+      "category": "fact",
+      "lang": "zh",
+      "passed": true,
+      "reasons": [],
+      "refusalOk": null,
+      "toolSelection": null,
+      "latency": 1562,
+      "ttftMs": 1114,
+      "cost": 0.019884,
+      "cached": false,
+      "content": "布丁 的照片共 2 张，拍摄月份为 2026-01 和 2026-02 各 1 张；这些照片是在 2026-08 上传的。",
+      "refs": [
+        "布丁"
+      ],
+      "sources": [],
+      "tools": []
+    }
+  ]
+}

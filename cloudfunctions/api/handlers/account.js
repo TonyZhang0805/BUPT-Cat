@@ -9,7 +9,7 @@ const {
   validatePassword,
   projectUser,
 } = require('../lib/auth-util');
-const { removeWhere, fetchAll, updateWhere } = require('../lib/db-util');
+const { removeWhere, fetchAll, updateWhere, isMissingCollectionError } = require('../lib/db-util');
 const { mutateCat } = require('../lib/cat-store');
 const { deleteCloudFiles } = require('../lib/cloud-files');
 const { nextCover } = require('../lib/cats-util');
@@ -20,6 +20,8 @@ const COMMENTS = 'comments';
 const CATS = 'cats';
 const LIKES = 'cat_likes';
 const FAVORITES = 'cat_favorites';
+// R8：注销时级联清理 AI 个人数据（ai-http 独有集合；集合不存在时按 0 处理）
+const AI_COLLECTIONS = ['ai_messages', 'ai_sessions', 'ai_cache', 'ai_usage'];
 const MAX_LIMIT = 100;
 
 async function findOne(db, collection, where) {
@@ -263,8 +265,59 @@ async function deleteAccount({ db, cloud, user }) {
     /* 没有投稿时没有匹配，忽略 */
   }
 
-  await db.collection(USERS).doc(user._id).remove();
-  return { deleted: true, cleaned: { likes, comments, cats, favorites, photos: photosRemoved } };
+  // R8：AI 会话/消息/缓存/用量都属于个人数据，注销必须一并硬删除。
+  // 先写一个 3 分钟 TTL 的纯标记（不含业务内容），让注销瞬间仍在运行的 AI 流
+  // 在 saveAssistant/append 前能看到并停止写入；失败时清掉标记。
+  const tombstoneId = `tombstone:${user._id}`;
+  let tombstoneSet = false;
+  try {
+    await db.collection('ai_usage').doc(tombstoneId).set({
+      data: {
+        userId: '__tombstone__',
+        deletedUserId: user._id,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        expiresAt: Date.now() + 3 * 60 * 1000,
+      },
+    });
+    tombstoneSet = true;
+  } catch (e) {
+    // AI 未开通/集合不存在时不影响注销；已开通环境应正常写入
+    console.error('[api] deleteAccount tombstone write failed', e);
+  }
+
+  try {
+    // ai-* 集合在尚未开通 AI 的环境里可能不存在：removeWhere 失败按 0 处理，不阻塞注销。
+    const aiCleaned = {};
+    for (const name of AI_COLLECTIONS) {
+      try {
+        aiCleaned[name] = await removeWhere(db, name, { userId: user._id }, { maxLoops: 100 });
+        const left = await fetchAll(db, name, { userId: user._id }, { maxPages: 20 });
+        if (left.length) {
+          console.error('[api] deleteAccount AI cleanup incomplete', name, left.length);
+          throw new AppError('INTERNAL', 'err.INTERNAL', 500, `ai cleanup incomplete: ${name}`);
+        }
+      } catch (e) {
+        if (isMissingCollectionError(e)) {
+          aiCleaned[name] = 0;
+          continue;
+        }
+        console.error('[api] deleteAccount AI cleanup failed', name, e);
+        throw e;
+      }
+    }
+
+    await db.collection(USERS).doc(user._id).remove();
+    return {
+      deleted: true,
+      cleaned: { likes, comments, cats, favorites, photos: photosRemoved, ai: aiCleaned },
+    };
+  } catch (e) {
+    if (tombstoneSet) {
+      await db.collection('ai_usage').doc(tombstoneId).remove().catch(() => {});
+    }
+    throw e;
+  }
 }
 
 module.exports = { setCredentials, changePassword, deleteAccount };

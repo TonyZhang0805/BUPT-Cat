@@ -10,7 +10,7 @@
 
 ## 云环境
 
-- `cloud_env_list --appid wxb673807e038d01e3` → `["cloud1-d1gyl87gyfa4f8a64"]`，与 `miniprogram/app.js` 里写死的 env 一致。
+- 环境由 `miniprogram/utils/env.js` 按 `envVersion` 选择：开发版/预览→`bupt-cat-ai-dev-d2flxvj1f4f2c53d`，体验版/正式版→`cloud1-d1gyl87gyfa4f8a64`；不要改 `app.js`。
 
 ## 项目窗口与模拟器
 

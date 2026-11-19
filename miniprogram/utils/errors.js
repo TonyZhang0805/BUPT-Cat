@@ -4,9 +4,13 @@ const CODE_KEY = {
   FORBIDDEN: 'err.FORBIDDEN',
   NOT_FOUND: 'err.NOT_FOUND',
   MUTED: 'err.MUTED',
+  RATE_LIMIT: 'err.auth.tooManyAttempts',
   VALIDATION: 'err.VALIDATION',
   CONFLICT: 'err.CONFLICT',
   AI_NOT_CONFIGURED: 'err.AI_NOT_CONFIGURED',
+  AI_RATE_LIMIT: 'err.ai.rateLimit',
+  AI_QUOTA: 'err.ai.quota',
+  AI_UNAVAILABLE: 'err.ai.unavailable',
   INTERNAL: 'err.INTERNAL',
   NETWORK: 'err.network',
 };
