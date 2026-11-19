@@ -1,9 +1,10 @@
 'use strict';
 
 // 云数据库单次 remove 有条数上限，循环删到没有匹配为止
-async function removeWhere(db, collection, where) {
+async function removeWhere(db, collection, where, options) {
+  const maxLoops = Math.max(1, Math.min(1000, (options && options.maxLoops) || 20));
   let total = 0;
-  for (let i = 0; i < 20; i += 1) {
+  for (let i = 0; i < maxLoops; i += 1) {
     const res = await db.collection(collection).where(where).remove();
     const removed = (res && res.stats && res.stats.removed) || 0;
     total += removed;
@@ -28,6 +29,13 @@ async function updateWhere(db, collection, where, data) {
 }
 
 // 集合不存在错误：云开发 errCode=-502005；测试/不同版本也可能是 message 命中
+function isMissingCollectionError(e) {
+  if (!e) return false;
+  const code = e.errCode !== undefined ? e.errCode : e.code;
+  const msg = String(e.errMsg || e.message || '');
+  if (/not\s+exist|does\s+not\s+exist|not\s+found|不存在|未找到/i.test(msg) && /collection|集合/i.test(msg)) return true;
+  return String(code) === '-502005' && /not\s+exist|does\s+not\s+exist|不存在/i.test(msg);
+}
 function isAlreadyExistsError(e) {
   if (!e) return false;
   const code = e.errCode !== undefined ? e.errCode : e.code;
@@ -85,4 +93,4 @@ async function fetchAll(db, collection, where, options) {
   return out;
 }
 
-module.exports = { removeWhere, updateWhere, ensureCollection, isAlreadyExistsError, fetchAll };
+module.exports = { removeWhere, updateWhere, ensureCollection, isAlreadyExistsError, isMissingCollectionError, fetchAll };

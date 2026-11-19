@@ -1,6 +1,7 @@
 const { t } = require('../../utils/i18n');
 const { callApi, getToken, setToken, clearToken } = require('../../utils/api');
 const { updateTabBar, syncTabBarVisibility } = require('../../utils/tabbar');
+const { checkTabAuth } = require('../../utils/auth-guard');
 const { keyForError } = require('../../utils/errors');
 const { resolveCoverFileId, resolveTempUrls, cardLabels, decorateCards } = require('../../utils/cats');
 const { buildFilterGroups } = require('../../utils/filter-panel');
@@ -56,6 +57,8 @@ Page({
   },
 
   onShow() {
+    // 主动退出后不允许再进 tab 页；首次启动无 token 时允许静默登录
+    if (!checkTabAuth()) return;
     // tab 页始终显示底部 tabBar：从「我的」未登录态（tabBar 被收起）登录后 reLaunch 回来要恢复
     syncTabBarVisibility(true);
     if (this.loadedOnce) {
@@ -84,6 +87,17 @@ Page({
         // 否则网络抖动一次会把密码账号静默换成微信新建的空账号（身份丢失）。
         if (!e || e.code !== 'UNAUTHORIZED') return;
         clearToken();
+        // 密码账号不能在 token 失效后被微信静默登录成另一个账号。
+        let method = '';
+        try {
+          method = wx.getStorageSync('lastAuthMethod') || '';
+        } catch (e2) {
+          method = '';
+        }
+        if (method === 'password') {
+          wx.reLaunch({ url: '/pages/login/index' });
+          return;
+        }
       }
     }
     try {

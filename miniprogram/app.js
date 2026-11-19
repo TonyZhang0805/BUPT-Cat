@@ -1,10 +1,11 @@
 // app.js
 const i18n = require('./utils/i18n');
+const { getEnv } = require('./utils/env');
 
 App({
   globalData: {
-    // 云开发环境 ID
-    env: 'cloud1-d1gyl87gyfa4f8a64',
+    // 云开发环境 ID：开发版走 AI 新环境，体验版/正式版走生产（见 utils/env.js）
+    env: getEnv(),
     // 语言唯一真源：i18n.getLang() 优先读这里
     lang: null,
     // 缺 key 记录：验收要求长度为 0

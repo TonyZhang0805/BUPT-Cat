@@ -4,6 +4,7 @@ const { keyForError } = require('../../utils/errors');
 const { displayNickname } = require('../../utils/cats');
 const { updateTabBar, syncTabBarVisibility } = require('../../utils/tabbar');
 const access = require('../../utils/access');
+const { clearAllAiStorage } = require('../../utils/ai-draft');
 
 const ROLE_KEY = { user: 'me.role.user', admin: 'me.role.admin', owner: 'me.role.owner' };
 const roleKey = (role) => ROLE_KEY[role] || ROLE_KEY.user;
@@ -265,6 +266,7 @@ Page({
     }
     clearToken();
     setToken('');
+    clearAllAiStorage();
     getApp().globalData.user = null;
     try {
       wx.setStorageSync('skipAutoLogin', '1'); // 主动退出后不要再被静默登录拉回去
@@ -301,6 +303,7 @@ Page({
     }
     clearToken();
     setToken('');
+    clearAllAiStorage();
     getApp().globalData.user = null;
     try {
       wx.setStorageSync('skipAutoLogin', '1'); // 注销后不要被静默登录立刻重建账号

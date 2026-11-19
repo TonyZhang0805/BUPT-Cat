@@ -1,0 +1,115 @@
+<view class="page">
+  <nav-bar id="nav" title-key="ai.chatTitle" show-back="{{true}}" back-url="/pages/ai/index"></nav-bar>
+
+  <view class="chat-tools">
+    <view class="tool-btn {{compressing || streaming ? 'disabled' : ''}}" bindtap="onCompress">
+      {{compressing ? txt.compressing : txt.compress}}
+    </view>
+    <view class="tool-btn" wx:if="{{session.summary}}" bindtap="onToggleSummary">
+      {{summaryOpen ? txt.summaryHide : txt.summaryView}}
+    </view>
+  </view>
+
+  <view class="load-error" wx:if="{{loadError}}" bindtap="onRetryLoad">{{loadError}}</view>
+
+  <view class="summary-card" wx:if="{{summaryOpen && session.summary}}">
+    <view class="summary-title">{{txt.summaryTitle}}</view>
+    <view class="summary-text">{{session.summary}}</view>
+    <view class="summary-actions">
+      <text class="summary-clear" bindtap="onClearSummary">{{txt.summaryClear}}</text>
+    </view>
+  </view>
+
+  <scroll-view
+    class="msg-scroll"
+    scroll-y
+    scroll-into-view="{{scrollTo}}"
+    scroll-with-animation
+    enhanced
+    show-scrollbar="{{false}}"
+  >
+    <view class="empty" wx:if="{{!messages.length}}">{{txt.empty}}</view>
+
+    <view
+      wx:for="{{messages}}"
+      wx:key="key"
+      id="msg-{{index}}"
+      class="msg-row {{item.role === 'user' ? 'msg-user' : 'msg-assistant'}}"
+    >
+      <view
+        class="bubble {{item.role}}"
+        data-index="{{index}}"
+        bindlongpress="onCopy"
+      >
+        <text class="bubble-text">{{item.content}}</text>
+        <text class="cursor" wx:if="{{item.status === 'streaming' && item.content}}">▍</text>
+        <text class="placeholder-dot" wx:if="{{item.status === 'streaming' && !item.content}}">…</text>
+      </view>
+
+      <view class="msg-flag" wx:if="{{item.status === 'partial'}}">{{txt.partial}}</view>
+      <view class="msg-flag" wx:if="{{item.status === 'stopped'}}">{{txt.stopped}}</view>
+
+      <view class="refs" wx:if="{{item.role === 'assistant' && item.refs.length}}">
+        <view
+          wx:for="{{item.refs}}"
+          wx:key="id"
+          wx:for-item="cat"
+          class="ref-card"
+          data-id="{{cat.id}}"
+          bindtap="onCatTap"
+        >
+          <text class="ref-name">{{cat.name}}</text>
+          <text class="ref-campus" wx:if="{{cat.campusLabel}}">{{cat.campusLabel}}</text>
+        </view>
+      </view>
+
+      <view class="sources" wx:if="{{item.role === 'assistant' && item.sources.length}}">
+        <view class="sources-title">{{txt.sources}}</view>
+        <view
+          wx:for="{{item.sources}}"
+          wx:key="url"
+          wx:for-item="source"
+          class="source-card"
+          data-url="{{source.url}}"
+          bindtap="onSourceCopy"
+        >
+          <view class="source-title">{{source.title}}</view>
+          <view class="source-domain">{{source.domain}} · {{txt.copy}}</view>
+        </view>
+      </view>
+
+      <view class="msg-actions" wx:if="{{item.role === 'assistant' && item.status !== 'streaming'}}">
+        <text class="copy-link" data-index="{{index}}" bindtap="onCopy">{{txt.copy}}</text>
+        <text class="retry-link" wx:if="{{item.status === 'partial' || item.status === 'stopped' || item.status === 'error'}}" bindtap="onRetry">{{txt.retry}}</text>
+      </view>
+    </view>
+
+    <view class="status-chip" wx:if="{{streaming && statusText}}">
+      <text class="status-dot"></text>
+      <text>{{statusText}}</text>
+    </view>
+    <view class="scroll-pad"></view>
+  </scroll-view>
+
+  <view class="composer">
+    <view class="ai-badge">{{txt.aiGenerated}}</view>
+    <view class="input-row">
+      <textarea
+        class="input"
+        value="{{input}}"
+        maxlength="300"
+        auto-height
+        cursor-spacing="24"
+        adjust-position
+        show-confirm-bar="{{false}}"
+        disable-default-padding
+        placeholder="{{txt.placeholder}}"
+        bindinput="onInput"
+        disabled="{{streaming}}"
+      />
+      <view class="send-btn stop" wx:if="{{streaming}}" bindtap="onStop">{{txt.stop}}</view>
+      <view class="send-btn {{input ? '' : 'disabled'}}" wx:else bindtap="onSend">{{txt.send}}</view>
+    </view>
+    <view class="disclaimer">{{txt.disclaimer}}</view>
+  </view>
+</view>

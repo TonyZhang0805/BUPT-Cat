@@ -52,9 +52,5 @@
       <text>{{txt.photoReview}}</text>
       <text class="switch {{config.photoReviewRequired ? 'on' : ''}}">{{config.photoReviewRequired ? '✓' : ''}}</text>
     </view>
-    <view class="switch-row {{isOwner ? '' : 'readonly'}}" data-field="aiEnabled" bindtap="onToggleConfig">
-      <text>{{txt.ai}}</text>
-      <text class="switch {{config.aiEnabled ? 'on' : ''}}">{{config.aiEnabled ? '✓' : ''}}</text>
-    </view>
   </view>
 </view>

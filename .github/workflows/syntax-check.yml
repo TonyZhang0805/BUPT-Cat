@@ -37,3 +37,20 @@ jobs:
 
       - name: Run cloud function unit tests
         run: cd cloudfunctions/api && node --test tests/*.test.js
+
+      - name: Run ai-http unit tests (L1, no network)
+        run: cd cloudfunctions/ai-http && node --test tests/*.test.js
+
+  node16-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "16"
+      - name: Check ai-http Node 16 syntax compatibility
+        run: |
+          set -e
+          files=$(find cloudfunctions/ai-http -name '*.js' -not -path '*/node_modules/*')
+          for f in $files; do node --check "$f"; done
+          echo "ai-http Node16 syntax OK"

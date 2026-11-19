@@ -1,0 +1,51 @@
+<view class="page">
+  <nav-bar id="nav" title-key="ai.title"></nav-bar>
+
+  <view class="ai-head">
+    <view class="ai-head-title">{{txt.newSession}}</view>
+    <view class="new-btn" bindtap="onNew" hover-class="btn-hover" wx:if="{{!creating}}">＋</view>
+    <view class="new-btn disabled" wx:else>…</view>
+  </view>
+
+  <view class="state" wx:if="{{loading}}">{{txt.loading}}</view>
+
+  <view class="state" wx:elif="{{error}}">
+    <view class="state-text">{{error}}</view>
+    <view class="retry" bindtap="onRetry">{{txt.retry}}</view>
+  </view>
+
+  <view class="state empty" wx:elif="{{!sessions.length}}">
+    <view class="empty-title">{{txt.empty}}</view>
+    <view class="empty-hint">{{txt.emptyHint}}</view>
+    <view class="start-btn" bindtap="onNew" hover-class="btn-hover">{{txt.newSession}}</view>
+  </view>
+
+  <view class="session-list" wx:else>
+    <view
+      wx:for="{{sessions}}"
+      wx:key="id"
+      class="session-card"
+      data-id="{{item.id}}"
+      avoid-drag="{{true}}"
+      bindtap="onOpen"
+      bindlongpress="onDeleteTap"
+      data-title="{{item.title}}"
+      hover-class="card-hover"
+    >
+      <view class="session-main">
+        <view class="session-title">{{item.title}}</view>
+        <view class="session-preview" wx:if="{{item.preview}}">{{item.preview}}</view>
+        <view class="session-meta">
+          <text>{{item.time}}</text>
+          <text class="dot" wx:if="{{item.countLabel}}">·</text>
+          <text wx:if="{{item.countLabel}}">{{item.countLabel}}</text>
+        </view>
+      </view>
+      <view class="session-del" catchtap="onDeleteTap" data-id="{{item.id}}" data-title="{{item.title}}">
+        <view class="trash-icon"></view>
+      </view>
+    </view>
+  </view>
+
+  <view class="ai-disclaimer">{{txt.disclaimer}}</view>
+</view>

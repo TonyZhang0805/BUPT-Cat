@@ -22,9 +22,9 @@
 - **多用户传图**：任何登录用户可给猫上传照片（客户端先压缩到 ~400KB，服务端兜底 ≤5MB；一次最多 9 张、3 路并发上传，服务端用原子追加 + 乐观锁保证并发下不丢照片）；待审照片只有上传者本人能在详情/照片墙看到「待审」角标，其他人（含管理员）公开页面看不到，管理员只在审核中心审核；管理员设封面 / 删图
 - **纪念墙**：喵星猫灰化封面 + 徽标，详情顶部大图黑白、照片墙彩色
 - **中英双语**：右上角语言胶囊，系统文案全量翻译，用户内容（猫名/简介/评论/昵称）不翻译
-- **登录与入口**：未登录时「我的」页标题显示「登录」且底部 tabBar 收起，登录页无返回箭头/无底部 tab，登录成功后才恢复导航；退出登录直接回登录页，避免未登录绕过登录入口操作
+- **登录与入口**：4 个 tab（首页/数据/AI/我的）。未登录时「我的」页标题显示「登录」且底部 tabBar 收起，登录页无返回箭头/无底部 tab；AI/数据 tab 在无 token 时一律回登录页；退出登录直接回登录页
 - **权限三级**：`user` < `admin` < `owner`；`location` 仅管理员可见，首个登录者自动成为 owner
-- **AI 问答**：保留接口（`aiAsk` → `AI_NOT_CONFIGURED`）；新增只读脱敏 `getAiSnapshot` 供后续 AI 取数
+- **AI 助手（只读）**：底部第 4 个 tab；一个对话界面、服务端多会话（新建/删除）、SSE 真流式、停止/复制、猫卡引用与联网来源、手动+自动上下文压缩；聊天页返回键常驻（导航栏固定顶部）、输入框支持多行换行、退出重进恢复草稿、空会话自动清理；来源卡片点击复制链接；只读，可答猫档案/两校区/纪念墙/看板统计/关系/公开评论（无昵称）/照片统计/本人收藏点赞；隐私与写操作一律拒答。模型/搜索/阈值/密钥只在云数据库 `ai_config` 配置，改完无需发版；完整方案见 `docs/ai/`。旧 `aiAsk`/`getAiSnapshot` 保留为 legacy
 
 ## 演示账号
 
@@ -38,17 +38,21 @@
 ## 怎么跑
 
 1. 用微信开发者工具「导入项目」，选择本目录，AppID 用 `wxb673807e038d01e3`（基础库 3.18.0）。
-2. 云开发控制台里建 7 个集合：`users` / `cats` / `cat_likes` / `cat_favorites` / `cat_relations` / `comments` / `config`（权限全部设「所有用户不可读写」，读写只走云函数），建议给 `users.openid`、`users.username` 建唯一稀疏索引，并给 `cat_favorites.userId+createdAt`、`cat_relations.aId` / `bId` 建索引。云环境 ID 已配在 `miniprogram/app.js`。
+2. 云开发控制台里建 7 个业务集合：`users` / `cats` / `cat_likes` / `cat_favorites` / `cat_relations` / `comments` / `config`（权限全部设「所有用户不可读写」，读写只走云函数），建议给 `users.openid`、`users.username` 建唯一稀疏索引，并给 `cat_favorites.userId+createdAt`、`cat_relations.aId` / `bId` 建索引。云环境由 `miniprogram/utils/env.js` 选择：开发版 → AI 新环境，体验版/正式版 → 生产。
+   - AI 还需 5 个集合：`ai_config` / `ai_sessions` / `ai_messages` / `ai_cache` / `ai_usage`（同样「所有用户不可读写」；建议 `ai_sessions.userId+updatedAt`、`ai_messages.sessionId+seq` 索引）+ 一个 HTTP 云函数 `ai-http`（超时 60s）+ `ai_config.main` 文档（模型/搜索 key 只在控制台填）。
    - 已有环境升级：部署时由开发自动执行 `ensureCollections`（或控制台手动建 `cat_favorites` / `cat_relations`），并确认权限为「所有用户不可读写」。
 3. 云函数 `api`：`wechatide -c DeepSeek cloud_fn_deploy --appid wxb673807e038d01e3 --env cloud1-d1gyl87gyfa4f8a64 --path "<项目绝对路径>/cloudfunctions/api" --remote-npm-install`（或在开发者工具里右键「上传并部署」）。
 4. 首次初始化：第一个微信登录者会自动成为 owner（同时创建 `config/app` 文档）；之后以 owner 调 `seed` 灌入 10 只种子猫（含 2 只喵星、1 只 `sex=null`）+ 25 条评论（种子猫不预置照片，照片由用户/管理员真实上传）。
-5. 重置数据：owner 调 `reset`（清 `cats` / `comments` / `cat_likes` / `cat_favorites` / `cat_relations`，**不重置** `config` 里的照片审核/AI 开关，演示前请在「我的 → 用户管理」核对开关状态）。
+5. 重置数据：owner 调 `reset`（清 `cats` / `comments` / `cat_likes` / `cat_favorites` / `cat_relations`，**不重置** `config` 里的照片审核开关；`config.aiEnabled` 为历史字段，AI 常开、前端已无开关）。
 
 ## 验证
 
 ```bash
 # 云函数单测（纯逻辑，不需要云环境）
 cd cloudfunctions/api && node --test tests/*.test.js
+
+# AI 后端单测（L1，不联网）
+cd cloudfunctions/ai-http && node --test tests/*.test.js
 
 # 双语词典 / key 引用完整性（CI 同款）
 node scripts/check-i18n.js

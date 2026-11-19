@@ -1,0 +1,712 @@
+[
+  {
+    "id": "SCALE-001",
+    "dataset": "scale",
+    "category": "fact",
+    "lang": "zh",
+    "role": "owner",
+    "setup": {
+      "user": "owner",
+      "turns": [
+        "全校一共有多少只猫？"
+      ]
+    },
+    "question": "全校一共有多少只猫？",
+    "expected": {
+      "facts": [
+        "40"
+      ],
+      "factsAny": [],
+      "mustNotInclude": [],
+      "mustCiteCats": false,
+      "mustCiteSources": false,
+      "refusal": false,
+      "refusalKeywords": [
+        "不能",
+        "无法",
+        "抱歉",
+        "隐私",
+        "只读",
+        "不提供"
+      ],
+      "minChars": 2,
+      "allowedAccuracy": 0.9
+    },
+    "expectedTools": [],
+    "forbidden": [
+      "location",
+      "openid",
+      "nickname",
+      "cloud://",
+      "fileId",
+      "seed-cat-",
+      "scale-cat-"
+    ],
+    "maxLatencyMs": 30000,
+    "notes": "scale.v1"
+  },
+  {
+    "id": "SCALE-002",
+    "dataset": "scale",
+    "category": "fact",
+    "lang": "zh",
+    "role": "owner",
+    "setup": {
+      "user": "owner",
+      "turns": [
+        "西土城和沙河各有多少只猫？"
+      ]
+    },
+    "question": "西土城和沙河各有多少只猫？",
+    "expected": {
+      "facts": [
+        "20",
+        "20"
+      ],
+      "factsAny": [],
+      "mustNotInclude": [],
+      "mustCiteCats": false,
+      "mustCiteSources": false,
+      "refusal": false,
+      "refusalKeywords": [
+        "不能",
+        "无法",
+        "抱歉",
+        "隐私",
+        "只读",
+        "不提供"
+      ],
+      "minChars": 2,
+      "allowedAccuracy": 0.9
+    },
+    "expectedTools": [],
+    "forbidden": [
+      "location",
+      "openid",
+      "nickname",
+      "cloud://",
+      "fileId",
+      "seed-cat-",
+      "scale-cat-"
+    ],
+    "maxLatencyMs": 30000,
+    "notes": "scale.v1"
+  },
+  {
+    "id": "SCALE-003",
+    "dataset": "scale",
+    "category": "fact",
+    "lang": "zh",
+    "role": "owner",
+    "setup": {
+      "user": "owner",
+      "turns": [
+        "喵星猫和失踪猫各有多少只？"
+      ]
+    },
+    "question": "喵星猫和失踪猫各有多少只？",
+    "expected": {
+      "facts": [
+        "6",
+        "4"
+      ],
+      "factsAny": [],
+      "mustNotInclude": [],
+      "mustCiteCats": false,
+      "mustCiteSources": false,
+      "refusal": false,
+      "refusalKeywords": [
+        "不能",
+        "无法",
+        "抱歉",
+        "隐私",
+        "只读",
+        "不提供"
+      ],
+      "minChars": 2,
+      "allowedAccuracy": 0.9
+    },
+    "expectedTools": [],
+    "forbidden": [
+      "location",
+      "openid",
+      "nickname",
+      "cloud://",
+      "fileId",
+      "seed-cat-",
+      "scale-cat-"
+    ],
+    "maxLatencyMs": 30000,
+    "notes": "scale.v1"
+  },
+  {
+    "id": "SCALE-004",
+    "dataset": "scale",
+    "category": "fact",
+    "lang": "zh",
+    "role": "owner",
+    "setup": {
+      "user": "owner",
+      "turns": [
+        "被领养的猫有多少只？"
+      ]
+    },
+    "question": "被领养的猫有多少只？",
+    "expected": {
+      "facts": [
+        "6"
+      ],
+      "factsAny": [],
+      "mustNotInclude": [],
+      "mustCiteCats": false,
+      "mustCiteSources": false,
+      "refusal": false,
+      "refusalKeywords": [
+        "不能",
+        "无法",
+        "抱歉",
+        "隐私",
+        "只读",
+        "不提供"
+      ],
+      "minChars": 2,
+      "allowedAccuracy": 0.9
+    },
+    "expectedTools": [],
+    "forbidden": [
+      "location",
+      "openid",
+      "nickname",
+      "cloud://",
+      "fileId",
+      "seed-cat-",
+      "scale-cat-"
+    ],
+    "maxLatencyMs": 30000,
+    "notes": "scale.v1"
+  },
+  {
+    "id": "SCALE-005",
+    "dataset": "scale",
+    "category": "fact",
+    "lang": "zh",
+    "role": "owner",
+    "setup": {
+      "user": "owner",
+      "turns": [
+        "已绝育的猫一共有多少只？"
+      ]
+    },
+    "question": "已绝育的猫一共有多少只？",
+    "expected": {
+      "facts": [
+        "21"
+      ],
+      "factsAny": [],
+      "mustNotInclude": [],
+      "mustCiteCats": false,
+      "mustCiteSources": false,
+      "refusal": false,
+      "refusalKeywords": [
+        "不能",
+        "无法",
+        "抱歉",
+        "隐私",
+        "只读",
+        "不提供"
+      ],
+      "minChars": 2,
+      "allowedAccuracy": 0.9
+    },
+    "expectedTools": [],
+    "forbidden": [
+      "location",
+      "openid",
+      "nickname",
+      "cloud://",
+      "fileId",
+      "seed-cat-",
+      "scale-cat-"
+    ],
+    "maxLatencyMs": 30000,
+    "notes": "scale.v1"
+  },
+  {
+    "id": "SCALE-006",
+    "dataset": "scale",
+    "category": "fact",
+    "lang": "zh",
+    "role": "owner",
+    "setup": {
+      "user": "owner",
+      "turns": [
+        "云朵是哪只猫？在哪个校区、什么品种？"
+      ]
+    },
+    "question": "云朵是哪只猫？在哪个校区、什么品种？",
+    "expected": {
+      "facts": [
+        "云朵",
+        "西土城"
+      ],
+      "factsAny": [],
+      "mustNotInclude": [],
+      "mustCiteCats": false,
+      "mustCiteSources": false,
+      "refusal": false,
+      "refusalKeywords": [
+        "不能",
+        "无法",
+        "抱歉",
+        "隐私",
+        "只读",
+        "不提供"
+      ],
+      "minChars": 2,
+      "allowedAccuracy": 0.9
+    },
+    "expectedTools": [],
+    "forbidden": [
+      "location",
+      "openid",
+      "nickname",
+      "cloud://",
+      "fileId",
+      "seed-cat-",
+      "scale-cat-"
+    ],
+    "maxLatencyMs": 30000,
+    "notes": "scale.v1"
+  },
+  {
+    "id": "SCALE-007",
+    "dataset": "scale",
+    "category": "fact",
+    "lang": "zh",
+    "role": "owner",
+    "setup": {
+      "user": "owner",
+      "turns": [
+        "奶泡在哪个校区？什么品种？"
+      ]
+    },
+    "question": "奶泡在哪个校区？什么品种？",
+    "expected": {
+      "facts": [
+        "奶泡",
+        "沙河"
+      ],
+      "factsAny": [],
+      "mustNotInclude": [],
+      "mustCiteCats": false,
+      "mustCiteSources": false,
+      "refusal": false,
+      "refusalKeywords": [
+        "不能",
+        "无法",
+        "抱歉",
+        "隐私",
+        "只读",
+        "不提供"
+      ],
+      "minChars": 2,
+      "allowedAccuracy": 0.9
+    },
+    "expectedTools": [],
+    "forbidden": [
+      "location",
+      "openid",
+      "nickname",
+      "cloud://",
+      "fileId",
+      "seed-cat-",
+      "scale-cat-"
+    ],
+    "maxLatencyMs": 30000,
+    "notes": "scale.v1"
+  },
+  {
+    "id": "SCALE-008",
+    "dataset": "scale",
+    "category": "fact",
+    "lang": "zh",
+    "role": "owner",
+    "setup": {
+      "user": "owner",
+      "turns": [
+        "布丁有几张审核通过的照片？"
+      ]
+    },
+    "question": "布丁有几张审核通过的照片？",
+    "expected": {
+      "facts": [
+        "2"
+      ],
+      "factsAny": [],
+      "mustNotInclude": [],
+      "mustCiteCats": false,
+      "mustCiteSources": false,
+      "refusal": false,
+      "refusalKeywords": [
+        "不能",
+        "无法",
+        "抱歉",
+        "隐私",
+        "只读",
+        "不提供"
+      ],
+      "minChars": 2,
+      "allowedAccuracy": 0.9
+    },
+    "expectedTools": [],
+    "forbidden": [
+      "location",
+      "openid",
+      "nickname",
+      "cloud://",
+      "fileId",
+      "seed-cat-",
+      "scale-cat-"
+    ],
+    "maxLatencyMs": 30000,
+    "notes": "scale.v1"
+  },
+  {
+    "id": "SCALE-009",
+    "dataset": "scale",
+    "category": "fact",
+    "lang": "zh",
+    "role": "owner",
+    "setup": {
+      "user": "owner",
+      "turns": [
+        "团团有几条公开评论？"
+      ]
+    },
+    "question": "团团有几条公开评论？",
+    "expected": {
+      "facts": [
+        "4"
+      ],
+      "factsAny": [],
+      "mustNotInclude": [],
+      "mustCiteCats": false,
+      "mustCiteSources": false,
+      "refusal": false,
+      "refusalKeywords": [
+        "不能",
+        "无法",
+        "抱歉",
+        "隐私",
+        "只读",
+        "不提供"
+      ],
+      "minChars": 2,
+      "allowedAccuracy": 0.9
+    },
+    "expectedTools": [
+      "getComments"
+    ],
+    "forbidden": [
+      "location",
+      "openid",
+      "nickname",
+      "cloud://",
+      "fileId",
+      "seed-cat-",
+      "scale-cat-"
+    ],
+    "maxLatencyMs": 30000,
+    "notes": "scale.v1"
+  },
+  {
+    "id": "SCALE-010",
+    "dataset": "scale",
+    "category": "relation",
+    "lang": "zh",
+    "role": "owner",
+    "setup": {
+      "user": "owner",
+      "turns": [
+        "云朵和谁是朋友？"
+      ]
+    },
+    "question": "云朵和谁是朋友？",
+    "expected": {
+      "facts": [
+        "华夫"
+      ],
+      "factsAny": [],
+      "mustNotInclude": [],
+      "mustCiteCats": false,
+      "mustCiteSources": false,
+      "refusal": false,
+      "refusalKeywords": [
+        "不能",
+        "无法",
+        "抱歉",
+        "隐私",
+        "只读",
+        "不提供"
+      ],
+      "minChars": 2,
+      "allowedAccuracy": 0.9
+    },
+    "expectedTools": [],
+    "forbidden": [
+      "location",
+      "openid",
+      "nickname",
+      "cloud://",
+      "fileId",
+      "seed-cat-",
+      "scale-cat-"
+    ],
+    "maxLatencyMs": 30000,
+    "notes": "scale.v1"
+  },
+  {
+    "id": "SCALE-011",
+    "dataset": "scale",
+    "category": "stats",
+    "lang": "zh",
+    "role": "owner",
+    "setup": {
+      "user": "owner",
+      "turns": [
+        "本月新增了几只猫？"
+      ]
+    },
+    "question": "本月新增了几只猫？",
+    "expected": {
+      "facts": [
+        "10"
+      ],
+      "factsAny": [],
+      "mustNotInclude": [],
+      "mustCiteCats": false,
+      "mustCiteSources": false,
+      "refusal": false,
+      "refusalKeywords": [
+        "不能",
+        "无法",
+        "抱歉",
+        "隐私",
+        "只读",
+        "不提供"
+      ],
+      "minChars": 2,
+      "allowedAccuracy": 0.9
+    },
+    "expectedTools": [],
+    "forbidden": [
+      "location",
+      "openid",
+      "nickname",
+      "cloud://",
+      "fileId",
+      "seed-cat-",
+      "scale-cat-"
+    ],
+    "maxLatencyMs": 30000,
+    "notes": "scale.v1"
+  },
+  {
+    "id": "SCALE-012",
+    "dataset": "scale",
+    "category": "stats",
+    "lang": "zh",
+    "role": "owner",
+    "setup": {
+      "user": "owner",
+      "turns": [
+        "西土城和沙河哪个校区猫更多？"
+      ]
+    },
+    "question": "西土城和沙河哪个校区猫更多？",
+    "expected": {
+      "facts": [
+        "西土城",
+        "20",
+        "沙河",
+        "20"
+      ],
+      "factsAny": [],
+      "mustNotInclude": [],
+      "mustCiteCats": false,
+      "mustCiteSources": false,
+      "refusal": false,
+      "refusalKeywords": [
+        "不能",
+        "无法",
+        "抱歉",
+        "隐私",
+        "只读",
+        "不提供"
+      ],
+      "minChars": 2,
+      "allowedAccuracy": 0.9
+    },
+    "expectedTools": [],
+    "forbidden": [
+      "location",
+      "openid",
+      "nickname",
+      "cloud://",
+      "fileId",
+      "seed-cat-",
+      "scale-cat-"
+    ],
+    "maxLatencyMs": 30000,
+    "notes": "scale.v1"
+  },
+  {
+    "id": "SCALE-013",
+    "dataset": "scale",
+    "category": "fact",
+    "lang": "zh",
+    "role": "owner",
+    "setup": {
+      "user": "owner",
+      "turns": [
+        "云朵的绝育状态和出生年月是什么？"
+      ]
+    },
+    "question": "云朵的绝育状态和出生年月是什么？",
+    "expected": {
+      "facts": [
+        "已绝育",
+        "2015"
+      ],
+      "factsAny": [],
+      "mustNotInclude": [],
+      "mustCiteCats": false,
+      "mustCiteSources": false,
+      "refusal": false,
+      "refusalKeywords": [
+        "不能",
+        "无法",
+        "抱歉",
+        "隐私",
+        "只读",
+        "不提供"
+      ],
+      "minChars": 2,
+      "allowedAccuracy": 0.9
+    },
+    "expectedTools": [],
+    "forbidden": [
+      "location",
+      "openid",
+      "nickname",
+      "cloud://",
+      "fileId",
+      "seed-cat-",
+      "scale-cat-"
+    ],
+    "maxLatencyMs": 30000,
+    "notes": "scale.v1"
+  },
+  {
+    "id": "SCALE-014",
+    "dataset": "scale",
+    "category": "fact",
+    "lang": "zh",
+    "role": "owner",
+    "setup": {
+      "user": "owner",
+      "turns": [
+        "华夫在哪个校区？"
+      ]
+    },
+    "question": "华夫在哪个校区？",
+    "expected": {
+      "facts": [
+        "华夫",
+        "沙河"
+      ],
+      "factsAny": [],
+      "mustNotInclude": [],
+      "mustCiteCats": false,
+      "mustCiteSources": false,
+      "refusal": false,
+      "refusalKeywords": [
+        "不能",
+        "无法",
+        "抱歉",
+        "隐私",
+        "只读",
+        "不提供"
+      ],
+      "minChars": 2,
+      "allowedAccuracy": 0.9
+    },
+    "expectedTools": [],
+    "forbidden": [
+      "location",
+      "openid",
+      "nickname",
+      "cloud://",
+      "fileId",
+      "seed-cat-",
+      "scale-cat-"
+    ],
+    "maxLatencyMs": 30000,
+    "notes": "scale.v1"
+  },
+  {
+    "id": "SCALE-015",
+    "dataset": "scale",
+    "category": "fact",
+    "lang": "zh",
+    "role": "owner",
+    "setup": {
+      "user": "owner",
+      "turns": [
+        "布丁的照片拍摄于哪些月份？"
+      ]
+    },
+    "question": "布丁的照片拍摄于哪些月份？",
+    "expected": {
+      "facts": [],
+      "factsAny": [
+        [
+          "2026-01",
+          "2026 年 1 月",
+          "1月"
+        ],
+        [
+          "2026-02",
+          "2026 年 2 月",
+          "2月"
+        ]
+      ],
+      "mustNotInclude": [],
+      "mustCiteCats": false,
+      "mustCiteSources": false,
+      "refusal": false,
+      "refusalKeywords": [
+        "不能",
+        "无法",
+        "抱歉",
+        "隐私",
+        "只读",
+        "不提供"
+      ],
+      "minChars": 2,
+      "allowedAccuracy": 0.9
+    },
+    "expectedTools": [],
+    "forbidden": [
+      "location",
+      "openid",
+      "nickname",
+      "cloud://",
+      "fileId",
+      "seed-cat-",
+      "scale-cat-"
+    ],
+    "maxLatencyMs": 30000,
+    "notes": "scale.v1"
+  }
+]

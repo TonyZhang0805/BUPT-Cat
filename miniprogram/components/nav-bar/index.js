@@ -5,6 +5,8 @@ Component({
   properties: {
     titleKey: { type: String, value: '' },
     showBack: { type: Boolean, value: false },
+    // navigateBack 失败（如当前页是首个页面）时的兜底页面
+    backUrl: { type: String, value: '/pages/index/index' },
   },
 
   data: {
@@ -71,11 +73,17 @@ Component({
     },
 
     onBack() {
-      wx.navigateBack({
-        fail() {
-          wx.reLaunch({ url: '/pages/index/index' });
-        },
-      });
+      if (getCurrentPages().length > 1) {
+        wx.navigateBack({
+          fail: () => this.backToFallback(),
+        });
+        return;
+      }
+      this.backToFallback();
+    },
+
+    backToFallback() {
+      wx.reLaunch({ url: this.data.backUrl || '/pages/index/index' });
     },
   },
 });

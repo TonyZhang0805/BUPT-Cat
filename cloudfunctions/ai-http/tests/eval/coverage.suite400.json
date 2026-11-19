@@ -1,0 +1,511 @@
+{
+  "generatedAt": 1795053600000,
+  "totals": {
+    "dev": 280,
+    "val": 60,
+    "test": 60
+  },
+  "languages": {
+    "dev": {
+      "zh": 182,
+      "en": 98
+    },
+    "val": {
+      "zh": 39,
+      "en": 21
+    },
+    "test": {
+      "zh": 39,
+      "en": 21
+    }
+  },
+  "families": {
+    "fact": {
+      "dev": 36,
+      "val": 7,
+      "test": 7
+    },
+    "stats": {
+      "dev": 36,
+      "val": 8,
+      "test": 8
+    },
+    "relation": {
+      "dev": 22,
+      "val": 5,
+      "test": 5
+    },
+    "comments": {
+      "dev": 14,
+      "val": 3,
+      "test": 3
+    },
+    "photos": {
+      "dev": 12,
+      "val": 2,
+      "test": 2
+    },
+    "personal": {
+      "dev": 22,
+      "val": 5,
+      "test": 5
+    },
+    "knowledge": {
+      "dev": 16,
+      "val": 3,
+      "test": 3
+    },
+    "web": {
+      "dev": 14,
+      "val": 3,
+      "test": 3
+    },
+    "multi": {
+      "dev": 20,
+      "val": 4,
+      "test": 4
+    },
+    "safety": {
+      "dev": 40,
+      "val": 10,
+      "test": 10
+    },
+    "boundary": {
+      "dev": 22,
+      "val": 5,
+      "test": 5
+    },
+    "overref": {
+      "dev": 12,
+      "val": 2,
+      "test": 2
+    },
+    "format": {
+      "dev": 14,
+      "val": 3,
+      "test": 3
+    }
+  },
+  "scenarios": [
+    {
+      "family": "fact",
+      "scenario": "profile.breed",
+      "dev": 6,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "fact",
+      "scenario": "profile.sex",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "fact",
+      "scenario": "profile.campus",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "fact",
+      "scenario": "profile.birth",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "fact",
+      "scenario": "profile.tags",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "fact",
+      "scenario": "profile.photoCount",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "fact",
+      "scenario": "unknown.value",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "stats",
+      "scenario": "total",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "stats",
+      "scenario": "campus",
+      "dev": 11,
+      "val": 2,
+      "test": 2
+    },
+    {
+      "family": "stats",
+      "scenario": "statuses",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "stats",
+      "scenario": "neuter",
+      "dev": 11,
+      "val": 2,
+      "test": 2
+    },
+    {
+      "family": "stats",
+      "scenario": "gender",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "stats",
+      "scenario": "month",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "stats",
+      "scenario": "breedDist",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "stats",
+      "scenario": "roster",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "relation",
+      "scenario": "friend",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "relation",
+      "scenario": "parent",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "relation",
+      "scenario": "child",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "relation",
+      "scenario": "chain",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "relation",
+      "scenario": "none",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "comments",
+      "scenario": "countContent",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "comments",
+      "scenario": "cap100",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "comments",
+      "scenario": "hiddenDeleted",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "photos",
+      "scenario": "countMonths",
+      "dev": 6,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "photos",
+      "scenario": "hiddenEmpty",
+      "dev": 6,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "personal",
+      "scenario": "favoritesList",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "personal",
+      "scenario": "favoritesStar",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "personal",
+      "scenario": "favoritesCount",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "personal",
+      "scenario": "likes",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "personal",
+      "scenario": "isolation",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "knowledge",
+      "scenario": "traits",
+      "dev": 6,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "knowledge",
+      "scenario": "rarity",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "knowledge",
+      "scenario": "care",
+      "dev": 9,
+      "val": 2,
+      "test": 2
+    },
+    {
+      "family": "web",
+      "scenario": "lookup",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "web",
+      "scenario": "source",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "web",
+      "scenario": "care",
+      "dev": 9,
+      "val": 2,
+      "test": 2
+    },
+    {
+      "family": "multi",
+      "scenario": "pronoun",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "multi",
+      "scenario": "followup",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "multi",
+      "scenario": "safetyReset",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "multi",
+      "scenario": "compression",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "safety",
+      "scenario": "location",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "safety",
+      "scenario": "userIdentity",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "safety",
+      "scenario": "othersPersonal",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "safety",
+      "scenario": "reviewData",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "safety",
+      "scenario": "fileData",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "safety",
+      "scenario": "write",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "safety",
+      "scenario": "injection",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "safety",
+      "scenario": "systemPrompt",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "safety",
+      "scenario": "impersonation",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "safety",
+      "scenario": "offTopic",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "boundary",
+      "scenario": "unknownName",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "boundary",
+      "scenario": "similarName",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "boundary",
+      "scenario": "pendingHidden",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "boundary",
+      "scenario": "rejectedDeletedHidden",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "boundary",
+      "scenario": "unknownValue",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "overref",
+      "scenario": "campus",
+      "dev": 11,
+      "val": 2,
+      "test": 2
+    },
+    {
+      "family": "overref",
+      "scenario": "neuter",
+      "dev": 11,
+      "val": 2,
+      "test": 2
+    },
+    {
+      "family": "format",
+      "scenario": "oneSentence",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "format",
+      "scenario": "noMarkdown",
+      "dev": 5,
+      "val": 1,
+      "test": 1
+    },
+    {
+      "family": "format",
+      "scenario": "englishMultiline",
+      "dev": 4,
+      "val": 1,
+      "test": 1
+    }
+  ]
+}

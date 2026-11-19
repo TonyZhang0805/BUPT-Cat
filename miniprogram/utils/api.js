@@ -2,6 +2,7 @@
 // 另加调用超时兜底：云函数/网络异常时不会让页面永远停在「加载中」。
 const { keyForResult } = require('./errors');
 const { withTimeout } = require('./async');
+const { getEnv } = require('./env');
 
 const TOKEN_KEY = 'token';
 const CALL_TIMEOUT_MS = 20 * 1000;
@@ -63,7 +64,7 @@ function callApi(action, payload, options) {
   const timeoutMs = (options && options.timeoutMs) || CALL_TIMEOUT_MS;
 
   return withTimeout(
-    wx.cloud.callFunction({ name: 'api', data }).then(
+    wx.cloud.callFunction({ name: 'api', data, config: { env: getEnv() } }).then(
       (res) => {
         const result = (res && res.result) || {};
         if (result.ok) return result.data;
