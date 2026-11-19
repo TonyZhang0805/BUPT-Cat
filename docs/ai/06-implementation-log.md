@@ -112,5 +112,5 @@
 ## 3.8 审计后处理与剩余项（2026-11-19）
 
 - 本轮已处理：R8 注销 tombstone（阻断在途 AI 写入）与 fail-closed 清理；配额先原子 inc 再判定、超额回滚；租约 CAS + `maxActiveStreamsPerUser` + 心跳续租；`ai_cache`/`ai_usage`/stop/tombstone 过期清理；重试使用 `retryOf` 复用原 user 消息、不重复插入并清掉旧 assistant；密码登录 5 次失败锁 5 分钟；跨设备空会话删除前检查服务端 `draftAt`（只同步布尔标记，不上传草稿正文）；服务端 health/SSE/分页等此前项保持。
-- 剩余：AI 代码/前端文件仍未提交 git（生产部署来自工作区，回滚 zip 在外部备份目录）；R8 tombstone 依赖 3 分钟 TTL + 服务端检查，极端情况下仍建议用数据库事务/队列进一步收敛；quota 回滚是补偿式原子，不是数据库事务；长会话 deleteSession 仍有 100 轮上限；`/health` 仍无鉴权；跨设备草稿正文仍只存在本机（已通过 draftAt 防止误删空会话）。
+- 已提交：本地分支 `feat/ai-production-hardening`，commit `9537e8d`（未推送）；生产部署来自该工作树；R8 tombstone 依赖 3 分钟 TTL + 服务端检查，极端情况下仍建议用数据库事务/队列进一步收敛；quota 回滚是补偿式原子，不是数据库事务；长会话 deleteSession 仍有 100 轮上限；`/health` 仍无鉴权；跨设备草稿正文仍只存在本机（已通过 draftAt 防止误删空会话）。
 - 上述剩余项不阻塞体验版上传与真机验收；涉及 git 提交与运维策略的项需 owner 决定。

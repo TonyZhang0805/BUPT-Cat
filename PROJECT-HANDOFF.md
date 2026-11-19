@@ -374,7 +374,7 @@ muteUser         禁言 / 解禁
 
 **suite400 优化（2026-11-19）**：400 条分层评测（dev 280/val 60/test 60，中英 260/140）；优化后验证集 60/60、测试集 59/60（唯一失败为测试断言 bug，语义 60/60）；报告 `docs/demo/ai-eval-suite400-20261119.md`。
 
-**生产整合（2026-11-19）**：生产 `api`/`ai-http` 已部署，5 个空 AI 集合与 `ai_config` 已建；旧业务数据未迁移；体验版未上传。真机测生产需临时改 env 或上传体验版；回滚备份见 `/Users/tonyzhang/Desktop/BUPT-cat-prod-backup-20261119/`。
+**生产整合（2026-11-19）**：生产 `api`/`ai-http` 已部署，5 个空 AI 集合与 `ai_config` 已建；旧业务数据未迁移；体验版未上传。真机测生产需临时改 env 或上传体验版；代码已提交到本地分支 `feat/ai-production-hardening`（commit `9537e8d`，未推送）；回滚备份见 `/Users/tonyzhang/Desktop/BUPT-cat-prod-backup-20261119/`。
 
 ---
 
