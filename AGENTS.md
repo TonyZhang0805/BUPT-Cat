@@ -102,4 +102,5 @@ manageFunctions({ action: 'updateFunctionCode', functionName: 'ai-http', functio
 - 分支 `feat/<scope>` 或 `fix/<scope>`；Conventional Commits；一个 PR 只做一件事，不做顺手重构。
 - PR 必须写「怎么验证的」：命令 + 真实输出，或截图 / console 证据；空写「已测试」视为未完成。
 - 自审 + CI 通过后 squash 合并；认证、`location` 裁剪、审批流三类改动 owner 保留 Approve 权。
+- `main` 已启用分支保护（2026-12-27）：必须走 PR（0 个必选 Approve，自审 + CI 通过后可自己 squash 合并）；`check` + `node16-syntax` 两个 CI 必须通过（strict，需基于最新 main）、对话全部 resolved；只允许线性历史（squash/rebase，禁止 merge commit），禁止 force push / 删除 main；管理员同样受约束。
 - 合并后：后端改动需重新部署云函数，前端改动需在开发者工具重新编译/预览；自测至少跑云函数测试、`check-i18n`、相关 JS 语法。

@@ -1,5 +1,7 @@
 # BUPT 校园猫
 
+[![syntax-check](https://github.com/TonyZhang0805/BUPT-Cat/actions/workflows/syntax-check.yml/badge.svg?branch=main)](https://github.com/TonyZhang0805/BUPT-Cat/actions/workflows/syntax-check.yml)
+
 北京邮电大学校园流浪猫档案 + 轻社区。微信小程序（原生）+ 微信云开发。
 
 - 课程：COMP7506A Smart phone apps development（HKU）Group Project
